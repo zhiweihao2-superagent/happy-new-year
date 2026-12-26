@@ -56,6 +56,7 @@ with sync_playwright() as p:
  page.fill('#word','新年快乐')
  tap('preview')
  tap('wish')
+ page.tap('#action')
  page.wait_for_timeout(6800)
  shot('fire')
  page.wait_for_selector('[data-cmd="replay"]',timeout=18000)
@@ -72,6 +73,7 @@ with sync_playwright() as p:
  tap('buy:9')
  m=state()['money']
  tap('use:9')
+ page.wait_for_selector('#action')
  page.touchscreen.tap(349,444)
  page.tap('#action')
  page.wait_for_selector('[data-cmd="sky"].red')

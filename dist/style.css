@@ -647,3 +647,26 @@ nav:before {
 #arm {
   transition: transform 0.08s ease-out;
 }
+#arm {
+  display: none;
+}
+#veil.inside {
+  background: none;
+  align-items: flex-end;
+}
+.inside #sheet {
+  max-height: 52%;
+  padding: 12px;
+  background: #fff1dbea;
+}
+.inside #sheet h2 {
+  font-size: 24px;
+  margin: 0;
+}
+.inside .grid {
+  grid-template-columns: repeat(4, 1fr);
+}
+.inside .tile {
+  font-size: 13px;
+  padding: 4px;
+}

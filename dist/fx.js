@@ -183,12 +183,14 @@ function festivalFX(canvas) {
         a = x + Math.cos(t * 4) * 34;
         b = y - 18 + Math.sin(t * 4) * 9;
       }
-      c.strokeStyle = "#564144";
-      c.lineWidth = 3;
-      c.beginPath();
-      c.moveTo(x, y);
-      c.lineTo(a, b);
-      c.stroke();
+      if (s.station === "snow") {
+        c.strokeStyle = "#564144";
+        c.lineWidth = 3;
+        c.beginPath();
+        c.moveTo(x, y);
+        c.lineTo(a, b);
+        c.stroke();
+      }
       for (let j = 0; j < dt * 200; j++)
         spray(a, b, R() * tau, 40 + R() * 145, gold, 0.28 + R() * 0.28);
       glow(a, b, 26, gold, 1);

@@ -42,6 +42,7 @@ with sync_playwright() as p:
  page.mouse.up()
  page.click('[data-cmd=preview]')
  page.click('[data-cmd=wish]')
+ page.click('#action')
  page.wait_for_selector('[data-cmd=replay]',timeout=20000)
  page.click('[data-cmd=replay]')
  assert page.evaluate("JSON.parse(previewStore.read()).bag[11]")==0

@@ -159,22 +159,23 @@
     stick = null;
     walk = [0, 0];
     $("pad").firstChild.style.transform = "";
-    fx.finger(null);
+    if (!sparkler) reach = null;
   }
   function open(title, body, artwork) {
     resetMove();
+    const roomId = artwork < 3 ? artwork : -1;
+    $("veil").classList.toggle("inside", !!world && roomId >= 0);
+    if (world) world.room(roomId);
+    $("hud").style.visibility = roomId >= 0 ? "hidden" : "";
     $("veil").hidden = false;
     $("sheet").innerHTML =
-      make("close", "×", "close") +
-      (artwork === undefined ? "" : photo(artwork)) +
-      "<h2>" +
-      title +
-      "</h2>" +
-      body;
+      make("close", "×", "close") + "<h2>" + title + "</h2>" + body;
     $("sheet").scrollTop = 0;
   }
   function close() {
     resetMove();
+    if (world) world.room(-1);
+    $("hud").style.visibility = "";
     $("veil").hidden = true;
     refresh();
   }
@@ -194,12 +195,14 @@
       ? "发射 " + quantity(9)
       : quantity(s.sel)
         ? s.sel === 0
-          ? "摔一响"
+          ? "扔出去"
           : s.sel === 11
             ? "写祝福"
             : s.sel === 9
-              ? "瞄准"
-              : "点燃"
+              ? "点引线"
+              : large(s.sel)
+                ? "放地上"
+                : "左手点火"
         : "挑鞭炮";
     $("action").hidden = blocked;
     $("pad").hidden = blocked || !world;
@@ -369,6 +372,7 @@
       note("「" + replies[i][s["g" + i] || 0] + "」") +
         make("claim:" + i, "拆", "envelope") +
         small("点红包，收下长辈的心意"),
+      i,
     );
   }
   function bill() {
@@ -433,6 +437,7 @@
         ) +
         action +
         make(buy ? "shop" : "bag", "返回", "mini"),
+      buy ? 2 : undefined,
     );
   }
   function equip(i) {
@@ -579,11 +584,335 @@
         (_, j) => targets[Math.floor((j * targets.length) / 3200)],
       );
   }
+  const wrappers = new Image();
+  wrappers.src = "assets/items.webp";
+  const hands = $("hands"),
+    pen = hands.getContext("2d");
+  let litAt = 0,
+    motion = null,
+    floorItem = null,
+    reach = null;
+  const large = (i) => [5, 6, 7, 8, 10, 11].includes(i);
+  function beginMotion(i, points) {
+    if (blocked || !quantity(i)) return;
+    const fixed = !!placed || large(i);
+    blocked = true;
+    close();
+    motion = {
+      i,
+      points,
+      fixed,
+      start: now,
+      stage: fixed ? "lower" : i === 0 ? "throw" : "light",
+    };
+    if (fixed) {
+      motion.target = placed ? locate(placed) : null;
+      if (!motion.target || !motion.target.visible)
+        motion.target = { x: 0.5, y: 0.72 };
+    }
+  }
+  function strike() {
+    if (!motion || motion.stage !== "wait") return;
+    motion.stage = "light";
+    motion.start = now;
+    $("action").hidden = true;
+    fx.play("crack", 0.12, 0.06);
+  }
+  function drawHands() {
+    const W = innerWidth,
+      H = innerHeight,
+      U = Math.min(W / 390, H / 720),
+      c = pen;
+    if (hands.width !== W * 2 || hands.height !== H * 2) {
+      hands.width = W * 2;
+      hands.height = H * 2;
+    }
+    c.setTransform(2, 0, 0, 2, 0, 0);
+    c.clearRect(0, 0, W, H);
+    if (!started || !$("veil").hidden) return;
+    const m = motion,
+      i = m ? m.i : s.sel,
+      t = m ? now - m.start : 0;
+    const bob = Math.sin(now * 2.5) * 2;
+    const k = (v) => {
+      v = clip(v, 0, 1);
+      return v * v * (3 - 2 * v);
+    };
+    function oval(x, y, w, h, color, angle = 0) {
+      c.fillStyle = color;
+      c.beginPath();
+      c.ellipse(x, y, w, h, angle, 0, Math.PI * 2);
+      c.fill();
+    }
+    function line(x, y, a, b, width, color) {
+      c.strokeStyle = color;
+      c.lineCap = "round";
+      c.lineWidth = width;
+      c.beginPath();
+      c.moveTo(x, y);
+      c.lineTo(a, b);
+      c.stroke();
+    }
+    function shade(x, w, ...colors) {
+      let g = c.createLinearGradient(x, 0, x + w, 0);
+      colors.forEach((v, j) => g.addColorStop(j / (colors.length - 1), v));
+      return g;
+    }
+    function glove(x, y, left, held) {
+      c.save();
+      c.translate(x, y);
+      c.scale(left ? -U : U, U);
+      c.save();
+      c.rotate(-0.61);
+      line(
+        0,
+        42,
+        0,
+        1100,
+        94,
+        shade(-47, 94, "#5e1220", "#ca2421", "#ff6141", "#af181c", "#440f21"),
+      );
+      for (let j = 74; j < 900; j += 39) {
+        line(-43, j - 8, 43, j + 9, 4, "#69102088");
+        line(-42, j - 11, 42, j + 6, 2, "#ffa87866");
+      }
+      for (let j = 0; j < 10; j++) {
+        let y = 90 + j * 39;
+        line(-36, y - 7, 36, y + 6, 1, "#ffc18580");
+        line(-36, y + 6, 36, y - 7, 1, "#ffc18555");
+      }
+      for (let j = 0; j < 6; j++)
+        line(
+          -36,
+          24 + j * 4,
+          36,
+          24 + j * 4,
+          5,
+          j === 2 ? "#ffce6e" : "#471b30",
+        );
+      c.restore();
+      oval(9, 1, 34, 36, shade(-24, 65, "#11162d", "#485476", "#121528"));
+      held();
+      for (let f = 0; f < 4; f++) {
+        let y = -21 + f * 13;
+        oval(
+          -9 + f * 2,
+          y,
+          21 - f,
+          8.6,
+          shade(-30, 42, "#151831", "#566486", "#19243f"),
+          0.17,
+        );
+        line(-22 + f * 2, y - 4, -7, y - 2, 1, "#d3ccbb66");
+        for (let a = 0; a < 7; a++)
+          line(
+            -23 + a * 4 + f * 2,
+            y - 3,
+            -21 + a * 4 + f * 2,
+            y + 2,
+            0.85,
+            "#dbe1ff44",
+          );
+      }
+      oval(14, -12, 12, 24, shade(1, 26, "#667499", "#16213c"), -0.78);
+      c.restore();
+    }
+    function device(x, y, size) {
+      c.save();
+      c.translate(x, y);
+      c.scale(U * size, U * size);
+      if (i === 0) {
+        oval(0, -31, 9, 11, "#fff4cd");
+        line(0, -39, -5, -49, 4, "#ead3ac");
+      } else if (i === 1) {
+        line(0, 15, -42, -134, 3, "#45353c");
+        line(-18, -64, -42, -134, 5, "#958875");
+      } else {
+        let w = large(i) ? 76 : i === 9 ? 53 : i === 4 ? 14 : 25;
+        c.fillStyle = shade(
+          -w / 2,
+          w,
+          "#6b1117",
+          "#ff5f33",
+          "#cc1817",
+          "#530b24",
+        );
+        c.fillRect(-w / 2, -69, w, 87);
+        for (let j of [-63, -57, -29, 9])
+          line(-w / 2, j, w / 2, j, 2, "#ffca52");
+        oval(0, -69, w / 2, 6, "#5a1a22");
+        if (i === 9 || large(i))
+          for (let j = -2; j <= 2; j++)
+            oval((j * w) / 5, -69, w / 12, 4, "#170f22");
+        if (i === 4) line(0, -72, 0, -82, 19, "#f32411");
+        c.fillStyle = "#ffe083";
+        c.font = "bold 15px serif";
+        c.textAlign = "center";
+        c.fillText(
+          ["", "", "蜂", "鼠", "★", "喜", "福", "泉", "羽", "炎", "春", "福"][
+            i
+          ],
+          0,
+          -37,
+        );
+        if (large(i) && wrappers.naturalWidth) {
+          let w = wrappers.width / 4,
+            h = wrappers.height / 3;
+          c.fillStyle = "#ffe6a0";
+          c.fillRect(-24, -54, 48, 56);
+          c.drawImage(
+            wrappers,
+            (i % 4) * w,
+            Math.floor(i / 4) * h,
+            w,
+            h,
+            -22,
+            -50,
+            44,
+            48,
+          );
+        }
+      }
+      if (i > 1) {
+        line(0, -69, -8, -80, 3, "#392511");
+        line(-8, -80, -28, -83, 3, "#dab872");
+      }
+      c.restore();
+    }
+    if (floorItem) {
+      oval(
+        floorItem.x * W,
+        floorItem.y * H + 12 * U,
+        36 * U,
+        6 * U,
+        "#24152166",
+      );
+      device(floorItem.x * W, floorItem.y * H, 0.66);
+      return;
+    }
+    if ((!m && blocked && !sparkler) || (!m && !sparkler && !quantity(i)))
+      return;
+    let x = W * 0.67,
+      y = H * 0.745 + bob * U,
+      scale = 1;
+    if (gun) {
+      x = W * (0.64 + 0.16 * aim.x);
+      y = H * 0.69 + 69 * U + Math.max(0, nextShot - now) * 52;
+    }
+    if (sparkler) {
+      const blend = k((now - litAt) * 3);
+      x +=
+        ((reach ? reach[0] * W : W * 0.51 + Math.sin(now * 3) * 51 * U) +
+          42 * U -
+          x) *
+        blend;
+      y +=
+        ((reach ? reach[1] * H : H * 0.49 + Math.cos(now * 3) * 40 * U) +
+          134 * U -
+          y) *
+        blend;
+      fx.finger([(x - 42 * U) / W, (y - 134 * U) / H]);
+    }
+    if (m && m.fixed) {
+      const p = m.stage === "lower" ? k(t / 0.55) : 1;
+      x += (m.target.x * W - x) * p;
+      y += (m.target.y * H - y) * p;
+      scale = 1 - 0.34 * p;
+      oval(x, y + 12 * U, 36 * U * p, 6 * U * p, "#24152166");
+      device(x, y, scale);
+      if (m.stage === "lower") {
+        glove(x + k((t - 0.55) * 4) * W, y, false, () => {});
+        if (t > 0.8) {
+          m.stage = "wait";
+          $("action").hidden = false;
+          $("action").textContent = "划火柴";
+        }
+      }
+    } else if (m && m.stage === "throw") {
+      let p = k((t - 0.15) / 0.21),
+        q = clip((t - 0.36) / 0.44, 0, 1);
+      x += U * (35 * Math.sin(k(t / 0.36) * Math.PI) - 53 * p);
+      y += U * (40 * Math.sin(k(t / 0.36) * Math.PI) - 114 * p);
+      glove(x + q * W, y + q * H * 0.36, false, () => {
+        if (!q) device(0, 0, 1);
+      });
+      if (q)
+        device(
+          x + (0.47 * W - x) * q,
+          y + (0.71 * H - y) * q - 105 * U * Math.sin(q * Math.PI),
+          1 - 0.65 * q,
+        );
+      if (q === 1) {
+        motion = null;
+        blocked = false;
+        burn(0);
+      }
+      return;
+    } else {
+      let thrown = m && [2, 3, 4].includes(i) ? k((t - 1.05) / 0.55) : 0;
+      glove(x + thrown * W, y, false, () => {
+        if (!thrown) device(0, 0, 1);
+      });
+      if (thrown)
+        device(
+          x + (0.5 * W - x) * thrown,
+          y + (0.7 * H - y) * thrown - 98 * U * Math.sin(thrown * Math.PI),
+          1 - 0.6 * thrown,
+        );
+    }
+    if (!m || m.stage !== "light") return;
+    const a = x - (i === 1 ? 42 : 28) * U * scale,
+      b = y - (i === 1 ? 134 : 83) * U * scale;
+    const p = k(t / 0.67) - k((t - 0.86) / 0.43);
+    const tx = -60 * U + (a + 60 * U) * p,
+      ty = b + (1 - p) * 145 * U;
+    glove(tx - 52 * U, ty + 47 * U, true, () =>
+      line(0, 0, -52, -47, 4, "#ffd895"),
+    );
+    if (t > 0.17) {
+      const r = 24 * U,
+        g = c.createRadialGradient(tx, ty, 1, tx, ty, r * 2);
+      g.addColorStop(0, "#ffdf6bcc");
+      g.addColorStop(1, "#ff691000");
+      oval(tx, ty, r * 2, r * 2, g);
+      oval(
+        tx,
+        ty - r * 0.42,
+        r * 0.27,
+        r * (0.66 + 0.13 * Math.sin(t * 72)),
+        "#ff8416",
+      );
+      oval(tx, ty - r * 0.21, r * 0.15, r * 0.4, "#fffcd8");
+    }
+    if (t > 0.62 && t < 1.07)
+      for (let j = 0; j < 10; j++)
+        line(
+          a,
+          b,
+          a + Math.sin(j * 7 + t * 28) * 13,
+          b - Math.random() * 19,
+          1.6,
+          "#fff79a",
+        );
+    if (t > (m.fixed || i === 1 || i === 9 ? 1.31 : 1.61)) {
+      motion = null;
+      blocked = false;
+      if (i === 9) {
+        gun = true;
+        setAim(0.5, 0.4);
+        refresh();
+      } else {
+        if (m.fixed) floorItem = m.target;
+        burn(i, m.points);
+      }
+    }
+  }
   function burn(i, points, free = false) {
     if (blocked || (!free && !use(i))) return;
     let origin = placed ? locate(placed) : null,
       station = placed;
     placed = "";
+    litAt = now;
     sparkler = i === 1 && !station;
     $("handItem").hidden = sparkler;
     if (station === "snow") bounce = i === 6 ? 5 : 1;
@@ -591,7 +920,7 @@
       origin.y += station === "snow" ? 0.035 : 0.023;
     }
     if (!origin || !origin.visible)
-      origin = { x: 0.5, y: i === 1 ? 0.62 : 0.7 };
+      origin = { x: i === 0 ? 0.47 : 0.5, y: i === 1 ? 0.62 : 0.7 };
     if (sparkler) {
       let side = Math.min(innerWidth * 0.46, innerHeight * 0.35);
       origin = {
@@ -608,6 +937,13 @@
         world.pos.yaw = 0;
       }
     }
+    if (floorItem)
+      origin = {
+        x: floorItem.x,
+        y:
+          floorItem.y -
+          (45 * Math.min(innerWidth / 390, innerHeight / 720)) / innerHeight,
+      };
     fx.fire(
       i,
       origin.x,
@@ -615,6 +951,8 @@
       points,
       () => {
         blocked = false;
+        floorItem = null;
+        reach = null;
         sparkler = false;
         $("handItem").hidden = false;
         resetMove();
@@ -646,12 +984,8 @@
     )
       go("night");
     placed = "";
-    if (i === 9) {
-      gun = true;
-      setAim(0.5, 0.4);
-      refresh();
-    } else if (i === 11) write();
-    else burn(i);
+    if (i === 11) write();
+    else beginMotion(i);
   }
   function setAim(x, y) {
     aim = { x: clip(x, 0.02, 0.98), y: clip(y, 0.1, 0.83) };
@@ -785,6 +1119,7 @@
           note(names[i] + " · 余款 " + s.money + " 元") +
           make("use:" + i, "现在就玩", "red") +
           make("shop", "接着挑", "mini"),
+        2,
       );
     }
     if (name === "use") equip(i);
@@ -801,11 +1136,11 @@
           sprite(i) +
           "</div>" +
           note(names[i] + " · " + count(i)) +
-          make("confirmPlace:" + i, "放在" + labels[arg] + "上，点燃", "red") +
+          make("confirmPlace:" + i, "放在" + labels[arg] + "上", "red") +
           make("close", "收回背包", "mini"),
       );
     }
-    if (name === "confirmPlace" && placed) burn(i);
+    if (name === "confirmPlace" && placed) beginMotion(i);
     if (name === "wood") toast("奶奶说，别碰烧炕的柴！");
     if (name === "type" || name === "draw") {
       mode = name;
@@ -822,7 +1157,7 @@
     if (name === "example") $("word").value = word = "新年快乐";
     if (name === "preview") preview();
     if (name === "edit") write();
-    if (name === "wish" && targets && targets.length) burn(11, targets);
+    if (name === "wish" && targets && targets.length) beginMotion(11, targets);
     if (name === "replay" && replay) {
       go("night");
       burn(11, replay, true);
@@ -839,6 +1174,7 @@
   $("sound").dataset.cmd = "sound";
   let wasShot = false;
   $("action").onpointerdown = (e) => {
+    if (motion) return;
     wasShot = gun;
     if (gun) {
       e.currentTarget.setPointerCapture(e.pointerId);
@@ -847,6 +1183,7 @@
     }
   };
   $("action").onclick = () => {
+    if (motion) return strike();
     if (!gun && !blocked && now > nextShot && !wasShot) prepare();
     wasShot = false;
   };
@@ -884,7 +1221,7 @@
     let x = e.clientX / innerWidth,
       y = e.clientY / innerHeight;
     if (gun) setAim(x, y);
-    fx.finger([x, y]);
+    if (sparkler) reach = [x, y];
   }
   surface.onpointerdown = (e) => {
     if (!started) return;
@@ -908,9 +1245,10 @@
   };
   surface.onpointerup = surface.onpointercancel = () => {
     look = null;
-    fx.finger(null);
+    if (!sparkler) reach = null;
   };
   window.onkeydown = (e) => {
+    if (motion && e.code === "Space" && !e.repeat) return strike();
     if (!started || !$("veil").hidden || blocked) return;
     buttons[e.code] = true;
     if (e.code === "Space" && !e.repeat) {
@@ -1021,6 +1359,9 @@
       if (world.render(now, Math.abs(Math.sin(bounce * Math.PI)) * 0.59, dt))
         tags();
     }
+    if (world && !$("veil").hidden && $("veil").classList.contains("inside"))
+      world.animateRoom(now);
+    drawHands();
     bounce = Math.max(0, bounce - dt);
     if (holding) shoot();
     if (gun && world) {
