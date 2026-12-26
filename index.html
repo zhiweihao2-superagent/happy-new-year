@@ -9,7 +9,7 @@
     <meta name="theme-color" content="#311521" />
     <link rel="icon" href="assets/items.webp" />
     <title>重返童年过大年</title>
-    <link rel="stylesheet" href="style.css?v=6" />
+    <link rel="stylesheet" href="style.css?v=7" />
   </head>
   <body>
     <main id="game">
@@ -32,16 +32,21 @@
         </div>
       </div>
       <div id="hud" hidden>
+        <button id="pause" data-cmd="pause" aria-label="暂停">‖</button>
         <header>
           <button data-cmd="map" id="where"></button
           ><button id="money" data-cmd="bill"></button>
         </header>
+        <button id="stamps" data-cmd="stamps"></button>
         <div id="tags"></div>
         <div id="aim" hidden></div>
         <div id="tip"></div>
+        <div id="fuse" hidden></div>
+        <div id="charge" hidden><i></i><span></span></div>
         <div id="pad"><div></div></div>
         <button id="setDown" hidden>放置</button>
         <button id="action" class="red"></button>
+        <div id="bar" aria-label="鞭炮道具栏"></div>
         <nav id="nav"></nav>
       </div>
       <button id="sound" aria-label="切换声音"></button>
@@ -53,6 +58,6 @@
     <script defer src="world.js?v=6"></script>
     <script defer src="fx.js?v=6"></script>
     <script defer src="grip.js?v=6"></script>
-    <script defer src="preview-store.js"></script><script defer src="game.js?v=6"></script>
+    <script defer src="preview-store.js"></script><script defer src="game.js?v=7"></script>
   </body>
 </html>

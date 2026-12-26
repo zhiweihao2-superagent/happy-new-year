@@ -45,6 +45,22 @@
     "红菊、紫环和垂柳接连绽放",
     "把你的亲笔祝福写上夜空",
   ];
+  // 评论解锁款：孔雀开屏、加特林烟花、鸿运满天（已拥有者自动解锁，见 restore）
+  const commentLocked = [8, 9, 11];
+  const stampDefs = [
+    ["小院第一响", "在自家院子里放一回鞭炮"],
+    ["雪人星星帽", "在雪人旁边燃放"],
+    ["村口夜空", "到村口放一回烟花"],
+    ["砖台稳稳的", "把烟花放在砖台上燃放"],
+    ["给爷爷奶奶拜年", "拆开爷爷奶奶的红包"],
+    ["给姥姥姥爷拜年", "拆开姥姥姥爷的红包"],
+    ["小卖铺挑货", "在小卖铺买一盒鞭炮"],
+    ["祝福写上天", "燃放鸿运满天"],
+    ["加特林连发", "用加特林烟花开火"],
+    ["柴垛惊魂", "加特林火星碰到柴火垛"],
+    ["蓄力远投", "长按蓄满力再投出去"],
+    ["仙女棒画光", "点燃一支仙女棒"],
+  ];
   const labels = {
     snow: "雪人",
     wood: "柴火垛",
@@ -83,6 +99,9 @@
     fired: 0,
     sel: 1,
     sound: true,
+    stamps: [false,false,false,false,false,false,false,false,false,false,false,false],
+    commentUnlocked: [false,false,false,false,false,false,false,false,false,false,false,false],
+    followUnlocked: false,
   };
   let scene = "home",
     world,
@@ -147,6 +166,27 @@
   function count(i) {
     return quantity(i) + (i === 0 ? " 响" : i === 9 ? " 发" : " 盒");
   }
+  function locked(i) {
+    return commentLocked.indexOf(i) >= 0 && !s.commentUnlocked[i];
+  }
+  function stampCount() {
+    return s.stamps.filter(Boolean).length;
+  }
+  function awardStamp(n) {
+    if (!s.stamps[n]) {
+      s.stamps[n] = true;
+      save();
+      toast("盖个章 · " + stampDefs[n][0] + "（" + stampCount() + "/12）");
+      if (started) refresh();
+    }
+  }
+  // 平台评论/关注回调接口待创服平台确认：此处仅做可用性检测，
+  // 检测不到时走本地解锁标记占位，不假装已与平台接通。
+  function platformHook(kind) {
+    return platform && typeof platform[kind] === "function"
+      ? platform[kind]
+      : null;
+  }
   function day() {
     return s.day < 11
       ? "初" + "一二三四五六七八九十"[s.day - 1]
@@ -208,6 +248,11 @@
     $("action").hidden = blocked;
     $("pad").hidden = blocked || !world;
     $("nav").hidden = blocked;
+    $("bar").hidden = blocked;
+    $("pause").hidden = blocked;
+    $("stamps").hidden = blocked;
+    $("stamps").textContent = "❄ 年味簿 " + stampCount() + "/12";
+    renderBar();
     $("tags").hidden = blocked || gun;
     $("tip").hidden = blocked;
     $("tip").textContent = gun
@@ -241,6 +286,94 @@
     $("tags").innerHTML = list.map((k) => make(k, labels[k], "tag")).join("");
     tags();
   }
+  function renderBar() {
+    const bar = $("bar"),
+      keep = bar.scrollLeft;
+    bar.innerHTML = names
+      .map(function (n, i) {
+        const lock = locked(i),
+          q = quantity(i);
+        return (
+          '<button data-cmd="bar:' + i + '" class="' +
+          (i === s.sel && !lock ? "sel" : "") + (lock ? " lock" : "") +
+          (q ? "" : " empty") + '">' +
+          (lock ? '<em>评论</em>' : "") + sprite(i) +
+          "<span>" + n + "</span><small>" +
+          (lock ? "评论解锁" : q ? count(i) : prices[i] + " 元") +
+          "</small></button>"
+        );
+      })
+      .join("");
+    bar.scrollLeft = keep;
+  }
+  function unlockSheet(i) {
+    open(
+      "评论解锁 · " + names[i],
+      '<div class="big">' + sprite(i) + "</div>" +
+        note("去评论区留一句小时候过年的事，回来就能解锁" + names[i] + "。") +
+        make("unlockDone:" + i, "我已评论，解锁", "red") +
+        make("close", "先玩别的", "mini") +
+        small("平台评论回调待接入，当前为本地解锁标记"),
+    );
+  }
+  function followSheet() {
+    open(
+      "关注解锁烟花",
+      note("关注作者，解锁专属烟花秀。") +
+        make("followDone", "我已关注，解锁", "red") +
+        make("close", "先放鞭炮", "mini") +
+        small("平台关注回调待接入，当前为本地解锁标记"),
+    );
+  }
+  function stampsPanel() {
+    open(
+      "年味簿 " + stampCount() + "/12",
+      '<div class="stampGrid">' +
+        stampDefs
+          .map(function (d, i) {
+            return (
+              '<div class="' + (s.stamps[i] ? "got" : "") + '"><b>' +
+              (s.stamps[i] ? "福" : "？") + "</b><span>" + d[0] +
+              "</span><small>" + d[1] + "</small></div>"
+            );
+          })
+          .join("") +
+        "</div>" + make("close", "接着放鞭炮", "red"),
+      3,
+    );
+  }
+  function pauseMenu() {
+    open(
+      "歇一会儿",
+      note("今夜已放 <b>" + s.fired + "</b> 件 · 年味簿 <b>" +
+        stampCount() + "/12</b> · 压岁钱 <b>" + s.money + " 元</b>") +
+        make("stamps", "翻翻年味簿") +
+        (s.followUnlocked
+          ? make("close", "烟花秀已解锁 ✓")
+          : make("follow", "关注解锁烟花 🔒")) +
+        make("pauseSound", s.sound ? "关闭声音" : "打开声音") +
+        make("close", "接着放鞭炮", "red"),
+      3,
+    );
+  }
+  function selectBar(i) {
+    if (locked(i)) return unlockSheet(i);
+    if (!quantity(i)) return item(i, true);
+    placed = "";
+    s.sel = i;
+    gun = false;
+    save();
+    if (
+      scene === "street" ||
+      (scene !== "night" &&
+        ([2, 4, 5, 7, 8, 10, 11].indexOf(i) >= 0 || (i === 9 && s.wood)))
+    )
+      go("night");
+    else {
+      close();
+      toast(names[i] + " · " + details[i]);
+    }
+  }
   const fallback = {
     street: [0.72, 0.38],
     snow: [0.42, 0.39],
@@ -268,7 +401,7 @@
         x = q.x * w,
         y = q.y * h;
       if (node.dataset.cmd === "store") y -= 59;
-      node.hidden = !q.visible || q.d > 15 || y < 120 || y > h - 135;
+      node.hidden = !q.visible || q.d > 15 || y < 150 || y > h - 218;
       if (node.hidden) continue;
       x = clip(x, node.offsetWidth / 2 + 5, w - node.offsetWidth / 2 - 5);
       for (let other of placed)
@@ -395,7 +528,7 @@
       if (shop || quantity(i))
         list += make(
           (shop ? "item:" : "equip:") + i,
-          sprite(i) + n + small(shop ? prices[i] + " 元" : count(i)),
+          sprite(i) + n + (locked(i) ? small("评论解锁") : small(shop ? prices[i] + " 元" : count(i))),
           !shop && i === s.sel ? "selected" : "tile",
         );
     });
@@ -420,7 +553,9 @@
     const rest = s.money - prices[i],
       needNight =
         [2, 4, 5, 7, 8, 10, 11].indexOf(i) >= 0 || (i === 9 && s.wood);
-    let action = buy
+    let action = locked(i)
+      ? make("unlock:" + i, "评论解锁", "red")
+      : buy
       ? rest < 0
         ? make("visit", "还差 " + -rest + " 元，去拜年", "red")
         : make("buy:" + i, "买一盒 · " + prices[i] + " 元", "red")
@@ -442,6 +577,7 @@
     );
   }
   function equip(i) {
+    if (locked(i)) return unlockSheet(i);
     if (!quantity(i)) return grid(false);
     placed = "";
     s.sel = i;
@@ -458,7 +594,7 @@
     else if (i === 11) write();
   }
   function use(i) {
-    if (!quantity(i)) return false;
+    if (locked(i) || !quantity(i)) return false;
     if (i === 0 || i === 9) {
       let k = i === 0 ? "left" : "rounds";
       if (!s[k]) {
@@ -590,6 +726,9 @@
   const hands = $("hands"),
     pen = hands.getContext("2d");
   let litAt = 0,
+    charge = null,
+    chargeDoneAt = -9,
+    lastPower = 0.35,
     motion = null,
     floorItem = null,
     reach = null;
@@ -601,7 +740,7 @@
     if (scene !== "night") go("night");
     beginMotion(s.sel, null, true);
   };
-  function beginMotion(i, points, putDown = false) {
+  function beginMotion(i, points, putDown = false, power) {
     if (blocked || !quantity(i)) return;
     const fixed = putDown || !!placed || large(i);
     blocked = true;
@@ -612,6 +751,7 @@
       fixed,
       start: now,
       stage: fixed ? "lower" : i === 0 ? "throw" : "light",
+      power: power == null ? 0.35 : power,
     };
     if (fixed) {
       motion.target = placed ? locate(placed) : null;
@@ -619,11 +759,13 @@
         motion.target = { x: 0.5, y: 0.72 };
     }
   }
-  function strike() {
+  function strike(power) {
     if (motion && motion.stage === "ready") {
       motion.stage = "cast";
+      motion.power = power == null ? 0.35 : power;
       motion.start = now;
       $("action").hidden = true;
+      $("fuse").hidden = true;
       return;
     }
     if (!motion || motion.stage !== "wait") return;
@@ -877,10 +1019,12 @@
       if (q)
         device(
           x + (0.47 * W - x) * q,
-          y + (0.71 * H - y) * q - 105 * U * Math.sin(q * Math.PI),
-          1 - 0.65 * q,
+          y + (0.71 - 0.17 * (m.power || 0.35)) * H * q + y * (1 - q) -
+            105 * U * Math.sin(q * Math.PI),
+          1 - (0.55 + 0.25 * (m.power || 0.35)) * q,
         );
       if (q === 1) {
+        lastPower = m.power || 0.35;
         motion = null;
         blocked = false;
         burn(0);
@@ -892,6 +1036,7 @@
         x -= U * 43 * k(t / 0.17);
         y -= U * 88 * k(t / 0.17);
         if (thrown === 1) {
+          lastPower = m.power || 0.35;
           motion = null;
           blocked = false;
           burn(i);
@@ -904,8 +1049,9 @@
       if (thrown)
         device(
           x + (0.5 * W - x) * thrown,
-          y + (0.7 * H - y) * thrown - 98 * U * Math.sin(thrown * Math.PI),
-          1 - 0.6 * thrown,
+          y + ((0.7 - 0.18 * (m.power || 0.35)) * H - y) * thrown -
+            98 * U * Math.sin(thrown * Math.PI),
+          1 - (0.5 + 0.28 * (m.power || 0.35)) * thrown,
         );
     }
     if (m && m.stage === "ready") {
@@ -992,6 +1138,14 @@
     }
     if (!origin || !origin.visible)
       origin = { x: i === 0 ? 0.47 : 0.5, y: i === 1 ? 0.62 : 0.7 };
+    if (!station && [0, 2, 3, 4].indexOf(i) >= 0)
+      origin.y = clip(origin.y - lastPower * 0.14, 0.2, 0.85);
+    if (scene === "home") awardStamp(0);
+    if (station === "snow") awardStamp(1);
+    if (scene === "night") awardStamp(2);
+    if (station === "brick" || station === "stand") awardStamp(3);
+    if (i === 11) awardStamp(7);
+    if (sparkler) awardStamp(11);
     if (sparkler) {
       let side = Math.min(innerWidth * 0.46, innerHeight * 0.35);
       origin = {
@@ -1043,6 +1197,7 @@
   }
   function prepare() {
     let i = s.sel;
+    if (locked(i)) return unlockSheet(i);
     if (!quantity(i)) return grid(false);
     if (i === 9 && scene === "home" && s.wood)
       return open(
@@ -1079,6 +1234,7 @@
       return;
     }
     nextShot = now + 0.25;
+    awardStamp(8);
     const target = hit();
     if (world) world.recoil();
     $("arm").style.transform = "translateY(9px) rotate(3deg)";
@@ -1089,6 +1245,7 @@
       s.money -= fine;
       s.fine += fine;
       s.wood = true;
+      awardStamp(9);
       save();
       gun = false;
       blocked = true;
@@ -1130,6 +1287,33 @@
     )
       return go(name === "sky" || name === "square" ? "night" : name);
     if (name === "map") return map();
+    if (name === "bar") return selectBar(i);
+    if (name === "stamps") return stampsPanel();
+    if (name === "pause") return pauseMenu();
+    if (name === "pauseSound") {
+      s.sound = !s.sound;
+      fx.sound(s.sound);
+      save();
+      return pauseMenu();
+    }
+    if (name === "follow") return followSheet();
+    if (name === "followDone") {
+      const hook = platformHook("onFollowUnlock");
+      if (hook) try { hook({}); } catch (e) {}
+      s.followUnlocked = true;
+      save();
+      toast("烟花秀已解锁");
+      return pauseMenu();
+    }
+    if (name === "unlock") return unlockSheet(i);
+    if (name === "unlockDone") {
+      const hook = platformHook("onCommentUnlock");
+      if (hook) try { hook({ item: i }); } catch (e) {}
+      s.commentUnlocked[i] = true;
+      save();
+      toast(names[i] + " 已解锁");
+      return item(i, !quantity(i));
+    }
     if (name === "visit") return visits();
     if (name === "first" || name === "second" || name === "family")
       return family(name === "family" ? i : Number(name === "second"));
@@ -1148,6 +1332,7 @@
       s.visits[i] = amount;
       s.money += amount;
       s.earned += amount;
+      awardStamp(i ? 5 : 4);
       save();
       refresh();
       fx.play("", 0.38, 0.09, 510, 1080);
@@ -1175,7 +1360,9 @@
     if (name === "shop" || name === "store" || name === "bag")
       grid(name !== "bag");
     if (name === "item" || name === "equip") item(i, name === "item");
+    if (name === "buy" && locked(i)) return unlockSheet(i);
     if (name === "buy" && s.money >= prices[i]) {
+      awardStamp(6);
       s.money -= prices[i];
       s.spent += prices[i];
       s.bag[i]++;
@@ -1237,31 +1424,89 @@
   document.addEventListener("pointerdown", () => {
     if (started && s.sound) fx.unlock();
   });
+  let veilDown = false;
+  $("veil").addEventListener("pointerdown", (e) => {
+    veilDown = e.target === $("veil");
+  });
   document.addEventListener("click", (e) => {
     let b = e.target.closest("button[data-cmd]");
     if (b) cmd(b.dataset.cmd);
-    else if (e.target === $("veil")) cmd("close");
+    else if (veilDown && e.target === $("veil")) cmd("close");
+    veilDown = false;
   });
   $("sound").dataset.cmd = "sound";
   let wasShot = false;
+  function chargeable() {
+    return (
+      started &&
+      $("veil").hidden &&
+      !gun &&
+      ((motion && motion.stage === "ready") ||
+        (!motion && !blocked && s.sel === 0 && quantity(0) && !locked(0)))
+    );
+  }
+  function chargePower() {
+    return charge ? clip((now - charge.start) / 1.1, 0, 1) : 0;
+  }
+  function showCharge() {
+    const p = chargePower(),
+      box = $("charge");
+    box.hidden = !charge;
+    if (charge) {
+      box.firstChild.style.width = Math.round(p * 100) + "%";
+      box.lastChild.textContent =
+        "预估 " + (2 + p * 8).toFixed(1) + " 米 · 松手投掷";
+    }
+  }
+  function startCharge(id) {
+    if (!chargeable() || charge) return false;
+    charge = { id: id, start: now, ready: !!motion };
+    showCharge();
+    return true;
+  }
+  function endCharge(cancel) {
+    if (!charge) return;
+    const held = now - charge.start,
+      ready = charge.ready;
+    let p = chargePower();
+    charge = null;
+    showCharge();
+    if (cancel) return;
+    if (held < 0.18) p = 0.35;
+    chargeDoneAt = now;
+    lastPower = p;
+    if (p >= 0.8) awardStamp(10);
+    if (ready) strike(p);
+    else if (!blocked && !gun) {
+      if (scene === "street") go("night");
+      beginMotion(0, null, false, p);
+    }
+  }
   $("action").onpointerdown = (e) => {
-    if (motion) return;
     wasShot = gun;
     if (gun) {
       e.currentTarget.setPointerCapture(e.pointerId);
       holding = true;
       shoot();
+      return;
     }
+    if (startCharge(e.pointerId))
+      e.currentTarget.setPointerCapture(e.pointerId);
   };
   $("action").onclick = () => {
+    if (now - chargeDoneAt < 0.35) return;
     if (motion) return strike();
     if (!gun && !blocked && now > nextShot && !wasShot) prepare();
     wasShot = false;
   };
-  $("action").onpointerup =
-    $("action").onpointercancel =
-    $("action").onlostpointercapture =
-      () => (holding = false);
+  $("action").onpointerup = (e) => {
+    holding = false;
+    if (charge && charge.id === e.pointerId) endCharge(false);
+  };
+  $("action").onpointercancel = $("action").onlostpointercapture = () => {
+    holding = false;
+    endCharge(true);
+  };
   function pointStick(e) {
     let r = $("pad").getBoundingClientRect(),
       x = e.clientX - r.left - r.width / 2,
@@ -1319,6 +1564,10 @@
     if (!sparkler) reach = null;
   };
   window.onkeydown = (e) => {
+    if (e.code === "Space" && !e.repeat && startCharge("key")) {
+      e.preventDefault();
+      return;
+    }
     if (motion && e.code === "Space" && !e.repeat) return strike();
     if (!started || !$("veil").hidden || blocked) return;
     buttons[e.code] = true;
@@ -1332,7 +1581,10 @@
   };
   window.onkeyup = (e) => {
     buttons[e.code] = false;
-    if (e.code === "Space") holding = false;
+    if (e.code === "Space") {
+      holding = false;
+      if (charge && charge.id === "key") endCharge(false);
+    }
   };
   window.onblur = resetMove;
   function forwardStep(e) {
@@ -1469,6 +1721,19 @@
         );
       }
     }
+    if (charge) showCharge();
+    const fuse = $("fuse");
+    if (motion && motion.stage === "ready") {
+      const left = Math.max(0, 1.4 - (now - motion.start));
+      fuse.hidden = false;
+      fuse.textContent = charge
+        ? "引线在烧 · 预估 " + (2 + chargePower() * 8).toFixed(1) +
+          " 米，快松手！"
+        : "引线在烧，快投出去 · " + left.toFixed(1) + " 秒（长按蓄力）";
+    } else if (motion && motion.stage === "light" && throwable(motion.i)) {
+      fuse.hidden = false;
+      fuse.textContent = "引线点着了，准备投掷…";
+    } else fuse.hidden = true;
     fx.tick(dt, $("veil").hidden && !blocked);
     frameId = requestAnimationFrame(frame);
   }
@@ -1501,6 +1766,19 @@
           old.sel < 12
         )
           s = Object.assign(s, old);
+        if (!Array.isArray(s.stamps) || s.stamps.length !== 12)
+          s.stamps = stampDefs.map(() => false);
+        if (
+          !Array.isArray(s.commentUnlocked) ||
+          s.commentUnlocked.length !== 12
+        )
+          s.commentUnlocked = names.map(() => false);
+        s.followUnlocked = !!s.followUnlocked;
+        // 老玩家已拥有的评论款不回锁
+        commentLocked.forEach((i) => {
+          if (quantity(i) > 0) s.commentUnlocked[i] = true;
+        });
+        if (locked(s.sel)) s.sel = 1;
       }
       fx.sound(s.sound);
       refresh();
