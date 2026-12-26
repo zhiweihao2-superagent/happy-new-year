@@ -1,8 +1,8 @@
 """Exercise every show, hand-drawn wishes, and repeat playback in low graphics mode."""
 from playwright.sync_api import sync_playwright
-import shutil
+import shutil,glob,os
 with sync_playwright() as p:
- browser=p.chromium.launch(executable_path=shutil.which('chromium'),args=['--disable-webgl'])
+ browser=p.chromium.launch(executable_path=shutil.which('chromium') or sorted(glob.glob(os.path.expanduser('~/.cache/ms-playwright/chromium-*/chrome-linux64/chrome')))[-1],args=['--disable-webgl'])
  page=browser.new_page(viewport={'width':375,'height':812})
  page.set_default_timeout(30000)
  errors=[]

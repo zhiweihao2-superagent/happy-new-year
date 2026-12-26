@@ -1,9 +1,9 @@
 """Run against a local copy of the Pages build. Use a new browser profile per test."""
-import sys,shutil
+import sys,shutil,glob,os
 from playwright.sync_api import sync_playwright
 url=sys.argv[1] if len(sys.argv)>1 else 'http://127.0.0.1:3335/'
 with sync_playwright() as p:
- b=p.chromium.launch(executable_path=shutil.which('chromium'),args=['--enable-unsafe-swiftshader'])
+ b=p.chromium.launch(executable_path=shutil.which('chromium') or sorted(glob.glob(os.path.expanduser('~/.cache/ms-playwright/chromium-*/chrome-linux64/chrome')))[-1],args=['--enable-unsafe-swiftshader'])
  page=b.new_page(viewport={'width':390,'height':844},has_touch=True)
  errors=[]
  page.on('pageerror',lambda e:errors.append(str(e)))

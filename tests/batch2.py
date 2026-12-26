@@ -1,14 +1,14 @@
 """Batch-2: press-and-hold screen to light+charge, enterable houses,
 NPC reaction, village detail, three screen sizes.
 Run against a local copy of the Pages build (preview-store included)."""
-import sys, shutil
+import sys, shutil, glob, os
 from playwright.sync_api import sync_playwright
 
 url = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:3335/'
 shots = sys.argv[2] if len(sys.argv) > 2 else '/tmp'
 
 with sync_playwright() as p:
-    b = p.chromium.launch(executable_path=shutil.which('chromium'),
+    b = p.chromium.launch(executable_path=shutil.which('chromium') or sorted(glob.glob(os.path.expanduser('~/.cache/ms-playwright/chromium-*/chrome-linux64/chrome')))[-1],
                           args=['--enable-unsafe-swiftshader'])
     page = b.new_page(viewport={'width': 390, 'height': 844}, has_touch=True)
     errors = []
