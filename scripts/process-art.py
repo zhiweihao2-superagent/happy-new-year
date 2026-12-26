@@ -1,0 +1,111 @@
+"""第三轮写实素材处理：绿幕 NPC 抠图切分、室内/立面压缩进 dist/assets。
+原稿在 art-source/，运行版输出 dist/assets/。"""
+from pathlib import Path
+from PIL import Image, ImageFilter
+
+base = Path(__file__).resolve().parents[1]
+src = base / "art-source"
+out = base / "art-source" / "processed"
+
+
+def is_green(r, g, b):
+    return g > 90 and g > r * 1.35 and g > b * 1.35
+
+
+def key_sheet(name, prefix):
+    im = Image.open(src / name).convert("RGB")
+    w, h = im.size
+    px = im.load()
+    # 按列统计非绿像素，找人物横向区间
+    cols = []
+    for x in range(w):
+        n = sum(1 for y in range(0, h, 4) if not is_green(*px[x, y]))
+        cols.append(n)
+    # 人物挨得近、列区间连成一片：在三分点附近找非绿像素最少的列作切分线
+    cuts = []
+    for third in (w // 3, 2 * w // 3):
+        lo, hi = third - 130, third + 130
+        cuts.append(min(range(lo, hi), key=lambda x: cols[x]))
+    spans = [(0, cuts[0]), (cuts[0], cuts[1]), (cuts[1], w)]
+    print(name, "cuts", cuts, [cols[c] for c in cuts])
+    for i, (a, b) in enumerate(spans):
+        pad = 6
+        crop = im.crop((max(0, a - pad), 0, min(w, b + pad), h)).convert("RGBA")
+        cp = crop.load()
+        cw, ch = crop.size
+        for y in range(ch):
+            for x in range(cw):
+                r, g, bl, _ = cp[x, y]
+                # 绿幕距离 -> alpha 羽化
+                d = g - max(r, bl)
+                if g > 70 and d > 12:
+                    alpha = max(0, min(255, int(255 * (1 - (d - 12) / 90))))
+                else:
+                    alpha = 255
+                if alpha < 255:  # 去绿边
+                    g = min(g, max(r, bl) + 8)
+                cp[x, y] = (r, g, bl, alpha)
+        # 只保留最大连通域，去掉切分线另一侧邻居的残片
+        import numpy as np
+        from collections import deque
+
+        a = np.array(crop.split()[3])
+        mask = a > 40
+        seen = np.zeros_like(mask)
+        best = []
+        ys, xs = np.nonzero(mask)
+        pts = set(zip(ys.tolist(), xs.tolist()))
+        while pts:
+            seed = pts.pop()
+            comp, q = [seed], deque([seed])
+            seen[seed] = True
+            while q:
+                y, x = q.popleft()
+                for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    p = (y + dy, x + dx)
+                    if p in pts:
+                        pts.discard(p)
+                        comp.append(p)
+                        q.append(p)
+            if len(comp) > len(best):
+                best = comp
+        keep = np.zeros_like(mask)
+        for y, x in best:
+            keep[y, x] = True
+        # 主体外扩 2px 保留羽化边缘
+        grown = keep.copy()
+        for _ in range(2):
+            grown[1:] |= keep[:-1]
+            grown[:-1] |= keep[1:]
+            grown[:, 1:] |= keep[:, :-1]
+            grown[:, :-1] |= keep[:, 1:]
+            keep = grown.copy()
+        a = np.where(grown, a, 0).astype("uint8")
+        alpha = Image.fromarray(a).filter(ImageFilter.GaussianBlur(0.7))
+        crop.putalpha(alpha)
+        bbox = alpha.getbbox()
+        crop = crop.crop(bbox)
+        crop = crop.resize(
+            (round(crop.width * 640 / crop.height), 640), Image.LANCZOS
+        )
+        dst = out / f"{prefix}{i}.webp"
+        crop.save(dst, quality=82, method=6)
+        print(dst.name, crop.size, dst.stat().st_size)
+
+
+def compress(name, dst_name, width, quality):
+    im = Image.open(src / name).convert("RGB")
+    im = im.resize((width, round(im.height * width / im.width)), Image.LANCZOS)
+    dst = out / dst_name
+    im.save(dst, quality=quality, method=6)
+    print(dst.name, im.size, dst.stat().st_size)
+
+
+if __name__ == "__main__":
+    # sheet A: 刘奶奶(扫帚) / 老周(藏青棉袄) / 小虎(红袄黄帽)
+    key_sheet("npc-sheet-a.webp", "npc-a")
+    # sheet B: 二婶(紫花袄) / 孙爷爷(绿棉袍眼镜) / 李叔(提灯笼)
+    key_sheet("npc-sheet-b.webp", "npc-b")
+    for n in ["wang", "er", "li", "sun", "zhou", "zhao", "liu", "family0", "family1"]:
+        compress(f"interior-{n}.webp", f"in-{n}.webp", 624, 72)
+    compress("facade.webp", "facade.webp", 1400, 76)

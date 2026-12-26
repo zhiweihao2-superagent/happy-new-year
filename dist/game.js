@@ -204,9 +204,16 @@
   function open(title, body, artwork, bg) {
     resetMove();
     const roomId = !bg && artwork < 3 ? artwork : -1;
-    $("veil").classList.toggle("inside", (!!world && roomId >= 0) || !!bg);
-    $("veil").classList.toggle("bg-home", bg === "home");
-    $("veil").classList.toggle("bg-shop", bg === "shop");
+    const veil = $("veil");
+    veil.classList.toggle("inside", (!!world && roomId >= 0) || !!bg);
+    for (const c of Array.from(veil.classList))
+      if (c.indexOf("bg-") === 0) veil.classList.remove(c);
+    if (bg) veil.classList.add("bg-" + bg);
+    veil.style.backgroundImage =
+      bg && window.REAL_ASSETS && window.REAL_ASSETS[bg]
+        ? "linear-gradient(#1a0e2033,transparent 45%,#1a0e2055),url(" +
+          window.REAL_ASSETS[bg] + ")"
+        : "";
     if (world) world.room(roomId);
     $("hud").style.visibility = roomId >= 0 || bg ? "hidden" : "";
     $("veil").hidden = false;
@@ -421,6 +428,8 @@
     gun = false;
     scene = place;
     placed = "";
+    floorItem = null;
+    if (world) world.clearPlaced();
     fx.stop();
     resetMove();
     if (world)
@@ -451,23 +460,31 @@
         3,
         "home",
       );
-    const lines = {
-      "王奶奶": "「快进来，炕上暖和，抓把瓜子再走。」",
-      "二婶": "「哟，稀客！刚炸的丸子，趁热吃一个。」",
-      "赵叔": "「进来坐，电视正放相声呢。」",
-      "刘奶奶": "「雪天路滑，喝碗热水再去放炮。」",
-      "李叔": "「屋里坐，看看我新糊的灯笼。」",
-      "孙爷爷": "「来得正好，帮我看看这挂历翻到哪页了。」",
-      "周婶": "「快进屋，橘子甜得很，拿两个揣兜里。」",
+    const homes = {
+      "王奶奶": ["in-wang", "「快进来，炕上暖和，抓把瓜子再走。」",
+        "王奶奶坐在炕上织红毛衣，收音机里放着戏，炕桌上摆着橘子和瓜子。"],
+      "二婶": ["in-er", "「哟，稀客！刚炸的丸子，趁热吃一个。」",
+        "二婶端着一盘刚炸的丸子，缝纫机上还搭着红布，屋里全是香味。"],
+      "赵叔": ["in-zhao", "「进来坐，电视正放相声呢。」",
+        "赵叔在工作台边修自行车，工具挂了一墙，电视里正放相声。"],
+      "刘奶奶": ["in-liu", "「雪天路滑，喝碗热水再去放炮。」",
+        "刘奶奶坐在炕上倒热水，狸花猫蜷在她脚边打盹。"],
+      "李叔": ["in-li", "「屋里坐，看看我新糊的灯笼。」",
+        "李叔提着刚糊好的红灯笼，桌上摊着竹篾和红纸。"],
+      "孙爷爷": ["in-sun", "「来得正好，陪我下盘棋再走。」",
+        "孙爷爷坐在小桌边摆象棋，茶壶冒着热气，书架上全是旧书。"],
+      "周婶": ["in-zhou", "「快进屋，橘子甜得很，拿两个揣兜里。」",
+        "周婶掀开蒸笼，白胖的馒头冒着热气，旁边是一筐橘子。"],
     };
+    const home = homes[d.host] || ["home", "「快进屋暖暖手。」", ""];
     open(
       d.name,
-      note(lines[d.host] || "「快进屋暖暖手。」") +
-        note("土炕、花被、老电视、挂历、炉子上坐着水壶，屋里全是年味。") +
+      note(home[1]) +
+        note(home[2]) +
         make("chat:" + d.host, "聊聊小时候") +
         make("close", "出门回村街", "red"),
       3,
-      "home",
+      home[0],
     );
   }
   function map() {
@@ -520,7 +537,7 @@
           make("visit", "继续串门", "red") +
           make("close", "出门回村街", "mini"),
         i,
-        "home",
+        "in-family" + i,
       );
     if (s.visits[i] < 0) return unwrap(i);
     open(
@@ -531,7 +548,7 @@
           .join("") +
         make("close", "先出门逛逛", "mini"),
       i,
-      "home",
+      "in-family" + i,
     );
   }
   function unwrap(i) {
@@ -553,7 +570,7 @@
         make("claim:" + i, "拆", "envelope") +
         small("点红包，收下长辈的心意"),
       i,
-      "home",
+      "in-family" + i,
     );
   }
   function bill() {
@@ -789,6 +806,40 @@
     if (scene !== "night") go("night");
     beginMotion(s.sel, null, true);
   };
+  // 世界锚点：放下的/投掷落地的鞭炮钉在世界坐标，放在哪里就在哪里
+  function forwardVec() {
+    return world
+      ? [-Math.sin(world.pos.yaw), -Math.cos(world.pos.yaw)]
+      : [0, -1];
+  }
+  function anchorAhead(dist) {
+    if (!world) return null;
+    const f = forwardVec();
+    return {
+      x: clip(world.pos.x + f[0] * dist, -5.2, 5.2),
+      y: 0,
+      z: clip(world.pos.z + f[1] * dist, -34.6, 6.6),
+    };
+  }
+  function anchorForStation() {
+    if (!world) return null;
+    if (placed) {
+      const sp = world.spot(placed);
+      if (sp)
+        return {
+          x: sp[0],
+          y: placed === "brick" || placed === "stand" ? 0.64 : 0,
+          z: sp[2],
+        };
+    }
+    return anchorAhead(2.3);
+  }
+  function dropAt(i, anchor) {
+    if (anchor && world) {
+      world.placeItem(i, anchor.x, anchor.y, anchor.z);
+      floorItem = { anchor: anchor, i: i };
+    }
+  }
   function beginMotion(i, points, putDown = false, power) {
     if (blocked || !quantity(i)) return;
     const fixed = putDown || !!placed || large(i);
@@ -803,7 +854,12 @@
       power: power == null ? 0.35 : power,
     };
     if (fixed) {
-      motion.target = placed ? locate(placed) : null;
+      motion.anchor = anchorForStation();
+      motion.target = motion.anchor
+        ? world.projectPoint(motion.anchor.x, 0.45, motion.anchor.z)
+        : placed
+          ? locate(placed)
+          : null;
       if (!motion.target || !motion.target.visible)
         motion.target = { x: 0.5, y: 0.72 };
     }
@@ -1027,16 +1083,20 @@
         line(ex, ey - j * 7 * U, ex + Math.sin(now * 3 + j * 2) * 6 * U,
           ey - (j + 1) * 8 * U, 1.4, "#ffffff55");
     }
-    if (floorItem) {
+    if (floorItem && !motion) {
       drawLeftIncense();
-      oval(
-        floorItem.x * W,
-        floorItem.y * H + 12 * U,
-        36 * U,
-        6 * U,
-        "#24152166",
-      );
-      device(floorItem.x * W, floorItem.y * H, 0.66);
+      if (!floorItem.anchor) {
+        // 插画降级模式才用屏幕坐标绘制
+        oval(
+          floorItem.x * W,
+          floorItem.y * H + 12 * U,
+          36 * U,
+          6 * U,
+          "#24152166",
+        );
+        device(floorItem.x * W, floorItem.y * H, 0.66);
+      }
+      // 有世界锚点时鞭炮是 3D 模型，钉在原地，不跟视角移动
       return;
     }
     if (!m && blocked && !sparkler) {
@@ -1066,16 +1126,28 @@
       fx.finger([(x - 42 * U) / W, (y - 134 * U) / H]);
     }
     if (m && m.fixed) {
+      if (m.anchor && world) {
+        const pr = world.projectPoint(m.anchor.x, 0.45, m.anchor.z);
+        m.target = {
+          x: clip(pr.x, 0.06, 0.94),
+          y: clip(pr.y, 0.12, 0.9),
+          visible: pr.visible,
+        };
+      }
       const p = m.stage === "lower" ? k(t / 0.55) : 1;
       x += (m.target.x * W - x) * p;
       y += (m.target.y * H - y) * p;
       scale = 1 - 0.34 * p;
-      oval(x, y + 12 * U, 36 * U * p, 6 * U * p, "#24152166");
-      device(x, y, scale);
+      if (m.stage === "lower" || !m.anchor) {
+        oval(x, y + 12 * U, 36 * U * p, 6 * U * p, "#24152166");
+        device(x, y, scale);
+      }
+      // wait/light 阶段鞭炮已是世界锚定的 3D 模型，不再屏幕绘制
       if (m.stage === "lower") {
         glove(x + k((t - 0.55) * 4) * W, y, false, () => {});
         if (t > 0.8) {
           m.stage = "wait";
+          dropAt(i, m.anchor);
           $("action").hidden = false;
           $("action").textContent = "划火柴";
         }
@@ -1097,6 +1169,7 @@
         );
       if (q === 1) {
         lastPower = m.power || 0.35;
+        dropAt(0, anchorAhead(2 + lastPower * 8));
         motion = null;
         blocked = false;
         burn(0);
@@ -1109,6 +1182,7 @@
         y -= U * 88 * k(t / 0.17);
         if (thrown === 1) {
           lastPower = m.power || 0.35;
+          dropAt(i, anchorAhead(2 + lastPower * 8));
           motion = null;
           blocked = false;
           burn(i);
@@ -1201,7 +1275,7 @@
         setAim(0.5, 0.4);
         refresh();
       } else {
-        if (m.fixed) floorItem = m.target;
+        if (m.fixed && !floorItem) floorItem = m.target;
         burn(i, m.points);
       }
     }
@@ -1252,7 +1326,15 @@
         world.pos.yaw = 0;
       }
     }
-    if (floorItem)
+    if (floorItem && floorItem.anchor && world) {
+      // 爆炸以鞭炮的世界坐标为准
+      const pr = world.projectPoint(
+        floorItem.anchor.x,
+        floorItem.anchor.y + 0.35,
+        floorItem.anchor.z,
+      );
+      origin = { x: clip(pr.x, 0.03, 0.97), y: clip(pr.y, 0.05, 0.95) };
+    } else if (floorItem)
       origin = {
         x: floorItem.x,
         y:
@@ -1267,6 +1349,7 @@
       () => {
         blocked = false;
         floorItem = null;
+        if (world) world.clearPlaced();
         reach = null;
         sparkler = false;
         $("handItem").hidden = false;
@@ -1405,8 +1488,18 @@
       return item(i, !quantity(i));
     }
     if (name === "enter") return enterHouse(currentDoor);
-    if (name === "chat")
-      return toast(arg + "说：「小时候啊，炮仗都是一根一根拆开玩的。」");
+    if (name === "chat") {
+      const chats = {
+        "王奶奶": "「这毛衣是给你织的，袖口特意留长了，明年还能穿。」",
+        "二婶": "「丸子多吃几个，出了门可别说我小气。」",
+        "赵叔": "「这车铃铛修好了，明儿骑着去赶集。」",
+        "刘奶奶": "「猫都让你吵醒了，喝完水再去放炮。」",
+        "李叔": "「这灯笼挂门口，晚上你来看看亮不亮。」",
+        "孙爷爷": "「炮仗我年轻时也爱放，就是别往柴垛边扔。」",
+        "周婶": "「馒头揣两个，路上饿了垫垫。」",
+      };
+      return toast(arg + "说：" + (chats[arg] || "「小时候啊，炮仗都是一根一根拆开玩的。」"));
+    }
     if (name === "visit") return visits();
     if (name === "first" || name === "second" || name === "family")
       return family(name === "family" ? i : Number(name === "second"));
@@ -1660,7 +1753,8 @@
     look = [e.pointerId, e.clientX, e.clientY];
     aimAt(e);
     if (motion && motion.stage === "wait") {
-      strike(); // 按屏幕划火柴点着已放置的大礼花
+      // 点一下屏幕划火柴；拖动是转视角看地上的炮，不误点火
+      pressPending = { id: e.pointerId, x: e.clientX, y: e.clientY, at: now, waitTap: true };
       return;
     }
     if (gun) {
@@ -1689,9 +1783,10 @@
     )
       pressPending = null; // 快速拖动 = 看四周，不点火
     if (!gun && world && $("veil").hidden) {
-      world.pos.yaw += (e.clientX - look[1]) * 0.005;
+      // 往右划往右看、往上划往上看（蓄力瞄准拖动同向）
+      world.pos.yaw -= (e.clientX - look[1]) * 0.005;
       world.pos.pitch = clip(
-        world.pos.pitch + (e.clientY - look[2]) * 0.003,
+        world.pos.pitch - (e.clientY - look[2]) * 0.003,
         -0.89,
         1.15,
       );
@@ -1703,7 +1798,10 @@
   surface.onpointerup = surface.onpointercancel = (e) => {
     const wasPending =
       pressPending && pressPending.id === e.pointerId && e.type === "pointerup";
-    if (wasPending && now - pressPending.at < 0.16) {
+    if (wasPending && pressPending.waitTap) {
+      if (Math.hypot(e.clientX - pressPending.x, e.clientY - pressPending.y) < 18)
+        strike();
+    } else if (wasPending && now - pressPending.at < 0.16) {
       // 短按场景：投掷类直接点火快速投出，仙女棒点燃
       if (pressPending.spark) prepare();
       else if (startCharge(e.pointerId, pressPending.at)) endCharge(false);
@@ -1843,8 +1941,7 @@
       world &&
       !$("veil").hidden &&
       $("veil").classList.contains("inside") &&
-      !$("veil").classList.contains("bg-home") &&
-      !$("veil").classList.contains("bg-shop")
+      $("veil").className.indexOf("bg-") < 0
     )
       world.animateRoom(now);
     if (gear) gear.reset(innerWidth, innerHeight);
@@ -1886,7 +1983,9 @@
     ) {
       const pending = pressPending;
       pressPending = null;
-      if (pending.spark) prepare();
+      if (pending.waitTap) {
+        // 长按屏幕不点火，松手点一下才划火柴
+      } else if (pending.spark) prepare();
       else startCharge(pending.id, pending.at);
     }
     if (speechUntil && now > speechUntil) {

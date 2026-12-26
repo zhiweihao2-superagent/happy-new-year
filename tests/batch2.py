@@ -137,7 +137,7 @@ with sync_playwright() as p:
     # family house interior via nav, then exit
     tap('visit')
     tap('family:0')
-    page.wait_for_selector('#veil.bg-home:not([hidden])')
+    page.wait_for_selector('#veil.bg-in-family0:not([hidden])')
     shot('interior-family')
     tap('close')
     page.wait_for_selector('#veil[hidden]', state='attached')
