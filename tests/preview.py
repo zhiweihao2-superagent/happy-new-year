@@ -47,8 +47,13 @@ with sync_playwright() as p:
  tap('claim:1')
  m=state()['money']
  assert m>=168
- tap('shop')
- tap('item:11')
+ close()
+ tap('bar:11')
+ page.wait_for_selector('[data-cmd="unlockDone:11"]')
+ page.wait_for_timeout(700)
+ tap('unlockDone:11')
+ page.wait_for_selector('[data-cmd="buy:11"]',state='attached',timeout=20000)
+ page.wait_for_timeout(600)
  tap('buy:11')
  assert state()['money']==m-168
  tap('use:11')
@@ -68,8 +73,12 @@ with sync_playwright() as p:
  tap('greet:0:0')
  tap('claim:0')
  close()
- tap('shop')
- tap('item:9')
+ tap('bar:9')
+ page.wait_for_selector('[data-cmd="unlockDone:9"]')
+ page.wait_for_timeout(700)
+ tap('unlockDone:9')
+ page.wait_for_selector('[data-cmd="buy:9"]',state='attached',timeout=20000)
+ page.wait_for_timeout(600)
  tap('buy:9')
  m=state()['money']
  tap('use:9')
