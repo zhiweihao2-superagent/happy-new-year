@@ -14,3 +14,17 @@
 - 运行 python3 -m http.server 3335 --bind 127.0.0.1 --directory release/pages 后，用 python tests/preview.py 检查核心流程，用 python tests/effects.py 检查粒子和手写。需要 Playwright 与 Chromium。
 - 更新 GitHub Pages 时仅发布 release/pages/ 内容到 gh-pages 根目录。不要上传缓存、登录态、工具目录或源稿。
 - grip.js 用独立透明 WebGL 层绘制手部和道具。修改握点后用 python tests/gear.py 检查点火、投掷和放置。
+
+## 当前交互与验收
+
+- 小院、村街、村口支持第一人称移动和转向。拜年和购物使用实时室内场景与对话面板，室内镜头固定。包装、年画和图标可以使用插画。
+- 摔炮直接投掷。仙女棒由手带动，滑动时火花跟随棒尖。小蜜蜂、地老鼠、窜天猴可先放置，也可左手点火后投掷。大礼花先落地，再划火柴点引线。
+- 修改手部动作时同时检查握点、引线、火柴和粒子坐标。检查竖屏下的穿模、按钮遮挡和道具脱手时机。WebGL 不可用时保留降级绘制。
+- 两户红包每日各领一次。刷新后待拆红包和余额应保留，购买和燃放只扣一次。加特林击中柴火垛后检查虚拟压岁钱和当日限制。文字烟花支持输入、手写和免费回看。
+
+## 仓库与验证
+
+- GitHub 主分支为 `main`，保存源码、策划、原稿、构建脚本和测试。试玩地址为 https://zhiweihao2-superagent.github.io/happy-new-year/ 。主分支推送与 `gh-pages` 发布分别进行。
+- 构建需要 Python 3、Node.js 及本地安装的 `.codex/skills/minitool-zip-builder/scripts/audit_artifact.mjs`。工具目录不随源码提交。只查看游戏时可以从仓库根目录运行 `python3 -m http.server 3000 --bind 127.0.0.1 --directory dist`，此模式不含网页存档适配器。
+- 构建后使用上面的 3335 端口运行测试。除核心流程与特效外，运行 `python tests/actions.py` 检查摔炮与地面点火，运行 `python tests/gear.py` 检查手持道具，并查看生成的截图。自动化脚本无法判断握姿是否自然。
+- 发布前核对 ZIP 根目录有 `index.html`、离线包不含 `preview-store.js`。记录实际运行过的测试。浏览器测试、创服模拟器、Android 和 iOS 真机需分别注明验证状态。
