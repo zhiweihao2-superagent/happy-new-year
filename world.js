@@ -110,6 +110,16 @@ function buildVillage(host) {
     brick = new T.MeshLambertMaterial({ map: brickMap, vertexColors: true }),
     ground = new T.MeshLambertMaterial({ map: ice, vertexColors: true }),
     fu = new T.MeshBasicMaterial({ map: sign("福"), vertexColors: true });
+  // 写实建筑立面：生图砖房正立面贴到每栋房子临街面，各户色调微差
+  const facadeTex = new T.TextureLoader().load(window.REAL_ASSETS.facade, () => {
+    facadeMats.forEach((mt) => (mt.needsUpdate = true));
+    prev = null;
+  });
+  const facadeMats = [0xffffff, 0xf3e4d2, 0xdfe6f2, 0xf7ecd9, 0xe9d8c8].map(
+    (tint) =>
+      new T.MeshBasicMaterial({ map: facadeTex, color: tint, vertexColors: true }),
+  );
+  let houseCount = 0;
   const shadow = new T.MeshBasicMaterial({
     map: fade,
     transparent: true,
@@ -282,36 +292,23 @@ function buildVillage(host) {
       block(x, z, Math.abs(c) > 0.5 ? 7 : 4, Math.abs(c) > 0.5 ? 4 : 7);
     beam(0, 0.21, 2.08, 7.1, 0.42, 0.19, 0x54434a);
     beam(0, 2.94, 2.07, 7.4, 0.18, 0.33, brown);
-    beam(0, 1.25, 2.04, 1.45, 2.5, 0.12, 0x65251e);
-    for (let i = -1; i <= 1; i++)
-      beam(i * 0.66, 1.3, 2.12, 0.04, 2.48, 0.055, 0x331a1d);
-    for (let a of [-1, 1]) {
-      beam(a * 0.86, 1.38, 2.12, 0.19, 2.38, 0.08, red);
-      for (let j = 0; j < 7; j++)
-        beam(a * 0.86, 0.47 + j * 0.31, 2.17, 0.09, 0.09, 0.02, gold);
-      beam(a * 2.15, 1.65, 2.07, 1.87, 1.64, 0.16, brown);
-      beam(a * 2.15, 1.65, 2.165, 1.75, 1.5, 0.06, 0xffb047, lit);
-      for (let i = -2; i <= 2; i++)
-        beam(a * 2.15 + i * 0.3, 1.65, 2.21, 0.048, 1.5, 0.055, brown);
-      for (let i = -2; i <= 2; i++)
-        beam(a * 2.15, 1.65 + i * 0.3, 2.22, 1.8, 0.046, 0.05, brown);
-      beam(a * 2.15, 0.83, 2.22, 2, 0.1, 0.35, snow);
-      lantern(X(a * 1.25, 2.6), 2.57, Z(a * 1.25, 2.6), 0.225);
-    }
+    // 写实立面整面贴图（砖墙、木门、窗花、春联、雪檐都在图里）
     put(
       plane,
-      X(0, 2.16),
+      X(0, 2.04),
       1.57,
-      Z(0, 2.16),
-      0.67,
-      0.67,
+      Z(0, 2.04),
+      7,
+      3.14,
       1,
       white,
       0,
       yaw,
-      0.785,
-      fu,
+      0,
+      facadeMats[houseCount++ % facadeMats.length],
     );
+    for (let a of [-1, 1])
+      lantern(X(a * 1.25, 2.6), 2.57, Z(a * 1.25, 2.6), 0.225);
     shade(x, z, 10, 10);
   }
   for (let side of [-1, 1]) {
@@ -643,7 +640,7 @@ function buildVillage(host) {
     }
     for (let j = 0; j < 4; j++)
       box(x - 0.05, 0.22 + j * 0.17, z + 1.62, 0.62, 0.16, 0.5,
-        [0xa52a20, 0xc98a3d, 0x7a4a2b, 0xa52a20][j], 0, j * 0.12);
+        [0xa52a20, 0xd62013, 0x7a4a2b, 0xa52a20][j], 0, j * 0.12);
     lantern(x - 0.85, 1.95, z - 1.25, 0.2);
     lantern(x - 0.85, 1.95, z + 1.25, 0.2);
     put(plane, x - 0.79, 1.62, z, 0.62, 0.62, 1, white, 0, -Math.PI / 2, 0,
@@ -752,74 +749,61 @@ function buildVillage(host) {
   // ---- NPC：守摊、扫雪、玩仙女棒的孩子、桥边邻居 ----
   const people = [];
   let worldTime = 0;
-  function person(x, z, yaw, coat, hatColor, scale, name, lines) {
+  // 写实 NPC：绿幕生图抠图立牌，始终朝向玩家
+  const npcTex = {};
+  function person(x, z, tex, height, name, lines) {
+    if (!npcTex[tex])
+      npcTex[tex] = new T.TextureLoader().load(window.REAL_ASSETS[tex], () => {
+        prev = null;
+      });
     const g = new T.Group();
     g.position.set(x, 0, z);
-    g.rotation.y = yaw;
-    g.scale.setScalar(scale);
     scene.add(g);
-    const mat = (c) => new T.MeshLambertMaterial({ color: c });
-    function part(parent, geo, c, px, py, pz, sx, sy, sz, rz = 0) {
-      const mesh = new T.Mesh(geo, mat(c));
-      mesh.position.set(px, py, pz);
-      mesh.scale.set(sx, sy, sz);
-      mesh.rotation.z = rz;
-      parent.add(mesh);
-      return mesh;
-    }
-    const sph = new T.SphereGeometry(0.5, 18, 12),
-      cylG = new T.CylinderGeometry(0.5, 0.5, 1, 14);
-    for (let a of [-1, 1]) {
-      part(g, cylG, 0x33304a, a * 0.14, 0.34, 0, 0.17, 0.68, 0.19);
-      part(g, sph, 0x2a1d22, a * 0.14, 0.05, 0.07, 0.19, 0.1, 0.34);
-    }
-    part(g, sph, coat, 0, 1.02, 0, 0.72, 0.95, 0.52); // 棉袄
-    part(g, cylG, 0xf3e3c2, 0, 0.72, 0, 0.62, 0.1, 0.5); // 衣摆
-    const arms = [];
-    for (let a of [-1, 1]) {
-      const arm = new T.Group();
-      arm.position.set(a * 0.36, 1.32, 0);
-      g.add(arm);
-      part(arm, sph, coat, a * 0.08, -0.3, 0.03, 0.24, 0.68, 0.26, a * 0.18);
-      part(arm, sph, 0xffc496, a * 0.16, -0.62, 0.08, 0.17, 0.17, 0.17);
-      arms.push(arm);
-    }
-    const head = new T.Group();
-    head.position.set(0, 1.68, 0);
-    g.add(head);
-    part(head, sph, 0xffc496, 0, 0, 0, 0.46, 0.5, 0.44);
-    part(head, sph, hatColor, 0, 0.17, -0.03, 0.5, 0.3, 0.48); // 帽子
-    part(head, sph, 0xfff6e3, 0, 0.34, -0.03, 0.16, 0.14, 0.16);
-    for (let a of [-1, 1]) {
-      part(head, sph, 0x2a1a20, a * 0.09, 0.02, 0.21, 0.045, 0.06, 0.03);
-      part(head, sph, 0xf49a7a, a * 0.15, -0.08, 0.18, 0.09, 0.055, 0.03);
-    }
-    part(head, sph, 0x9c4038, 0, -0.13, 0.21, 0.11, 0.035, 0.03);
-    const scarf = new T.Mesh(new T.TorusGeometry(0.21, 0.075, 8, 20), mat(red));
-    scarf.position.y = 1.43;
-    scarf.rotation.x = Math.PI / 2;
-    g.add(scarf);
-    const npc = { g, head, arms, x, z, yaw, name, lines, phase: rand() * 6,
+    const w = height * 0.42;
+    const mesh = new T.Mesh(
+      new T.PlaneGeometry(w, height),
+      new T.MeshBasicMaterial({
+        map: npcTex[tex],
+        alphaTest: 0.32,
+        side: T.DoubleSide,
+      }),
+    );
+    mesh.position.y = height / 2;
+    g.add(mesh);
+    const sh = new T.Mesh(
+      new T.PlaneGeometry(w * 1.15, w * 0.42),
+      new T.MeshBasicMaterial({
+        map: fade, transparent: true, depthWrite: false,
+        color: 0x291337, opacity: 0.55,
+      }),
+    );
+    sh.rotation.x = -Math.PI / 2;
+    sh.position.y = 0.012;
+    g.add(sh);
+    const npc = { g, mesh, x, z, name, lines, phase: rand() * 6,
       reactUntil: -9, lineAt: 0 };
     people.push(npc);
-    block(x, z, 0.62 * scale, 0.62 * scale);
+    block(x, z, 0.62, 0.62);
     return npc;
   }
-  person(4.35, -19.3, -Math.PI / 2, 0x31556b, 0x5b2921, 1, "年货摊老周",
+  person(4.35, -19.3, "npc-a1", 1.74, "年货摊老周",
     ["哎哟，吓我一跳！炮往空地上扔啊。", "这响儿脆！再来一盒不？",
      "小心我的橘子，炸飞了你得买走。"]);
-  person(-2.75, -24.6, 0.7, 0xd62013, 0xffb52e, 0.72, "邻居小虎",
+  person(-2.75, -24.6, "npc-a2", 1.28, "邻居小虎",
     ["哇！再放一个，我给你数着！", "吓死我了，哈哈哈！",
      "这个比我家的响！"]);
-  person(2.95, -9.1, -0.8, 0x4a3b69, 0x978885, 0.96, "扫雪的刘奶奶",
+  person(2.95, -9.1, "npc-a0", 1.6, "扫雪的刘奶奶",
     ["慢点慢点，别崩着雪人。", "哎哟，这炮仗劲儿真大。",
      "放完记得把纸屑扫一扫啊。"]);
-  person(-3.55, -15.6, 1.1, 0x7a3b69, 0xb21f27, 0.98, "二婶",
+  person(-3.55, -15.6, "npc-b0", 1.66, "二婶",
     ["谁家孩子啊，炮都扔我脚边了！", "过年就得热闹，接着放！",
      "小心点，别往人堆里扔。"]);
-  person(2.25, -30.7, -2.6, 0x3f6b4f, 0x33304a, 1, "桥边李叔",
+  person(2.25, -30.7, "npc-b2", 1.72, "桥边李叔",
     ["桥上滑，站稳了再点火！", "这一下，河里的鱼都醒了。",
      "往冰面上扔，听个脆响。"]);
+  person(-3.55, -28.4, "npc-b1", 1.68, "孙爷爷",
+    ["哎哟，我这盘棋都让你震乱了。", "过年放炮，图个热闹！",
+     "慢点跑，雪地滑。"]);
   // 炊烟与落雪
   const smoke = [];
   const smokeMat = new T.SpriteMaterial({ map: fade, color: 0xdfe6f5,
@@ -870,6 +854,53 @@ function buildVillage(host) {
       home: [0, 2, -6],
       stand: [1, 0.84, -26],
     };
+  // 放在地上的鞭炮：世界坐标锚定的 3D 模型，转视角/走动都留在原地
+  let placedMesh = null;
+  const itemColors = [0xd62013, 0x999999, 0xe23b2e, 0x227477, 0xd62013,
+    0xb21f27, 0xffb52e, 0x7a3b69, 0x31556b, 0x33304a, 0xd62013, 0xa52a20];
+  function placeItem(i, x, y, z) {
+    clearPlaced();
+    const big = [5, 6, 7, 8, 10, 11].includes(i);
+    const r = big ? 0.21 : 0.11, h = big ? 0.54 : 0.36;
+    const g = new T.Group();
+    const mat = (c) => new T.MeshLambertMaterial({ color: c });
+    const body = new T.Mesh(new T.CylinderGeometry(r, r, h, 18),
+      mat(itemColors[i] || 0xd62013));
+    body.position.y = h / 2;
+    g.add(body);
+    for (const fy of [0.16, 0.5, 0.84]) {
+      const band = new T.Mesh(new T.CylinderGeometry(r + 0.004, r + 0.004, 0.028, 18),
+        mat(0xffca52));
+      band.position.y = h * fy;
+      g.add(band);
+    }
+    const top = new T.Mesh(new T.CylinderGeometry(r * 0.92, r * 0.92, 0.02, 18),
+      mat(0x2a1a20));
+    top.position.y = h + 0.008;
+    g.add(top);
+    const fuse = new T.Mesh(new T.CylinderGeometry(0.008, 0.008, 0.16, 6),
+      mat(0xdab872));
+    fuse.position.set(-0.03, h + 0.07, 0);
+    fuse.rotation.z = 0.5;
+    g.add(fuse);
+    const sh = new T.Mesh(new T.PlaneGeometry(r * 3.4, r * 1.7),
+      new T.MeshBasicMaterial({ map: fade, transparent: true,
+        depthWrite: false, color: 0x291337, opacity: 0.6 }));
+    sh.rotation.x = -Math.PI / 2;
+    sh.position.y = 0.01;
+    g.add(sh);
+    g.position.set(x, y, z);
+    scene.add(g);
+    placedMesh = g;
+    prev = null;
+  }
+  function clearPlaced() {
+    if (placedMesh) {
+      scene.remove(placedMesh);
+      placedMesh = null;
+      prev = null;
+    }
+  }
   let dark = false,
     bob = 0,
     kick = 0,
@@ -1272,17 +1303,13 @@ function buildVillage(host) {
     for (const npc of people) {
       const reacting = time < npc.reactUntil;
       npc.g.position.y = reacting
-        ? Math.abs(Math.sin(time * 13 + npc.phase)) * 0.14
-        : Math.sin(time * 1.7 + npc.phase) * 0.018;
-      const face = Math.atan2(pos.x - npc.x, pos.z - npc.z);
-      let turn = face - npc.yaw;
-      while (turn > Math.PI) turn -= Math.PI * 2;
-      while (turn < -Math.PI) turn += Math.PI * 2;
-      const near = Math.hypot(pos.x - npc.x, pos.z - npc.z) < 6;
-      npc.g.rotation.y = npc.yaw + (reacting || near ? turn * 0.85 : Math.sin(time * 0.5 + npc.phase) * 0.24);
-      npc.head.rotation.z = reacting ? Math.sin(time * 16) * 0.14 : Math.sin(time * 1.3 + npc.phase) * 0.05;
-      npc.arms[0].rotation.x = reacting ? -2.4 + Math.sin(time * 15) * 0.4 : Math.sin(time * 1.9 + npc.phase) * 0.32;
-      npc.arms[1].rotation.x = reacting ? -2.2 + Math.cos(time * 14) * 0.4 : Math.cos(time * 1.7 + npc.phase) * 0.32;
+        ? Math.abs(Math.sin(time * 13 + npc.phase)) * 0.16
+        : Math.sin(time * 1.7 + npc.phase) * 0.012;
+      // 立牌始终朝向玩家
+      npc.g.rotation.y = Math.atan2(pos.x - npc.x, pos.z - npc.z);
+      npc.mesh.rotation.z = reacting
+        ? Math.sin(time * 16 + npc.phase) * 0.09
+        : Math.sin(time * 1.3 + npc.phase) * 0.012;
     }
     for (const sp of smoke) {
       const t = (time * 0.07 + sp.userData.off) % 1;
@@ -1327,6 +1354,20 @@ function buildVillage(host) {
     resize,
     hit,
     doors,
+    spot(name) {
+      return spots[name] || null;
+    },
+    projectPoint(x, y, z) {
+      v.set(x, y, z).project(cam);
+      return {
+        x: (v.x + 1) * 0.5,
+        y: (1 - v.y) * 0.5,
+        visible: v.z < 1 && v.z > 0,
+        d: Math.hypot(x - pos.x, z - pos.z),
+      };
+    },
+    placeItem,
+    clearPlaced,
     nearDoor() {
       let best = null, bd = 2.45;
       for (const d of doors) {
