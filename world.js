@@ -584,6 +584,313 @@ function buildVillage(host) {
       d: Math.hypot(p[0] - pos.x, p[2] - pos.z),
     };
   }
+  // Reuse the village renderer for conversations at the counter and indoors.
+  const rooms = [];
+  let indoors = -1;
+  function room(n) {
+    if (indoors === n) return;
+    indoors = n;
+    prev = null;
+    if (n < 0) return;
+    if (rooms[n]) return;
+    const hall = new T.Scene(),
+      eye = new T.PerspectiveCamera(52, 1, 0.1, 30);
+    rooms[n] = { hall, eye };
+    hall.background = new T.Color(0x903c26);
+    hall.add(new T.HemisphereLight(0xfff6e3, 0xe09273, 0.74));
+    const light = new T.DirectionalLight(0xffead3, 0.52);
+    light.position.set(-3, 5, 4);
+    hall.add(light);
+    const box = new T.BoxGeometry(),
+      ball = new T.SphereGeometry(0.5, 24, 16);
+    function part(parent, x, y, z, w, h, d, color, round = false) {
+      const mesh = new T.Mesh(
+        round ? ball : box,
+        new T.MeshLambertMaterial({ color }),
+      );
+      mesh.position.set(x, y, z);
+      mesh.scale.set(w, h, d);
+      parent.add(mesh);
+      return mesh;
+    }
+    const wood = 0x77351e,
+      red = 0xd31c15,
+      gold = 0xffbe32;
+    part(hall, 0, 0, -2, 20, 15, 0.2, 0xf4bb83);
+    for (let j = -6; j <= 6; j++)
+      part(hall, j * 1.2, 0, -1.8, 0.12, 12, 0.1, wood);
+    if (n === 2) {
+      for (let j = 0; j < 6; j++) {
+        part(hall, 0, j * 0.56 - 0.6, -1.4, 12, 0.08, 0.75, wood);
+        for (let k = -14; k <= 14; k++) {
+          part(
+            hall,
+            k * 0.37,
+            j * 0.56 - 0.34,
+            -1.4,
+            0.32,
+            0.44,
+            0.36,
+            [red, gold, 0x227477, 0xbd3121][(k + j + 16) % 4],
+          );
+          part(
+            hall,
+            k * 0.37,
+            j * 0.56 - 0.34,
+            -1.19,
+            0.21,
+            0.15,
+            0.02,
+            0xffdf90,
+          );
+        }
+      }
+    } else {
+      part(hall, 0, 1, -1.6, 2.3, 2, 0.1, 0x413b66);
+      for (let k = -3; k <= 3; k++) {
+        part(hall, k * 0.36, 1, -1.5, 0.045, 2, 0.07, wood);
+        part(hall, 0, 1 + k * 0.32, -1.5, 2.3, 0.045, 0.07, wood);
+      }
+      part(hall, 0, 1.32, -1.39, 0.6, 0.6, 0.06, red).rotation.z = 0.785;
+    }
+    for (let j of [-1, 1]) {
+      part(hall, j * 1.07, 1.64, 0.2, 0.55, 0.61, 0.55, red, true);
+      part(hall, j * 1.07, 1.31, 0.2, 0.31, 0.08, 0.31, gold);
+      part(hall, j * 1.07, 1.13, 0.2, 0.055, 0.34, 0.055, gold);
+    }
+    const panel = (x, y, z, w, h, map) => {
+      const mesh = new T.Mesh(
+        new T.PlaneGeometry(w, h),
+        new T.MeshBasicMaterial({ map, transparent: true }),
+      );
+      mesh.position.set(x, y, z);
+      hall.add(mesh);
+      return mesh;
+    };
+    if (n !== 2) {
+      panel(0, 1.32, -1.34, 0.59, 0.59, sign("福")).rotation.z = 0.785;
+      for (let d of [-1, 1]) {
+        for (let a = 0; a < 5; a++)
+          panel(
+            d * 1.39,
+            1.39 - a * 0.35,
+            -1.48,
+            0.36,
+            0.36,
+            sign((d < 0 ? "新春迎百福" : "佳节纳千祥")[a]),
+          );
+      }
+    } else {
+      const goods = new T.TextureLoader().load("assets/items.webp", () => {
+        for (let j = 0; j < 6; j++)
+          for (let k = -6; k <= 6; k++) {
+            let tex = goods.clone(),
+              id = (j * 13 + k + 6) % 12;
+            tex.repeat.set(0.25, 1 / 3);
+            tex.offset.set((id % 4) / 4, (2 - Math.floor(id / 4)) / 3);
+            tex.needsUpdate = true;
+            panel(k * 0.37, j * 0.56 - 0.34, -1.16, 0.34, 0.34, tex);
+          }
+      });
+    }
+    for (let x of [-1.07, 1.07]) {
+      for (let j = -2; j <= 2; j++)
+        part(
+          hall,
+          x,
+          1.64 + j * 0.095,
+          0.2,
+          0.56 - j * j * 0.026,
+          0.027,
+          0.56 - j * j * 0.026,
+          0xaf1e0e,
+          true,
+        );
+      part(hall, x, 1.98, 0.2, 0.25, 0.1, 0.25, gold);
+      part(hall, x, 2.57, 0.2, 0.022, 1.15, 0.022, red);
+      panel(x, 1.64, 0.49, 0.26, 0.26, sign(n === 2 ? "旺" : "春"));
+    }
+    const grain = canvas(512, (c, w) => {
+      c.fillStyle = "#812c1b";
+      c.fillRect(0, 0, w, w);
+      for (let a = 0; a < 470; a++) {
+        c.fillStyle = a % 2 ? "#ffba691a" : "#1e091529";
+        c.fillRect(
+          Math.random() * w,
+          Math.random() * w,
+          Math.random() * 200,
+          1 + Math.random() * 3,
+        );
+      }
+      for (let a = 0; a < 512; a += 64) {
+        c.strokeStyle = "#d89140";
+        c.lineWidth = 2;
+        c.strokeRect(a + 6, 6, 52, 500);
+        c.strokeRect(a + 10, 10, 44, 492);
+      }
+    });
+    for (let j = -1; j <= 1; j++) panel(j * 4, -1.34, 1.13, 4, 2, grain);
+    panel(0, -0.84, 1.16, 0.65, 0.65, sign(n === 2 ? "财" : "福")).rotation.z =
+      0.785;
+    for (let side of n === 2 ? [0] : [-1, 1]) {
+      const head = new T.Group(),
+        x = side * 0.54,
+        hair = n === 2 ? 0x392324 : 0x978885;
+      hall.add(head);
+      head.position.set(x, 0.72, 0);
+      rooms[n].head = head;
+      const face = (...a) => part(head, ...a, true);
+      face(0, 0, 0, 0.86, 0.89, 0.79, 0xffc496);
+      face(0, 0.18, -0.09, 0.94, 0.73, 0.88, hair);
+      if (side === 1) face(0.15, 0.49, -0.18, 0.38, 0.38, 0.38, hair);
+      for (let j of [-1, 1]) {
+        face(j * 0.42, 0, 0, 0.14, 0.2, 0.14, 0xf9a576);
+        face(j * 0.15, 0, 0.373, 0.065, 0.09, 0.047, 0x35171a);
+        face(j * 0.154, 0.015, 0.396, 0.02, 0.02, 0.02, 0xffffff);
+        face(j * 0.224, -0.095, 0.32, 0.14, 0.075, 0.04, 0xf48162);
+        face(j * 0.15, 0.104, 0.368, 0.144, 0.034, 0.04, hair).rotation.z =
+          j * 0.09;
+        if (side === -1)
+          face(j * 0.08, -0.126, 0.38, 0.21, 0.09, 0.066, hair).rotation.z =
+            -j * 0.26;
+      }
+      face(0, -0.067, 0.393, 0.084, 0.077, 0.065, 0xee9064);
+      for (let j = -3; j <= 3; j++)
+        face(
+          j * 0.023,
+          -0.186 + j * j * 0.004,
+          0.36,
+          0.039,
+          0.026,
+          0.036,
+          0x972b25,
+        );
+      part(
+        hall,
+        x,
+        0.01,
+        0,
+        0.99,
+        1.04,
+        0.74,
+        side === 1 ? (n ? 0x86426f : red) : 0x254560,
+        true,
+      );
+      part(
+        hall,
+        x,
+        0.33,
+        0.04,
+        0.85,
+        0.18,
+        0.72,
+        side === 1 ? gold : red,
+        true,
+      );
+      const cloth = side === 1 ? (n ? 0x86426f : red) : 0x254560;
+      for (let j of [-1, 1]) {
+        part(
+          hall,
+          x + j * 0.36,
+          0.064,
+          0.29,
+          0.25,
+          0.47,
+          0.28,
+          cloth,
+          true,
+        ).rotation.z = j * 0.59;
+        part(
+          hall,
+          x + j * 0.29,
+          -0.014,
+          0.49,
+          0.23,
+          0.125,
+          0.21,
+          0xffba85,
+          true,
+        );
+        part(
+          hall,
+          x + j * 0.34,
+          0.021,
+          0.397,
+          0.22,
+          0.102,
+          0.2,
+          0xbd802e,
+          true,
+        );
+        if (side === -1) {
+          const frame = new T.Mesh(
+            new T.TorusGeometry(0.131, 0.011, 6, 30),
+            new T.MeshBasicMaterial({ color: 0x592f20 }),
+          );
+          frame.position.set(j * 0.153, -0.009, 0.41);
+          head.add(frame);
+          part(head, 0, 0, 0.414, 0.064, 0.016, 0.016, 0x592f20);
+        }
+        if (side === 1) face(0.4 * j, -0.103, 0.14, 0.063, 0.075, 0.067, gold);
+      }
+      for (let j = 0; j < 3; j++) {
+        part(hall, x, 0.21 - j * 0.124, 0.38, 0.192, 0.017, 0.021, 0xfbc362);
+        part(hall, x, 0.21 - j * 0.124, 0.396, 0.046, 0.046, 0.04, gold, true);
+      }
+      // Padded sleeves, frog fasteners and spectacles.
+    }
+    part(hall, 0, -0.25, 0.66, 14, 0.23, 0.96, wood);
+    part(hall, 0, -0.23, 1.15, 14, 0.023, 0.02, gold);
+    if (n === 2) {
+      for (let j = -1; j <= 1; j++) {
+        part(hall, j * 0.36, 0.015, 0.81, 0.31, 0.3, 0.26, red);
+        panel(
+          j * 0.36,
+          0.015,
+          0.95,
+          0.26,
+          0.26,
+          sign(["喜", "福", "春"][j + 1]),
+        );
+      }
+    } else {
+      part(hall, 0, -0.105, 0.81, 0.82, 0.09, 0.39, 0xffe4c1, true);
+      for (let j = -1; j <= 1; j++) {
+        part(hall, j * 0.21, -0.028, 0.81, 0.215, 0.188, 0.21, 0xff8300, true);
+        part(
+          hall,
+          j * 0.21 + 0.034,
+          0.068,
+          0.81,
+          0.105,
+          0.043,
+          0.06,
+          0x527027,
+          true,
+        ).rotation.z = 0.33;
+      }
+    }
+  }
+  function animateRoom(time) {
+    const { hall, eye, head } = rooms[indoors];
+    eye.aspect = host.clientWidth / host.clientHeight;
+    eye.position.set(
+      Math.sin(time) * 0.052,
+      0.5,
+      Math.max(3.35, 2.92 / eye.aspect),
+    );
+    eye.setViewOffset(
+      host.clientWidth,
+      host.clientHeight,
+      0,
+      host.clientHeight * 0.205,
+      host.clientWidth,
+      host.clientHeight,
+    );
+    head.rotation.z = 0.047 * Math.sin(time * 2);
+    head.rotation.x = 0.075 * Math.sin(time * 3);
+    renderer.render(hall, eye);
+  }
   function render(time, bounce, seconds) {
     if (
       prev &&
@@ -640,6 +947,8 @@ function buildVillage(host) {
   }
   return {
     pos,
+    room,
+    animateRoom,
     render,
     project,
     step,
