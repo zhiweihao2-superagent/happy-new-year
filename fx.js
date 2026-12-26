@@ -107,11 +107,26 @@ function festivalFX(canvas) {
     flares.push({ x, y, col, life: 1, strength });
     if (api.light) api.light(col, strength * 2);
   }
+  const paper = [];
   function burst(x, y, col, n, shape) {
     let big = n >= 60;
     boom(big);
     flash(x, y, col, big ? 2 : 0.65);
     haze(x, y, big ? 5 : 2);
+    if (y > h * 0.48) {
+      haze(x, y, 6);
+      for (let j = 0; j < 18 && paper.length < 150; j++)
+        paper.push({
+          x,
+          y,
+          vx: R() * 470 - 235,
+          vy: -65 - R() * 255,
+          age: 0,
+          floor: y + R() * 65,
+          angle: R() * 6,
+          color: j % 5 ? "#cc1b0c" : "#ffbc43",
+        });
+    }
     rings.push({ x, y, col, life: 1 });
     let radius = big ? 0.55 : 0.21;
     for (let i = 0; i < n; i++) {
@@ -362,6 +377,30 @@ function festivalFX(canvas) {
         c.fill();
       }
     }
+    for (let j = paper.length - 1; j >= 0; j--) {
+      const p = paper[j];
+      p.age += dt;
+      if (p.age > 3.5) {
+        paper.splice(j, 1);
+        continue;
+      }
+      p.vy += dt * 460;
+      p.vx *= Math.exp(-1.8 * dt);
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      if (p.y > p.floor) {
+        p.y = p.floor;
+        p.vy *= -0.26;
+        p.vx *= 0.68;
+      } else p.angle += dt * 9;
+      c.save();
+      c.translate(p.x, p.y);
+      c.rotate(p.angle);
+      c.globalAlpha = Math.min(1, 3.5 - p.age);
+      c.fillStyle = p.color;
+      c.fillRect(-3, -1, 6, 1 + 3 * Math.abs(Math.cos(p.angle * 2)));
+      c.restore();
+    }
     for (let i = puffs.length - 1; i >= 0; i--) {
       let p = puffs[i];
       p.life -= dt * 0.59;
@@ -440,6 +479,7 @@ function festivalFX(canvas) {
     c.globalCompositeOperation = "source-over";
   }
   function stop() {
+    paper.length = 0;
     particles = [];
     puffs = [];
     rockets = [];

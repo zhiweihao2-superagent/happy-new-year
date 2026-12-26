@@ -425,6 +425,98 @@ function buildVillage(host) {
       0,
       i % 2 ? 0.16 : -0.16,
     );
+  // Frosted plum branches and a tray of tangerines by the gate.
+  function plum(x, z, dir) {
+    block(x, z, 0.58, 0.58);
+    shade(x, z, 1.7, 1.2);
+    cyl(x, 1.22, z, 0.106, 2.44, 0.096, brown, 0, 0, dir * 0.06);
+    for (let j = 0; j < 8; j++) {
+      const d = j % 2 ? 1 : -1,
+        a = 0.44 + (j % 3) * 0.21,
+        h = 1.28 + j * 0.17,
+        L = 1.1 + 0.43 * Math.sin(j * 5);
+      for (let f = 0; f < 3; f++) {
+        let t = (L * (f + 0.5)) / 3,
+          u = x - dir * h * 0.06 + d * t * Math.sin(a),
+          v = h + t * Math.cos(a);
+        cyl(
+          u,
+          v,
+          z,
+          0.045 - f * 0.012,
+          L / 3 + 0.05,
+          0.038,
+          brown,
+          0,
+          0,
+          -d * a,
+        );
+        if (f === 0) continue;
+        cyl(
+          u + 0.1 * d,
+          v + 0.14,
+          z,
+          0.017,
+          0.38,
+          0.017,
+          brown,
+          0,
+          0,
+          -d * 0.61,
+        );
+        for (let b = 0; b < 5; b++) {
+          let dx = 0.08 * d + 0.124 * Math.sin(b * 9 + j),
+            dy = 0.17 + 0.085 * Math.cos(b * 4 + f);
+          ball(
+            u + dx,
+            v + dy,
+            z + 0.02,
+            0.046,
+            0.044,
+            0.038,
+            b % 2 ? 0xdf3541 : 0xff8371,
+          );
+          ball(u + dx, v + dy + 0.022, z + 0.049, 0.02, 0.013, 0.016, gold);
+        }
+      }
+    }
+    for (let j = 0; j < 3; j++)
+      ball(x + 0.19 * (j - 1), 0.07, z, 0.27, 0.17, 0.24, snow);
+  }
+  plum(-2.84, -3.66, 1);
+  plum(3.6, -4.8, -1);
+  for (const [x, z] of [
+    [1.79, -3.75],
+    [-1.8, -10.4],
+    [2.6, -27.4],
+  ]) {
+    block(x, z, 0.96, 0.72);
+    shade(x, z, 1.66, 1.2);
+    for (let a of [-1, 1])
+      for (let b of [-1, 1])
+        box(
+          x + a * 0.36,
+          0.23,
+          z + b * 0.24,
+          0.09,
+          0.46,
+          0.09,
+          brown,
+          0,
+          0,
+          a * 0.1,
+        );
+    box(x, 0.46, z, 1, 0.09, 0.72, 0xaa4322);
+    cyl(x, 0.55, z, 0.35, 0.09, 0.3, 0xd89249);
+    for (let k = 0; k < 12; k++) {
+      let r = k < 8 ? 0.234 : 0.108,
+        X = x + r * Math.sin(k * 0.785),
+        Z = z + r * Math.cos(k * 0.785),
+        Y = k < 8 ? 0.65 : 0.77;
+      ball(X, Y, Z, 0.084, 0.08, 0.084, 0xff790d);
+      ball(X + 0.019, Y + 0.077, Z, 0.044, 0.014, 0.025, 0x41723a, 0, 0, 0.31);
+    }
+  }
   // The snowman's moving pieces stay separate from the static geometry.
   const sx = -1.63,
     sz = -0.4;

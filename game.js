@@ -204,6 +204,7 @@
                 ? "放地上"
                 : "左手点火"
         : "挑鞭炮";
+    $("setDown").hidden = blocked || !throwable(s.sel) || !quantity(s.sel);
     $("action").hidden = blocked;
     $("pad").hidden = blocked || !world;
     $("nav").hidden = blocked;
@@ -593,9 +594,16 @@
     floorItem = null,
     reach = null;
   const large = (i) => [5, 6, 7, 8, 10, 11].includes(i);
-  function beginMotion(i, points) {
+  let gear = null;
+  const throwable = (i) => [2, 3, 4].includes(i);
+  $("setDown").onclick = () => {
+    if (blocked || !throwable(s.sel)) return;
+    if (scene !== "night") go("night");
+    beginMotion(s.sel, null, true);
+  };
+  function beginMotion(i, points, putDown = false) {
     if (blocked || !quantity(i)) return;
-    const fixed = !!placed || large(i);
+    const fixed = putDown || !!placed || large(i);
     blocked = true;
     close();
     motion = {
@@ -612,6 +620,12 @@
     }
   }
   function strike() {
+    if (motion && motion.stage === "ready") {
+      motion.stage = "cast";
+      motion.start = now;
+      $("action").hidden = true;
+      return;
+    }
     if (!motion || motion.stage !== "wait") return;
     motion.stage = "light";
     motion.start = now;
@@ -658,7 +672,21 @@
       colors.forEach((v, j) => g.addColorStop(j / (colors.length - 1), v));
       return g;
     }
+    let grip = null;
     function glove(x, y, left, held) {
+      if (gear) {
+        const open =
+          m && m.stage === "throw"
+            ? k((t - 0.28) * 8)
+            : m && m.stage === "cast"
+              ? k(t * 6)
+              : 0;
+        gear.hand(x, y, left, U, left ? 0 : open, left ? -1 : i);
+        grip = [x, y];
+        if (!left) held();
+        grip = null;
+        return;
+      }
       c.save();
       c.translate(x, y);
       c.scale(left ? -U : U, U);
@@ -718,6 +746,16 @@
       c.restore();
     }
     function device(x, y, size) {
+      if (gear) {
+        gear.item(
+          i,
+          grip ? grip[0] : x,
+          grip ? grip[1] : y,
+          U * size,
+          m && ["throw", "cast"].includes(m.stage) ? (1 - size) * 9 : 0,
+        );
+        return;
+      }
       c.save();
       c.translate(x, y);
       c.scale(U * size, U * size);
@@ -849,7 +887,17 @@
       }
       return;
     } else {
-      let thrown = m && [2, 3, 4].includes(i) ? k((t - 1.05) / 0.55) : 0;
+      let thrown = m && m.stage === "cast" ? k((t - 0.17) / 0.55) : 0;
+      if (m && m.stage === "cast") {
+        x -= U * 43 * k(t / 0.17);
+        y -= U * 88 * k(t / 0.17);
+        if (thrown === 1) {
+          motion = null;
+          blocked = false;
+          burn(i);
+          return;
+        }
+      }
       glove(x + thrown * W, y, false, () => {
         if (!thrown) device(0, 0, 1);
       });
@@ -859,6 +907,22 @@
           y + (0.7 * H - y) * thrown - 98 * U * Math.sin(thrown * Math.PI),
           1 - 0.6 * thrown,
         );
+    }
+    if (m && m.stage === "ready") {
+      const a = x - 28 * U,
+        b = y - 83 * U;
+      oval(a, b, 5, 5, "#ffad16");
+      for (let j = 0; j < 7; j++)
+        line(
+          a,
+          b,
+          a + Math.cos(j * 5 + now * 15) * 14,
+          b - Math.random() * 18,
+          1.5,
+          "#fff1aa",
+        );
+      if (t > 1.4) strike();
+      return;
     }
     if (!m || m.stage !== "light") return;
     const a = x - (i === 1 ? 42 : 28) * U * scale,
@@ -894,6 +958,13 @@
           1.6,
           "#fff79a",
         );
+    if (t > 1.27 && !m.fixed && throwable(i)) {
+      m.stage = "ready";
+      m.start = now;
+      $("action").hidden = false;
+      $("action").textContent = "投掷";
+      return;
+    }
     if (t > (m.fixed || i === 1 || i === 9 ? 1.31 : 1.61)) {
       motion = null;
       blocked = false;
@@ -1288,6 +1359,11 @@
     await restore;
     try {
       world = buildVillage(surface);
+      try {
+        gear = winterGear($("gear"));
+      } catch (e) {
+        gear = null;
+      }
       surface.firstChild.addEventListener("webglcontextlost", (e) => {
         e.preventDefault();
         fallbackWorld();
@@ -1361,7 +1437,9 @@
     }
     if (world && !$("veil").hidden && $("veil").classList.contains("inside"))
       world.animateRoom(now);
+    if (gear) gear.reset(innerWidth, innerHeight);
     drawHands();
+    if (gear) gear.draw();
     bounce = Math.max(0, bounce - dt);
     if (holding) shoot();
     if (gun && world) {
