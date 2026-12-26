@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#281713"><title>重返童年过大年</title><link rel="stylesheet" href="style.css"></head>
+<body><main id="game"><div class="background"></div><div id="world"></div><div class="shade"></div><canvas id="fx"></canvas>
+<header><div><span class="eyebrow">童年 · 大年初一</span><h1>重返童年过大年</h1></div><div class="wallet">🧧 <span id="money">0</span> 元</div></header>
+<section class="intro" id="intro"><span class="tag">大年初一 · 老家小院</span><h2>年味，回来了。</h2><p>雪刚停，院子里已经热闹起来。<br>去拜个年，再买点喜欢的鞭炮吧。</p><button id="begin" class="primary">推开院门 <span>→</span></button></section>
+<div id="hotspots" hidden><button class="hot snowman" data-place="snowman">☃ 雪人</button><button class="hot wood" data-place="wood">🪵 柴火垛</button><button class="hot brick" data-place="brick">🧱 砖台</button><button class="hot gate" data-place="village">去串门 →</button></div>
+<div id="aim" hidden></div><button id="shoot" hidden>按住<br>发射</button><div class="hands" aria-hidden="true"><span>🧤</span><span>🧨</span></div><div id="move" class="movement" hidden aria-label="移动"><button data-move="left" aria-label="向左">‹</button><div><button data-move="forward" aria-label="向前">↑</button><button data-move="back" aria-label="向后">↓</button></div><button data-move="right" aria-label="向右">›</button></div><div id="caption" class="caption" hidden>点雪人或柴火垛，看看会发生什么</div>
+<nav id="nav" hidden><button data-panel="home"><b>🏠</b>院子</button><button data-panel="visit"><b>🧧</b>去拜年</button><button data-panel="shop"><b>🏮</b>小卖铺</button><button data-panel="night"><b>🎆</b>村口</button><button data-panel="bag"><b>🧨</b>背包</button></nav>
+<div id="overlay" class="overlay" hidden><div class="sheet"><div class="sheet-head"><div><small id="kicker">新年快乐</small><h2 id="title"></h2></div><button id="close" aria-label="关闭">×</button></div><div id="content"></div></div></div>
+<div id="toast" role="status"></div><noscript>请启用 JavaScript 后游玩。</noscript></main><script src="three.min.js"></script><script src="world.js"></script><script src="game.js"></script></body></html>
