@@ -226,7 +226,7 @@ function buildVillage(host) {
       0,
       lit,
     );
-    light(x, y, z + 0.04, 6 * r);
+    light(x, y, z + 0.04, 4.6 * r);
   }
   const colliders = [];
   function block(x, z, w, d) {
@@ -594,6 +594,145 @@ function buildVillage(host) {
         );
     box(1, 0.639, z, 1.12, 0.074, 0.7, snow);
   }
+
+  // ---- 第二轮细节：年货摊、冰河石桥、生活道具、灯光倒影 ----
+  const pool = new T.MeshBasicMaterial({
+    map: fade, transparent: true, depthWrite: false,
+    color: 0xff8b2a, opacity: 0.34,
+    blending: T.AdditiveBlending, vertexColors: true,
+  });
+  function lightPool(x, z, w, d) {
+    put(plane, x, 0.018, z, w, d, 1, white, -Math.PI / 2, 0, 0, pool);
+  }
+  // 每栋房子门前一滩暖光、石阶和门垫
+  for (let side of [-1, 1])
+    for (let z of [4, -3, -13, -21, -31]) {
+      lightPool(side * 5.55, z, 2.6, 3.4);
+      box(side * 5.82, 0.07, z, 0.55, 0.14, 1.7, 0x8b7d78);
+      box(side * 5.45, 0.025, z, 0.7, 0.05, 1.25, 0xa52a20);
+      // 烟囱（炊烟粒子在下方单独动画）
+      box(side * 8.7, 4.65, z - 1.1, 0.52, 1.25, 0.52, white, 0, 0, 0, brick);
+      box(side * 8.7, 5.32, z - 1.1, 0.62, 0.12, 0.62, snow);
+    }
+  // 年货摊（小卖铺对面，NPC 守摊）
+  (function stall() {
+    const x = 3.85, z = -19.3;
+    block(x, z, 1.5, 2.7);
+    shade(x, z, 3.2, 3.8);
+    lightPool(x - 1.15, z, 2.4, 3.6);
+    for (let a of [-1, 1]) for (let b of [-1, 1])
+      cyl(x + a * 0.62, 1.05, z + b * 1.28, 0.045, 2.1, 0.045, brown);
+    // 条纹棚布
+    for (let i = 0; i < 7; i++)
+      box(x - 0.12, 2.28 - Math.abs(i - 3) * 0.035, z - 1.35 + i * 0.45,
+        1.85, 0.055, 0.47, i % 2 ? 0xf3e3c2 : red, 0, 0, 0.1);
+    box(x - 0.25, 0.92, z, 0.95, 0.09, 2.65, 0x8a4a26); // 柜台面
+    box(x - 0.25, 0.45, z, 0.85, 0.85, 2.5, 0x6e3a22);
+    // 货品：橘子筐、糖罐、鞭炮捆、瓜子袋
+    for (let j = 0; j < 3; j++) {
+      cyl(x - 0.42, 1.03, z - 0.85 + j * 0.8, 0.3, 0.16, 0.3, 0xb07a3e);
+      for (let k = 0; k < 7; k++)
+        ball(x - 0.42 + Math.sin(k * 2.4) * 0.16, 1.16 + (k === 6 ? 0.11 : 0),
+          z - 0.85 + j * 0.8 + Math.cos(k * 2.4) * 0.16,
+          0.085, 0.08, 0.085, [0xff790d, 0xe23b2e, 0xf7c948][j]);
+    }
+    for (let j = 0; j < 5; j++) {
+      cyl(x + 0.18, 1.14, z - 1.05 + j * 0.52, 0.13, 0.34, 0.13,
+        [0xd62013, 0x227477, 0xffb52e, 0xd62013, 0x7a3b69][j]);
+      cyl(x + 0.18, 1.34, z - 1.05 + j * 0.52, 0.14, 0.05, 0.14, gold);
+    }
+    for (let j = 0; j < 4; j++)
+      box(x - 0.05, 0.22 + j * 0.17, z + 1.62, 0.62, 0.16, 0.5,
+        [0xa52a20, 0xc98a3d, 0x7a4a2b, 0xa52a20][j], 0, j * 0.12);
+    lantern(x - 0.85, 1.95, z - 1.25, 0.2);
+    lantern(x - 0.85, 1.95, z + 1.25, 0.2);
+    put(plane, x - 0.79, 1.62, z, 0.62, 0.62, 1, white, 0, -Math.PI / 2, 0,
+      new T.MeshBasicMaterial({ map: sign("货"), vertexColors: true }));
+  })();
+  // 冰河 + 石桥（村口尽头，可走过桥）
+  (function river() {
+    box(0, 0.015, -32.7, 20, 0.03, 2.5, 0x1d3f66, 0, 0, 0, lit);
+    box(0, 0.032, -32.7, 20, 0.012, 2.1, 0x9fc4e8, 0, 0, 0, lit);
+    for (let i = 0; i < 46; i++) {
+      let x = rand() * 17 - 8.5, z = -32.7 + (rand() - 0.5) * 1.9;
+      box(x, 0.045, z, 0.5 + rand() * 1.4, 0.012, 0.045,
+        i % 3 ? 0xffb35c : 0xff5a3c, 0, rand() * 0.5 - 0.25, 0, lit);
+    }
+    for (let side of [-1, 1]) {
+      block(side * 5.6, -32.7, 8.8, 2.5);
+      for (let i = 0; i < 9; i++)
+        cyl(side * (1.6 + i * 0.85), 0.42, -31.62 + (i % 2) * 0.12,
+          0.018, 0.85, 0.018, 0x8a7a4a, (rand() - 0.5) * 0.35, 0,
+          (rand() - 0.5) * 0.35);
+    }
+    for (let i = 0; i < 9; i++) {
+      let z = -33.85 + i * 0.29, y = 0.16 + Math.sin((i / 8) * Math.PI) * 0.34;
+      box(0, y, z, 2.15, 0.13, 0.31, i % 2 ? 0x8b7d78 : 0x9a8a80);
+      box(0, y + 0.075, z, 2.2, 0.03, 0.2, snow);
+    }
+    for (let side of [-1, 1]) {
+      for (let i = 0; i < 5; i++) {
+        let z = -33.8 + i * 0.56,
+          y = 0.16 + Math.sin((i / 4) * Math.PI) * 0.34;
+        cyl(side * 1.02, y + 0.34, z, 0.045, 0.68, 0.045, brown);
+        ball(side * 1.02, y + 0.72, z, 0.085, 0.07, 0.085, snow);
+      }
+      box(side * 1.02, 0.86, -32.7, 0.07, 0.07, 2.5, brown, 0.1, 0, 0);
+    }
+    lantern(-1.45, 1.65, -31.35, 0.21);
+    lantern(1.45, 1.65, -34.05, 0.21);
+    lightPool(0, -31.2, 3.4, 1.6);
+  })();
+  // 沿街生活道具：木柴垛、水缸、板凳、扫帚、自行车、晾衣绳、雪橇
+  for (let [x, z, side] of [[-4.9, -8.6, -1], [4.9, -16.2, 1], [-4.9, -25.8, -1]]) {
+    block(x, z, 0.9, 1.5);
+    for (let j = 0; j < 4; j++)
+      for (let i = 0; i < 4 - (j > 2 ? 1 : 0); i++)
+        cyl(x, 0.16 + j * 0.27, z - 0.55 + i * 0.34, 0.14, 0.95, 0.14,
+          brown, 0, 0, Math.PI / 2);
+    ball(x, 1.18, z, 0.55, 0.16, 0.85, snow);
+  }
+  for (let [x, z] of [[4.75, -5.2], [-4.75, -18.4], [4.75, -28.6]]) {
+    block(x, z, 0.8, 0.8);
+    cyl(x, 0.42, z, 0.4, 0.84, 0.34, 0x4a3a44);
+    cyl(x, 0.86, z, 0.43, 0.07, 0.43, 0x6b5560);
+    ball(x, 0.94, z, 0.4, 0.09, 0.4, snow);
+  }
+  for (let [x, z, yaw] of [[-4.6, -11.8, 0.4], [4.55, -22.8, -0.5], [-3.9, 1.8, 0.9]]) {
+    box(x, 0.46, z, 1.25, 0.08, 0.34, 0x8a4a26, 0, yaw);
+    for (let a of [-1, 1])
+      box(x + a * 0.48 * Math.cos(yaw), 0.22, z - a * 0.48 * Math.sin(yaw),
+        0.09, 0.44, 0.3, brown, 0, yaw);
+    box(x, 0.53, z, 1.28, 0.05, 0.3, snow, 0, yaw);
+  }
+  (function bicycle() {
+    const x = -4.72, z = -14.9;
+    block(x, z, 0.5, 1.7);
+    for (let dz of [-0.62, 0.62]) {
+      cyl(x, 0.36, z + dz, 0.36, 0.035, 0.36, 0x2c2733, 0, 0, Math.PI / 2);
+      cyl(x, 0.36, z + dz, 0.05, 0.06, 0.05, gold, 0, 0, Math.PI / 2);
+    }
+    cyl(x, 0.62, z, 0.035, 1.15, 0.035, 0x31556b, Math.PI / 2 - 0.18);
+    cyl(x, 0.82, z + 0.58, 0.03, 0.62, 0.03, 0x31556b, 0, 0, Math.PI / 2);
+    box(x, 0.86, z - 0.42, 0.3, 0.07, 0.34, brown);
+    box(x, 0.72, z + 0.78, 0.44, 0.3, 0.3, 0xb07a3e);
+    ball(x, 0.92, z + 0.78, 0.2, 0.09, 0.15, snow);
+  })();
+  for (let z of [-7.5]) {
+    for (let i = 0; i < 12; i++) {
+      let x = -5.4 + i * 0.98, y = 3.15 - Math.sin((i / 11) * Math.PI) * 0.4;
+      if (i < 11) box(x + 0.49, y - 0.03, z, 1, 0.018, 0.018, brown, 0, 0,
+        Math.cos((i / 11) * Math.PI) * 0.14);
+      if (i % 2 === 0 && i > 0 && i < 11)
+        box(x, y - 0.42, z, 0.52, 0.78, 0.035,
+          [0xb23a48, 0x31556b, 0xe8dcc3, 0x7a4a69, 0x3f6b4f][(i / 2) % 5],
+          0.06, 0, (i % 4 - 1.5) * 0.05);
+    }
+  }
+  // 更多脚印与雪橇痕
+  for (let i = 0; i < 90; i++)
+    ball(((i % 2) - 0.5) * 0.3 + Math.sin(i * 0.31) * 1.7, 0.004,
+      4 - i * 0.42, 0.09, 0.006, 0.17, 0xaab6d4, 0, i % 2 ? 0.15 : -0.15);
   for (let entry of groups) {
     let g = new T.BufferGeometry(),
       d = entry[1];
@@ -609,6 +748,115 @@ function buildVillage(host) {
     scene.add(new T.Mesh(g, entry[0]));
   }
   groups.clear();
+
+  // ---- NPC：守摊、扫雪、玩仙女棒的孩子、桥边邻居 ----
+  const people = [];
+  let worldTime = 0;
+  function person(x, z, yaw, coat, hatColor, scale, name, lines) {
+    const g = new T.Group();
+    g.position.set(x, 0, z);
+    g.rotation.y = yaw;
+    g.scale.setScalar(scale);
+    scene.add(g);
+    const mat = (c) => new T.MeshLambertMaterial({ color: c });
+    function part(parent, geo, c, px, py, pz, sx, sy, sz, rz = 0) {
+      const mesh = new T.Mesh(geo, mat(c));
+      mesh.position.set(px, py, pz);
+      mesh.scale.set(sx, sy, sz);
+      mesh.rotation.z = rz;
+      parent.add(mesh);
+      return mesh;
+    }
+    const sph = new T.SphereGeometry(0.5, 18, 12),
+      cylG = new T.CylinderGeometry(0.5, 0.5, 1, 14);
+    for (let a of [-1, 1]) {
+      part(g, cylG, 0x33304a, a * 0.14, 0.34, 0, 0.17, 0.68, 0.19);
+      part(g, sph, 0x2a1d22, a * 0.14, 0.05, 0.07, 0.19, 0.1, 0.34);
+    }
+    part(g, sph, coat, 0, 1.02, 0, 0.72, 0.95, 0.52); // 棉袄
+    part(g, cylG, 0xf3e3c2, 0, 0.72, 0, 0.62, 0.1, 0.5); // 衣摆
+    const arms = [];
+    for (let a of [-1, 1]) {
+      const arm = new T.Group();
+      arm.position.set(a * 0.36, 1.32, 0);
+      g.add(arm);
+      part(arm, sph, coat, a * 0.08, -0.3, 0.03, 0.24, 0.68, 0.26, a * 0.18);
+      part(arm, sph, 0xffc496, a * 0.16, -0.62, 0.08, 0.17, 0.17, 0.17);
+      arms.push(arm);
+    }
+    const head = new T.Group();
+    head.position.set(0, 1.68, 0);
+    g.add(head);
+    part(head, sph, 0xffc496, 0, 0, 0, 0.46, 0.5, 0.44);
+    part(head, sph, hatColor, 0, 0.17, -0.03, 0.5, 0.3, 0.48); // 帽子
+    part(head, sph, 0xfff6e3, 0, 0.34, -0.03, 0.16, 0.14, 0.16);
+    for (let a of [-1, 1]) {
+      part(head, sph, 0x2a1a20, a * 0.09, 0.02, 0.21, 0.045, 0.06, 0.03);
+      part(head, sph, 0xf49a7a, a * 0.15, -0.08, 0.18, 0.09, 0.055, 0.03);
+    }
+    part(head, sph, 0x9c4038, 0, -0.13, 0.21, 0.11, 0.035, 0.03);
+    const scarf = new T.Mesh(new T.TorusGeometry(0.21, 0.075, 8, 20), mat(red));
+    scarf.position.y = 1.43;
+    scarf.rotation.x = Math.PI / 2;
+    g.add(scarf);
+    const npc = { g, head, arms, x, z, yaw, name, lines, phase: rand() * 6,
+      reactUntil: -9, lineAt: 0 };
+    people.push(npc);
+    block(x, z, 0.62 * scale, 0.62 * scale);
+    return npc;
+  }
+  person(4.35, -19.3, -Math.PI / 2, 0x31556b, 0x5b2921, 1, "年货摊老周",
+    ["哎哟，吓我一跳！炮往空地上扔啊。", "这响儿脆！再来一盒不？",
+     "小心我的橘子，炸飞了你得买走。"]);
+  person(-2.75, -24.6, 0.7, 0xd62013, 0xffb52e, 0.72, "邻居小虎",
+    ["哇！再放一个，我给你数着！", "吓死我了，哈哈哈！",
+     "这个比我家的响！"]);
+  person(2.95, -9.1, -0.8, 0x4a3b69, 0x978885, 0.96, "扫雪的刘奶奶",
+    ["慢点慢点，别崩着雪人。", "哎哟，这炮仗劲儿真大。",
+     "放完记得把纸屑扫一扫啊。"]);
+  person(-3.55, -15.6, 1.1, 0x7a3b69, 0xb21f27, 0.98, "二婶",
+    ["谁家孩子啊，炮都扔我脚边了！", "过年就得热闹，接着放！",
+     "小心点，别往人堆里扔。"]);
+  person(2.25, -30.7, -2.6, 0x3f6b4f, 0x33304a, 1, "桥边李叔",
+    ["桥上滑，站稳了再点火！", "这一下，河里的鱼都醒了。",
+     "往冰面上扔，听个脆响。"]);
+  // 炊烟与落雪
+  const smoke = [];
+  const smokeMat = new T.SpriteMaterial({ map: fade, color: 0xdfe6f5,
+    transparent: true, depthWrite: false, opacity: 0.32 });
+  for (let side of [-1, 1]) for (let z of [4, -3, -13, -21, -31])
+    for (let i = 0; i < 2; i++) {
+      const sp = new T.Sprite(smokeMat.clone());
+      sp.userData = { x: side * 8.7, z: z - 1.1, off: i / 2 + rand() * 0.2 };
+      scene.add(sp);
+      smoke.push(sp);
+    }
+  const snowGeo = new T.BufferGeometry();
+  const snowPos = new Float32Array(260 * 3);
+  for (let i = 0; i < 260; i++) {
+    snowPos[i * 3] = (rand() - 0.5) * 26;
+    snowPos[i * 3 + 1] = rand() * 9;
+    snowPos[i * 3 + 2] = 8 - rand() * 46;
+  }
+  snowGeo.setAttribute("position", new T.BufferAttribute(snowPos, 3));
+  const snowfall = new T.Points(snowGeo, new T.PointsMaterial({
+    color: 0xffffff, size: 0.045, map: fade, transparent: true, opacity: 0.8,
+    depthWrite: false }));
+  scene.add(snowfall);
+  // 可进的门：每栋民房 + 自家
+  const doors = [
+    { id: "own", name: "自家屋里", x: 0, z: 7.3, kind: "own" },
+    { id: "wang", name: "王奶奶家", x: -5.7, z: 4, kind: "guest", host: "王奶奶" },
+    { id: "er", name: "二婶家", x: 5.7, z: 4, kind: "guest", host: "二婶" },
+    { id: "zhao", name: "赵叔家", x: -5.7, z: -3, kind: "guest", host: "赵叔" },
+    { id: "liu", name: "刘奶奶家", x: 5.7, z: -3, kind: "guest", host: "刘奶奶" },
+    { id: "first", name: "爷爷奶奶家", x: -5.7, z: -13, kind: "family0" },
+    { id: "second", name: "姥姥姥爷家", x: 5.7, z: -13, kind: "family1" },
+    { id: "store", name: "小卖铺", x: -5.7, z: -21, kind: "shop" },
+    { id: "li", name: "李叔家", x: 5.7, z: -21, kind: "guest", host: "李叔" },
+    { id: "sun", name: "孙爷爷家", x: -5.7, z: -31, kind: "guest", host: "孙爷爷" },
+    { id: "zhou", name: "周婶家", x: 5.7, z: -31, kind: "guest", host: "周婶" },
+  ];
   const pos = { x: 0, z: 5.8, yaw: 0, pitch: -0.045 },
     spots = {
       snow: [sx, 2.8, sz],
@@ -964,6 +1212,7 @@ function buildVillage(host) {
     }
   }
   function animateRoom(time) {
+    if (indoors < 0 || !rooms[indoors]) return;
     const { hall, eye, head } = rooms[indoors];
     eye.aspect = host.clientWidth / host.clientHeight;
     eye.position.set(
@@ -983,29 +1232,36 @@ function buildVillage(host) {
     head.rotation.x = 0.075 * Math.sin(time * 3);
     renderer.render(hall, eye);
   }
-  function render(time, bounce, seconds) {
-    if (
-      prev &&
-      prev.x === pos.x &&
-      prev.z === pos.z &&
-      prev.yaw === pos.yaw &&
-      prev.pitch === pos.pitch &&
-      prev.bob === bob &&
-      prev.bounce === bounce &&
-      flash.intensity === 0 &&
-      kick === 0
-    )
-      return false;
-    prev = Object.assign({ bob, bounce }, pos);
-    let night = pos.z < -22;
-    if (night !== dark) {
-      dark = night;
-      sky.material.uniforms.night.value = +night;
-      scene.fog.color.set(night ? 0x263466 : 0xffb48d);
-      fill.intensity = night ? 0.62 : 0.82;
-      fill.color.set(night ? 0x909eda : 0xffebdf);
-      sun.intensity = night ? 0.13 : 0.61;
+  const FOG_DAY = new T.Color(0xffb48d),
+    FOG_NIGHT = new T.Color(0x263466),
+    FILL_DAY = new T.Color(0xffebdf),
+    FILL_NIGHT = new T.Color(0x909eda);
+  function shouldRender(time, bounce) {
+    if (prev !== null) {
+      const same =
+        pos.x === prev.x && pos.z === prev.z && pos.yaw === prev.yaw &&
+        pos.pitch === prev.pitch && bob === prev.bob &&
+        bounce === prev.bounce && kick === prev.kick &&
+        flash.intensity === prev.flash;
+      if (same && time - prev.time < 1 / 30) return false;
     }
+    if (prev === null) prev = {};
+    prev.x = pos.x; prev.z = pos.z; prev.yaw = pos.yaw;
+    prev.pitch = pos.pitch; prev.bob = bob; prev.bounce = bounce;
+    prev.kick = kick; prev.flash = flash.intensity; prev.time = time;
+    return true;
+  }
+  function render(time, bounce, seconds) {
+    worldTime = time;
+    if (!shouldRender(time, bounce)) return false;
+    let nightFactor = (2 - pos.z) / 26;
+    nightFactor = Math.max(0, Math.min(1, nightFactor));
+    dark = nightFactor > 0.5;
+    sky.material.uniforms.night.value = nightFactor;
+    scene.fog.color.lerpColors(FOG_DAY, FOG_NIGHT, nightFactor);
+    fill.intensity = 0.82 + (0.62 - 0.82) * nightFactor;
+    fill.color.lerpColors(FILL_DAY, FILL_NIGHT, nightFactor);
+    sun.intensity = 0.61 + (0.13 - 0.61) * nightFactor;
     cam.position.set(pos.x, 1.55 + Math.sin(bob) * 0.028, pos.z);
     cam.rotation.set(pos.pitch + kick, pos.yaw, 0, "YXZ");
     kick *= 0.72;
@@ -1013,6 +1269,30 @@ function buildVillage(host) {
     hat.position.set(sx, 1.89 + bounce, sz);
     hat.rotation.z = 0.12 + bounce * 3;
     nose.rotation.x = 1.58 + bounce * 0.9;
+    for (const npc of people) {
+      const reacting = time < npc.reactUntil;
+      npc.g.position.y = reacting
+        ? Math.abs(Math.sin(time * 13 + npc.phase)) * 0.14
+        : Math.sin(time * 1.7 + npc.phase) * 0.018;
+      const face = Math.atan2(pos.x - npc.x, pos.z - npc.z);
+      let turn = face - npc.yaw;
+      while (turn > Math.PI) turn -= Math.PI * 2;
+      while (turn < -Math.PI) turn += Math.PI * 2;
+      const near = Math.hypot(pos.x - npc.x, pos.z - npc.z) < 6;
+      npc.g.rotation.y = npc.yaw + (reacting || near ? turn * 0.85 : Math.sin(time * 0.5 + npc.phase) * 0.24);
+      npc.head.rotation.z = reacting ? Math.sin(time * 16) * 0.14 : Math.sin(time * 1.3 + npc.phase) * 0.05;
+      npc.arms[0].rotation.x = reacting ? -2.4 + Math.sin(time * 15) * 0.4 : Math.sin(time * 1.9 + npc.phase) * 0.32;
+      npc.arms[1].rotation.x = reacting ? -2.2 + Math.cos(time * 14) * 0.4 : Math.cos(time * 1.7 + npc.phase) * 0.32;
+    }
+    for (const sp of smoke) {
+      const t = (time * 0.07 + sp.userData.off) % 1;
+      sp.position.set(sp.userData.x + t * 1.5, 5.45 + t * 2.6, sp.userData.z + t * 0.5);
+      const sc = 0.55 + t * 1.9;
+      sp.scale.set(sc, sc, 1);
+      sp.material.opacity = 0.3 * (1 - t) * Math.min(1, t * 6);
+    }
+    snowfall.position.y = -(time * 0.55 % 9);
+    snowfall.position.x = Math.sin(time * 0.35) * 0.7;
     flash.intensity *= Math.exp(-seconds * 5);
     if (flash.intensity < 0.03) flash.intensity = 0;
     if (kick < 0.0001) kick = 0;
@@ -1046,6 +1326,26 @@ function buildVillage(host) {
     step,
     resize,
     hit,
+    doors,
+    nearDoor() {
+      let best = null, bd = 2.45;
+      for (const d of doors) {
+        const dist = Math.hypot(pos.x - d.x, pos.z - d.z);
+        if (dist < bd) { bd = dist; best = d; }
+      }
+      return best;
+    },
+    react() {
+      let best = null, bd = 10;
+      for (const npc of people) {
+        const dist = Math.hypot(pos.x - npc.x, pos.z - npc.z);
+        if (dist < bd) { bd = dist; best = npc; }
+      }
+      if (!best) return null;
+      best.reactUntil = worldTime + 2.3;
+      const line = best.lines[best.lineAt++ % best.lines.length];
+      return { name: best.name, line };
+    },
     low() {
       low = true;
       resize();

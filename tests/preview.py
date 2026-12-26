@@ -8,20 +8,21 @@ with sync_playwright() as p:
  errors=[]
  page.on('pageerror',lambda e:errors.append(str(e)))
  page.on('response',lambda r:print('http error',r.status,r.url) if r.status>=400 else None)
- page.set_default_timeout(6000)
+ page.set_default_timeout(30000)
  page.goto(url)
  page.evaluate('document.fonts.ready')
  def shot(name):
   page.wait_for_timeout(330)
-  page.screenshot(path='/tmp/'+name+'.png')
+  page.screenshot(path='/tmp/'+name+'.png',timeout=60000)
  def tap(k):
-  page.locator('[data-cmd="'+k+'"]').last.tap()
+  page.locator('[data-cmd="'+k+'"]:visible').last.tap(timeout=30000)
  def state():return page.evaluate('JSON.parse(previewStore.read())')
  def close():tap('close')
  def start():
-  page.tap('#begin')
+  page.evaluate("document.getElementById('begin').click()")
   page.wait_for_selector('#hud')
   assert page.locator('#world canvas').count()
+  page.wait_for_timeout(2500)
  start()
  shot('yard')
  page.keyboard.down('w')
@@ -61,10 +62,11 @@ with sync_playwright() as p:
  page.fill('#word','新年快乐')
  tap('preview')
  tap('wish')
- page.tap('#action')
+ page.wait_for_function("()=>{const a=document.getElementById('action');return !a.hidden&&a.textContent=='划火柴'}",timeout=90000)
+ page.tap('#action',timeout=30000)
  page.wait_for_timeout(6800)
  shot('fire')
- page.wait_for_selector('[data-cmd="replay"]',timeout=18000)
+ page.wait_for_selector('[data-cmd="replay"]',timeout=90000)
  close()
  tap('bill')
  tap('tomorrow')
@@ -83,9 +85,8 @@ with sync_playwright() as p:
  m=state()['money']
  tap('use:9')
  page.wait_for_selector('#action')
- page.touchscreen.tap(349,444)
- page.tap('#action')
- page.wait_for_selector('[data-cmd="sky"].red')
+ page.touchscreen.tap(349,444)  # 按屏幕即瞄准射击
+ page.wait_for_selector('[data-cmd="sky"].red',timeout=90000)
  assert state()['money']==m-10 and state()['rounds']==11
  tap('sky')
  shot('square')

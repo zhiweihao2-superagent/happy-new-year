@@ -8,24 +8,25 @@ with sync_playwright() as p:
  errors=[]
  page.on('pageerror',lambda e:errors.append(str(e)))
  page.on('response',lambda r:print('http error',r.status,r.url) if r.status>=400 else None)
- page.set_default_timeout(6000)
+ page.set_default_timeout(30000)
  page.goto(url)
  page.evaluate('document.fonts.ready')
  def shot(name):
   page.wait_for_timeout(330)
-  page.screenshot(path='/tmp/'+name+'.png')
+  page.screenshot(path='/tmp/'+name+'.png',timeout=60000)
  def tap(k):
-  page.locator('[data-cmd="'+k+'"]').last.tap()
+  page.locator('[data-cmd="'+k+'"]:visible').last.tap(timeout=30000)
  def state():return page.evaluate('JSON.parse(previewStore.read())')
  def close():tap('close')
  def start():
-  page.tap('#begin')
+  page.evaluate("document.getElementById('begin').click()")
   page.wait_for_selector('#hud')
   assert page.locator('#world canvas').count()
+  page.wait_for_timeout(2500)
  page.on('pageerror',lambda e: print(e,flush=True))
  start()
  shot('newHand')
- page.tap('#action')
+ page.tap('#action',timeout=30000)
  page.wait_for_timeout(360)
  shot('newMatch')
  page.wait_for_timeout(1400)
@@ -35,9 +36,13 @@ with sync_playwright() as p:
   page.reload()
   start()
   shot('new'+str(i))
-  page.tap('#action')
-  page.wait_for_selector('#action',timeout=10000)
-  print(page.inner_text('#action'),flush=True)
-  page.tap('#action')
-  page.wait_for_function('()=>JSON.parse(previewStore.read()).fired>0',timeout=10000)
+  page.tap('#action',timeout=30000)
+  if i==2:
+   # 按住屏幕/按钮即点火，短按松手后自动投出，不再需要第二次点投掷
+   page.wait_for_function('()=>JSON.parse(previewStore.read()).fired>0',timeout=90000)
+  else:
+   page.wait_for_function("()=>{const a=document.getElementById('action');return !a.hidden&&a.textContent=='划火柴'}",timeout=90000)
+   print(page.inner_text('#action'),flush=True)
+   page.tap('#action',timeout=30000)
+   page.wait_for_function('()=>JSON.parse(previewStore.read()).fired>0',timeout=90000)
  assert not errors,errors

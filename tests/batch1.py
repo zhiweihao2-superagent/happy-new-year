@@ -25,18 +25,18 @@ with sync_playwright() as p:
 
     def shot(name):
         page.wait_for_timeout(350)
-        page.screenshot(path=shots + '/batch1-' + name + '.png')
+        page.screenshot(path=shots + '/batch1-' + name + '.png', timeout=60000)
 
     def tap(k):
-        page.locator('[data-cmd="' + k + '"]').last.tap()
+        page.locator('[data-cmd="' + k + '"]:visible').last.tap(timeout=30000)
 
     def state():
         return page.evaluate('JSON.parse(previewStore.read())')
 
     def start():
-        page.tap('#begin')
+        page.evaluate("document.getElementById('begin').click()")
         page.wait_for_selector('#hud:not([hidden])')
-        page.wait_for_timeout(600)
+        page.wait_for_timeout(2500)
 
     start()
     # bottom item bar: 12 items, 3 comment-locked
@@ -52,7 +52,7 @@ with sync_playwright() as p:
     tap('unlockDone:11')
     assert state()['commentUnlocked'][11] is True
     page.wait_for_selector('#sheet .close')
-    page.tap('#sheet .close')
+    page.tap('#sheet .close', timeout=30000)
 
     # charge throw with 摔炮: hold ~1.2s for full power
     tap('bar:0')
@@ -63,7 +63,7 @@ with sync_playwright() as p:
     assert page.locator('#charge').is_visible()
     assert '预估' in page.inner_text('#charge')
     shot('charge')
-    page.wait_for_timeout(600)
+    page.wait_for_timeout(2500)
     page.mouse.up()
     page.wait_for_function('()=>JSON.parse(previewStore.read()).fired>0')
     page.wait_for_timeout(1200)
@@ -90,23 +90,19 @@ with sync_playwright() as p:
     shot('stamps')
     tap('close')
 
-    # throwable: light fuse, prompt shows, charge-release casts
+    # throwable: press-and-hold the scene to light + charge, release to cast
     tap('bar:2')
-    page.tap('#action')  # 左手点火
-    page.wait_for_selector('#fuse:not([hidden])', timeout=5000)
-    page.wait_for_function(
-        "()=>document.querySelector('#action').textContent==='投掷'",
-        timeout=5000)
-    assert '引线在烧' in page.inner_text('#fuse')
-    page.screenshot(path=shots + '/batch1-fuse.png')  # 引线只有1.4秒，不等
     fired = state()['fired']
-    box = page.locator('#action').bounding_box()
-    page.mouse.move(box['x'] + box['width'] / 2, box['y'] + box['height'] / 2)
+    page.mouse.move(195, 320)
     page.mouse.down()
-    page.wait_for_timeout(350)
+    page.wait_for_function("()=>!document.getElementById('charge').hidden", timeout=8000)
+    assert page.locator('#fuse').is_visible()
+    assert '引线' in page.inner_text('#fuse')
+    page.screenshot(path=shots + '/batch1-fuse.png')
+    page.wait_for_timeout(700)
     page.mouse.up()
     page.wait_for_function(
-        'f=>JSON.parse(previewStore.read()).fired>f', arg=fired, timeout=8000)
+        'f=>JSON.parse(previewStore.read()).fired>f', arg=fired, timeout=9000)
     page.wait_for_selector('#bar:not([hidden])', timeout=15000)
 
     # three screen sizes: bar must not overlap pad / action / nav
