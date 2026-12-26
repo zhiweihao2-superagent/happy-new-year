@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#311521" />
+    <link rel="icon" href="assets/items.webp" />
+    <title>重返童年过大年</title>
+    <link rel="stylesheet" href="style.css?v=3" />
+  </head>
+  <body>
+    <main id="game">
+      <div id="illustration"></div>
+      <div id="world"></div>
+      <div id="vignette"></div>
+      <div id="arm" hidden><div id="handItem"></div></div>
+      <canvas id="effects"></canvas>
+      <div id="cover">
+        <div class="logotype">
+          <div class="overline">北方小村 · 旧时光</div>
+          <h1><span>重返童年</span><strong>过大年</strong></h1>
+          <i>福</i>
+        </div>
+        <div id="startArea">
+          <button id="begin" class="red">推开院门</button>
+          <p>爆竹声中一岁除</p>
+        </div>
+      </div>
+      <div id="hud" hidden>
+        <header>
+          <button data-cmd="map" id="where"></button
+          ><button id="money" data-cmd="bill"></button>
+        </header>
+        <div id="tags"></div>
+        <div id="aim" hidden></div>
+        <div id="tip"></div>
+        <div id="pad"><div></div></div>
+        <button id="action" class="red"></button>
+        <nav id="nav"></nav>
+      </div>
+      <button id="sound" aria-label="切换声音"></button>
+      <div id="veil" hidden><article id="sheet"></article></div>
+      <aside id="toast" role="status"></aside>
+      <noscript>请启用 JavaScript，听听院子里的鞭炮声。</noscript>
+    </main>
+    <script defer src="three.min.js"></script>
+    <script defer src="world.js?v=3"></script>
+    <script defer src="fx.js?v=3"></script>
+    <script defer src="game.js?v=3"></script>
+  </body>
+</html>
