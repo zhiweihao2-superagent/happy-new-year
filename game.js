@@ -1,40 +1,1092 @@
-(function(){
-'use strict';
-var $=function(id){return document.getElementById(id)};
-var items=[['摔炮',1,'💥'],['仙女棒',2,'✨'],['小蜜蜂',3,'🐝'],['地老鼠',3,'🐭'],['窜天猴',5,'🚀'],['二踢脚',6,'🧨'],['一千响',10,'🧧'],['烟花喷泉',15,'⛲'],['孔雀开屏',30,'🦚'],['加特林烟花',50,'🎇'],['组合礼花',88,'🎆'],['鸿运满天',168,'🏮']];
-var state={money:0,visited:[false,false],bag:[1,0,0,0,0,0,0,0,0,0,0,0],selected:0,wood:false,rounds:0,day:1};
-var api=window.xhs&&window.xhs.miniTool,camX=0,camY=0,zoom=1,night=false,drawn=false,shotTimer=null,aimX=.5,aimY=.35;
-function save(){if(api&&typeof api.setStorage==='function') Promise.resolve(api.setStorage({key:'newyear_v2',data:JSON.stringify(state)})).catch(function(){toast('进度保存失败，本次仍可继续')});}
-function load(){if(api&&typeof api.getStorage==='function')Promise.resolve(api.getStorage({key:'newyear_v2'})).then(function(r){if(r&&r.data){try{var v=JSON.parse(r.data);if(v&&v.bag&&v.bag.length===12){state=v;update()}}catch(e){toast('存档无法读取')}}}).catch(function(){});else toast('当前环境无法保存进度');}
-function update(){$('money').textContent=state.money}
-function toast(s){var t=$('toast');t.textContent=s;t.className='show';clearTimeout(toast.timer);toast.timer=setTimeout(function(){t.className=''},2500)}
-function panel(title,kicker,html){stopShot();$('title').textContent=title;$('kicker').textContent=kicker;$('content').innerHTML=html;$('overlay').hidden=false}
-function close(){$('overlay').hidden=true}
-$('close').onclick=close;
-$('begin').onclick=function(){$('intro').hidden=true;$('hotspots').hidden=false;$('nav').hidden=false;$('caption').hidden=false;$('move').hidden=false};
-function scene(isNight){if(window.world3d)window.world3d.setNight(isNight);stopShot();camX=0;camY=0;zoom=1;camera();night=isNight;document.querySelector('.background').classList.toggle('night',night);$('hotspots').hidden=night;$('caption').textContent=night?'村口夜空 · 从背包挑一盒烟花':'点雪人或柴火垛，看看会发生什么';$('caption').hidden=false;close();disableAim()}
-function visits(){var html='<p class="hint">新的一天，先去给长辈拜年。</p>';['爷爷奶奶家','姥姥姥爷家'].forEach(function(n,i){html+='<div class="card"><h3>🏠 '+n+'</h3><p>屋里暖暖的，长辈正等你来拜年。</p><button data-visit="'+i+'" '+(state.visited[i]?'disabled':'')+'>'+(state.visited[i]?'今日已拜年':'进去拜年')+'</button></div>'});if(state.visited[0]&&state.visited[1])html+='<button class="choice" id="tomorrow">过一天，继续拜年</button>';panel('去串门拜年','大年初'+state.day,html)}
-function shop(){var html='<p class="hint">用压岁钱挑选喜欢的鞭炮。</p>';items.forEach(function(it,i){html+='<div class="card item"><span class="icon">'+it[2]+'</span><div class="item-info"><h3>'+it[0]+'</h3><p>'+it[1]+' 元 · 拥有 '+state.bag[i]+'</p></div><button data-buy="'+i+'">购买</button></div>'});panel('村口小卖铺','挑点喜欢的',html)}
-function bag(){var html='<p class="hint">选择鞭炮后燃放。加特林可瞄准，选中后按住发射。</p>';items.forEach(function(it,i){if(state.bag[i]||(i===9&&state.rounds))html+='<div class="card item"><span class="icon">'+it[2]+'</span><div class="item-info"><h3>'+it[0]+'</h3><p>拥有 '+state.bag[i]+(i===9?' · 余弹 '+state.rounds:'')+(state.selected===i?' · 已选':'')+'</p></div><button data-select="'+i+'">选择</button></div>'});if(state.selected===11)html+='<p>输入祝福，或在下面手写图案</p><input id="wish" maxlength="8" placeholder="输入最多 8 个字" value="新年快乐"><p class="hint">手写后优先使用笔迹</p><canvas id="drawing" class="drawing" width="600" height="240"></canvas><div class="toolrow"><button id="clear">清空手写</button></div>';html+='<button class="primary" id="fire">'+(state.selected===9?'准备瞄准':'点燃烟花')+' →</button>';panel('我的背包','挑一盒来玩',html);if(state.selected===11)setupDrawing()}
-function setupDrawing(){drawn=false;var c=$('drawing'),ctx=c.getContext('2d'),down=false;ctx.lineWidth=8;ctx.lineCap='round';ctx.strokeStyle='#a22d22';function point(e){var r=c.getBoundingClientRect();return [(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height]}c.addEventListener('pointerdown',function(e){down=true;drawn=true;var p=point(e);ctx.beginPath();ctx.moveTo(p[0],p[1]);c.setPointerCapture(e.pointerId)});c.addEventListener('pointermove',function(e){if(!down)return;var p=point(e);ctx.lineTo(p[0],p[1]);ctx.stroke()});c.addEventListener('pointerup',function(){down=false});$('clear').onclick=function(){ctx.clearRect(0,0,c.width,c.height);drawn=false}}
-function camera(){if(window.world3d&&window.world3d.active)return;var t='translate('+camX+'%, '+camY+'%) scale('+zoom+')';document.querySelector('.background').style.transform=t;$('hotspots').style.transform=t}
-var moveTimer=null;function moveBy(d){if(window.world3d&&window.world3d.active){window.world3d.move(d);return}if(d==='forward')zoom=Math.min(1.65,zoom+.13);if(d==='back'){zoom=Math.max(1,zoom-.13);if(zoom===1){camX=0;camY=0}}if(d==='left'){zoom=Math.max(1.3,zoom);camX=Math.min(12,camX+5)}if(d==='right'){zoom=Math.max(1.3,zoom);camX=Math.max(-12,camX-5)}camera()}
-$('move').addEventListener('pointerdown',function(e){var b=e.target.closest('button');if(!b)return;e.preventDefault();var d=b.getAttribute('data-move');moveBy(d);clearInterval(moveTimer);moveTimer=setInterval(function(){moveBy(d)},120);b.setPointerCapture(e.pointerId)});
-['pointerup','pointercancel','lostpointercapture'].forEach(function(n){$('move').addEventListener(n,function(){clearInterval(moveTimer);moveTimer=null})});
-var dragStart=null;document.querySelector('#world').addEventListener('pointerdown',function(e){dragStart=e.clientX});document.querySelector('#world').addEventListener('pointerup',function(e){if(dragStart===null)return;var dx=e.clientX-dragStart;dragStart=null;if(Math.abs(dx)>15){if(window.world3d&&window.world3d.active){window.world3d.turn(-dx*.005);return}zoom=Math.max(1.3,zoom);camX=Math.max(-12,Math.min(12,camX+dx/20));camera()}});
-document.querySelector('nav').onclick=function(e){var b=e.target.closest('button');if(!b)return;var p=b.getAttribute('data-panel');if(p==='visit')visits();if(p==='shop')shop();if(p==='bag')bag();if(p==='home')scene(false);if(p==='night')scene(true)};
-$('hotspots').onclick=function(e){var b=e.target.closest('button');if(!b)return;var p=b.getAttribute('data-place');if(p==='village')visits();if(p==='snowman'){if(state.selected===1||state.selected===6){if(!state.bag[state.selected]){toast('背包里没有这件鞭炮');return}state.bag[state.selected]--;save();toast(state.selected===1?'雪人头上闪起金星 ✨':'雪人的帽子跳了起来！');burst(.45,.48,85,'#ffe7aa');fireworks(state.selected,null)}else{toast('选仙女棒或一千响，和雪人一起玩')}}if(p==='brick'){if(!state.bag[state.selected]||[3,7,11].indexOf(state.selected)<0){toast('可在砖台放地老鼠、喷泉或鸿运满天');return}if(state.selected===11){bag();return}state.bag[state.selected]--;save();toast(items[state.selected][0]+' 从砖台开始燃放');fireworks(state.selected,null)}if(p==='wood')toast('柴火垛暖烘烘的')};
-$('content').onclick=function(e){var b=e.target.closest('button');if(!b)return;var i;if(b.hasAttribute('data-visit')){i=+b.getAttribute('data-visit');panel('给长辈拜年','选一句祝福','<div class="card"><h3>长辈笑着看向你</h3><p>新年好呀，快进屋暖和暖和！</p><button data-greet="'+i+'">祝您身体健康！</button><button data-greet="'+i+'">新年快乐，万事如意！</button><button data-greet="'+i+'">恭喜发财，红包拿来！</button></div>');return}if(b.hasAttribute('data-greet')){i=+b.getAttribute('data-greet');if(state.visited[i])return;state.visited[i]=true;var a=i===0?68:100;state.money+=a;update();save();panel('新年快乐！','长辈的祝福','<div class="card"><h3>🧧 收到压岁钱 '+a+' 元</h3><p>好孩子，新的一年平平安安！</p></div><button class="choice" id="backvisit">继续串门</button>');return}if(b.id==='backvisit'){visits();return}if(b.id==='tomorrow'){state.day++;state.visited=[false,false];state.wood=false;save();visits();return}if(b.hasAttribute('data-buy')){i=+b.getAttribute('data-buy');if(state.money<items[i][1]){toast('压岁钱还不够，先去拜年吧');return}state.money-=items[i][1];state.bag[i]++;update();save();toast('买到了 '+items[i][0]);shop();return}if(b.hasAttribute('data-select')){state.selected=+b.getAttribute('data-select');save();bag();return}if(b.id==='fire'){i=state.selected;if(i===9){if(!state.bag[9]&&!state.rounds){toast('没有加特林了');return}if(state.wood&&!night){toast('今天请去村口燃放');return}close();$('aim').hidden=false;$('shoot').hidden=false;toast('拖动瞄准，按住发射');return}if(!state.bag[i]){toast('背包里没有这件鞭炮');return}var wish=$('wish')?$('wish').value.trim():'';var drawing=drawn&&$('drawing')?$('drawing'):null;if(i===11&&!wish&&!drawing){toast('先写下新年祝福吧');return}var targets=i===11?sampleText(wish,drawing):null;state.bag[i]--;save();close();toast(items[i][0]+' · 新年快乐！');fireworks(i,targets)}};
-var c=$('fx'),ctx=c.getContext('2d'),particles=[],letters=[],w,h,flash=0;
-function resize(){var r=c.getBoundingClientRect();w=c.width=r.width;h=c.height=r.height}resize();window.addEventListener('resize',resize);
-function burst(x,y,n,color,shape){for(var j=0;j<n;j++){var a=Math.random()*Math.PI*2,v=1+Math.random()*4;if(shape==='fan')a=Math.PI+(j/n)*Math.PI;particles.push({x:x*w,y:y*h,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:40+Math.random()*55,max:95,c:color||['#ffde8a','#ff7f46','#f84036','#b5d8ff'][j%4],size:1+Math.random()*2})}flash=.18}
-function sampleText(word,drawing){var t=document.createElement('canvas');t.width=400;t.height=160;var x=t.getContext('2d');if(drawing)x.drawImage(drawing,0,0,400,160);else{x.fillStyle='#fff';x.font='bold '+Math.min(76,360/Math.max(1,word.length))+'px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(word,200,80)}var d=x.getImageData(0,0,400,160).data,out=[];for(var y=0;y<160;y+=4)for(var z=0;z<400;z+=4)if(d[(y*400+z)*4+3]>80)out.push([z/400,y/160]);return out}
-function fireworks(i,targets){var count=[3,7,5,6,1,2,12,10,8,1,6,7][i];for(var k=0;k<count;k++)(function(k){setTimeout(function(){var x=.2+Math.random()*.6,y=.15+Math.random()*.36;if(i===3)y=.75;if(i===7){x=.5;y=.7}burst(x,y,i===6?25:70,null,i===7||i===8?'fan':null)},k*(i===6?180:400))})(k);if(targets)setTimeout(function(){letters=targets.map(function(p){return {x:(.1+p[0]*.8)*w,y:(.18+p[1]*.25)*h,life:260}})},2200)}
-function disableAim(){stopShot();$('aim').hidden=true;$('shoot').hidden=true}
-function stopShot(){if(shotTimer){clearInterval(shotTimer);shotTimer=null}}
-function shoot(){if(!state.rounds){if(!state.bag[9]){disableAim();toast('加特林已经放完啦');return}state.bag[9]--;state.rounds=12}state.rounds--;burst(aimX,aimY,30,'#ffd56f');if(!night&&aimX>.76&&aimY>.46){state.money=Math.max(0,state.money-10);state.wood=true;save();update();disableAim();panel('奶奶生气啦','闯祸啦','<div class="card"><h3>哎哟！那可是烧炕的柴！</h3><p>火已经扑灭。扣最多 10 元压岁钱，今天去村口玩吧。</p></div>');return}save();toast('加特林 · 剩余 '+state.rounds+' 发')}
-$('shoot').addEventListener('pointerdown',function(e){e.preventDefault();shoot();if(!$('shoot').hidden)shotTimer=setInterval(shoot,250)});['pointerup','pointercancel','pointerleave'].forEach(function(n){$('shoot').addEventListener(n,stopShot)});
-$('aim').addEventListener('pointerdown',aim);$('aim').addEventListener('pointermove',function(e){if(e.buttons)aim(e)});function aim(e){var r=c.getBoundingClientRect();aimX=(e.clientX-r.left)/r.width;aimY=(e.clientY-r.top)/r.height;$('aim').style.setProperty('--ax',((e.clientX-$('aim').getBoundingClientRect().left)/$('aim').offsetWidth*100)+'%');$('aim').style.setProperty('--ay',((e.clientY-$('aim').getBoundingClientRect().top)/$('aim').offsetHeight*100)+'%')}
-document.addEventListener('visibilitychange',function(){if(document.hidden)stopShot()});
-function frame(){ctx.clearRect(0,0,w,h);if(flash>.001){ctx.fillStyle='rgba(255,174,75,'+flash+')';ctx.fillRect(0,0,w,h);flash*=.88}for(var j=particles.length-1;j>=0;j--){var p=particles[j];p.x+=p.vx;p.y+=p.vy;p.vy+=.04;p.vx*=.99;p.life--;ctx.globalAlpha=Math.max(0,Math.min(1,p.life/30));ctx.shadowBlur=12;ctx.shadowColor=p.c;ctx.strokeStyle=p.c;ctx.lineWidth=p.size;ctx.beginPath();ctx.moveTo(p.x-p.vx*2,p.y-p.vy*2);ctx.lineTo(p.x,p.y);ctx.stroke();if(p.life<=0)particles.splice(j,1)}ctx.shadowBlur=7;ctx.fillStyle='#ffe4a0';ctx.shadowColor='#ff942d';for(var n=letters.length-1;n>=0;n--){var l=letters[n];ctx.globalAlpha=Math.min(1,l.life/40)*(.6+Math.random()*.4);ctx.fillRect(l.x,l.y,2,2);if(--l.life<=0)letters.splice(n,1)}ctx.globalAlpha=1;ctx.shadowBlur=0;requestAnimationFrame(frame)}frame();load();update();
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id),
+    fx = festivalFX($("effects"));
+  const art = {
+    home: "M2 11L12 3 22 11 M5 10V21H19V10 M10 21V14H14V21",
+    map: "M3 5L9 3 15 5 21 3V19L15 21 9 19 3 21Z M9 3V19 M15 5V21",
+    bag: "M7 9V6A5 5 0 0 1 17 6V9 M4 9H20L21 21H3Z M9 13Q12 17 15 13",
+    visit: "M4 3H20V21H4Z M4 7Q12 14 20 7 M12 10L15 13 12 16 9 13Z",
+    shop: "M3 9L5 3H19L21 9Q18 15 15 9Q12 15 9 9Q6 15 3 9Z M5 12V21H19V12 M10 21V16H14V21",
+    sky: "M12 8V2 M8 10L3 5 M16 10L21 5 M6 13H1 M18 13H23 M12 13Q15 19 12 23 M8 16L5 19 M16 16L19 19",
+    sound: "M3 9H7L12 5V19L7 15H3Z M16 8Q20 12 16 16 M19 5Q25 12 19 19",
+    mute: "M3 9H7L12 5V19L7 15H3Z M16 9L22 15 M16 15L22 9",
+  };
+  const icon = (k) =>
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="' +
+    art[k] +
+    '"/></svg>';
+  const names = [
+      "摔炮",
+      "仙女棒",
+      "小蜜蜂",
+      "地老鼠",
+      "窜天猴",
+      "二踢脚",
+      "一千响",
+      "烟花喷泉",
+      "孔雀开屏",
+      "加特林烟花",
+      "组合礼花",
+      "鸿运满天",
+    ],
+    prices = [1, 2, 3, 3, 5, 6, 10, 15, 30, 50, 88, 168];
+  const details = [
+    "一盒三响，往雪地里摔",
+    "拖动手指，用金色火花画画",
+    "绕着圈儿飞上天",
+    "在雪地里来回乱窜",
+    "一声长哨，炸开银色光环",
+    "地上一声，天上一声",
+    "一串挂满红纸的热闹",
+    "金银两色交替喷发",
+    "七束青蓝色火花铺成扇面",
+    "每筒十二发，按住连放",
+    "红菊、紫环和垂柳接连绽放",
+    "把你的亲笔祝福写上夜空",
+  ];
+  const labels = {
+    snow: "雪人",
+    wood: "柴火垛",
+    brick: "砖台",
+    street: "出门拜年",
+    home: "回小院",
+    first: "爷爷奶奶家",
+    second: "姥姥姥爷家",
+    store: "小卖铺",
+    square: "去村口",
+    stand: "砖台",
+  };
+  const make = (key, txt, cls = "choice") =>
+    '<button class="' + cls + '" data-cmd="' + key + '">' + txt + "</button>";
+  const sprite = (i) =>
+    '<span class="item" style="background-position:' +
+    ((i % 4) * 100) / 3 +
+    "% " +
+    Math.floor(i / 4) * 50 +
+    '%"></span>';
+  const photo = (i) => '<div class="photo p' + i + '"></div>';
+  const note = (msg) => "<p>" + msg + "</p>",
+    small = (msg) => "<small>" + msg + "</small>";
+  const clip = (v, min, max) => Math.max(min, Math.min(max, v));
+  let s = {
+    money: 0,
+    day: 1,
+    bag: [1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    visits: [0, 0],
+    left: 0,
+    rounds: 0,
+    wood: false,
+    spent: 0,
+    earned: 0,
+    fine: 0,
+    fired: 0,
+    sel: 1,
+    sound: true,
+  };
+  let scene = "home",
+    world,
+    started = false,
+    blocked = false,
+    gun = false,
+    aim = { x: 0.5, y: 0.37 },
+    holding = false,
+    nextShot = 0,
+    now = 0,
+    walk = [0, 0],
+    buttons = {},
+    bounce = 0,
+    look = null,
+    stick = null,
+    placed = "",
+    sparkler = false,
+    warning = 0;
+  let replay = null,
+    strokes = [],
+    word = "",
+    mode = "draw",
+    drawing = false,
+    targets = null;
+  const platform = window.xhs && window.xhs.miniTool,
+    key = "winter-festival-3";
+  let saves = Promise.resolve(),
+    saveWarn = false;
+  function toast(msg) {
+    $("toast").textContent = msg;
+    $("toast").className = "show";
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => ($("toast").className = ""), 2400);
+  }
+  function save() {
+    const data = JSON.stringify(s);
+    if (platform && platform.setStorage)
+      saves = saves
+        .then(() => platform.setStorage({ key, data }))
+        .then((r) => {
+          if (!r || (r.errMsg && r.errMsg !== "setStorage:ok")) throw Error();
+        })
+        .catch(() => {
+          if (!saveWarn) toast("本次进度可能无法保存");
+          saveWarn = true;
+        });
+    else if (window.previewStore) window.previewStore.write(data);
+  }
+  function read() {
+    if (platform && platform.getStorage)
+      return Promise.resolve()
+        .then(() => platform.getStorage({ key }))
+        .then((r) => r.data);
+    return Promise.resolve(window.previewStore && window.previewStore.read());
+  }
+  function quantity(i) {
+    return (
+      s.bag[i] * (i === 0 ? 3 : i === 9 ? 12 : 1) +
+      (i === 0 ? s.left : i === 9 ? s.rounds : 0)
+    );
+  }
+  function count(i) {
+    return quantity(i) + (i === 0 ? " 响" : i === 9 ? " 发" : " 盒");
+  }
+  function day() {
+    return s.day < 11
+      ? "初" + "一二三四五六七八九十"[s.day - 1]
+      : "第" + s.day + "天";
+  }
+  function resetMove() {
+    buttons = {};
+    look = null;
+    holding = false;
+    stick = null;
+    walk = [0, 0];
+    $("pad").firstChild.style.transform = "";
+    fx.finger(null);
+  }
+  function open(title, body, artwork) {
+    resetMove();
+    $("veil").hidden = false;
+    $("sheet").innerHTML =
+      make("close", "×", "close") +
+      (artwork === undefined ? "" : photo(artwork)) +
+      "<h2>" +
+      title +
+      "</h2>" +
+      body;
+    $("sheet").scrollTop = 0;
+  }
+  function close() {
+    resetMove();
+    $("veil").hidden = true;
+    refresh();
+  }
+  function refresh() {
+    $("sound").innerHTML = icon(s.sound ? "sound" : "mute");
+    $("money").innerHTML = icon("visit") + s.money + " 元";
+    $("where").innerHTML =
+      icon("map") +
+      day() +
+      " · " +
+      { home: "小院", street: "村街", night: "村口" }[scene];
+    $("arm").hidden =
+      !started || (!gun && !sparkler && (!quantity(s.sel) || blocked));
+    $("handItem").innerHTML = sprite(s.sel);
+    $("aim").hidden = !gun;
+    $("action").textContent = gun
+      ? "发射 " + quantity(9)
+      : quantity(s.sel)
+        ? s.sel === 0
+          ? "摔一响"
+          : s.sel === 11
+            ? "写祝福"
+            : s.sel === 9
+              ? "瞄准"
+              : "点燃"
+        : "挑鞭炮";
+    $("action").hidden = blocked;
+    $("pad").hidden = blocked || !world;
+    $("nav").hidden = blocked;
+    $("tags").hidden = blocked || gun;
+    $("tip").hidden = blocked;
+    $("tip").textContent = gun
+      ? "拖动准星 · 按住连发 · 点背包收起"
+      : quantity(s.sel)
+        ? names[s.sel] +
+          " × " +
+          quantity(s.sel) +
+          "  ·  " +
+          (s.sel === 1
+            ? "点燃后滑动画火花"
+            : scene === "home"
+              ? "摇杆移动，拖动看四周"
+              : details[s.sel])
+        : "去小卖铺挑一盒喜欢的鞭炮";
+    $("nav").innerHTML = [
+      ["home", "院子"],
+      ["visit", "拜年"],
+      ["shop", "小卖铺"],
+      ["sky", "村口"],
+      ["bag", "背包"],
+    ]
+      .map((a) => make(a[0], icon(a[0]) + a[1], "tab"))
+      .join("");
+    let list =
+      scene === "home"
+        ? ["street", "snow", "wood", "brick"]
+        : scene === "night"
+          ? ["stand"]
+          : ["home", "first", "second", "store", "square"];
+    $("tags").innerHTML = list.map((k) => make(k, labels[k], "tag")).join("");
+    tags();
+  }
+  const fallback = {
+    street: [0.72, 0.38],
+    snow: [0.42, 0.39],
+    wood: [0.87, 0.52],
+    brick: [0.23, 0.65],
+    stand: [0.26, 0.72],
+    home: [0.48, 0.6],
+    first: [0.24, 0.34],
+    second: [0.76, 0.34],
+    store: [0.5, 0.46],
+    square: [0.5, 0.23],
+  };
+  function locate(k) {
+    if (world) return world.project(k);
+    let p = fallback[k];
+    return { x: p[0], y: p[1], visible: true, d: 1 };
+  }
+  function tags() {
+    if ($("tags").hidden) return;
+    let w = innerWidth,
+      h = innerHeight,
+      placed = [];
+    for (let node of $("tags").children) {
+      let q = locate(node.dataset.cmd),
+        x = q.x * w,
+        y = q.y * h;
+      if (node.dataset.cmd === "store") y -= 59;
+      node.hidden = !q.visible || q.d > 15 || y < 120 || y > h - 135;
+      if (node.hidden) continue;
+      x = clip(x, node.offsetWidth / 2 + 5, w - node.offsetWidth / 2 - 5);
+      for (let other of placed)
+        if (Math.abs(x - other[0]) < 85 && Math.abs(y - other[1]) < 39)
+          y = other[1] - 41;
+      placed.push([x, y]);
+      node.style.left = x + "px";
+      node.style.top = y + "px";
+    }
+  }
+  function go(place) {
+    if (blocked) return;
+    gun = false;
+    scene = place;
+    placed = "";
+    fx.stop();
+    resetMove();
+    if (world)
+      Object.assign(world.pos, {
+        x: 0,
+        z: place === "home" ? 5.8 : place === "street" ? -8 : -23.4,
+        yaw: 0,
+        pitch: place === "night" ? 0.26 : -0.042,
+      });
+    $("illustration").className = place === "night" ? "dark" : "";
+    close();
+  }
+  function map() {
+    open(
+      "村里地图",
+      make("home", "自家院子") +
+        make("street", "老街 · 出门逛逛") +
+        make("visit", "串门拜年") +
+        make("shop", "小卖铺") +
+        make("sky", "村口放烟花") +
+        make("bill", "今日收获") +
+        small(
+          world
+            ? "拖动摇杆走路，滑动画面转身。电脑也可用 WASD 和方向键。"
+            : "插画模式 · 点击地点切换场景",
+        ),
+      3,
+    );
+  }
+  function visits() {
+    open(
+      "串门拜年",
+      [0, 1]
+        .map((i) =>
+          make(
+            "family:" + i,
+            (i ? "姥姥姥爷家" : "爷爷奶奶家") +
+              "　" +
+              (s.visits[i] > 0
+                ? "已拜年"
+                : s.visits[i] < 0
+                  ? "拆红包"
+                  : "去拜年 →"),
+          ),
+        )
+        .join("") +
+        (s.visits.every((v) => v > 0)
+          ? make("bill", "回家吃饺子", "red")
+          : "") +
+        make("street", "逛逛村街", "mini"),
+      3,
+    );
+  }
+  function family(i) {
+    if (s.visits[i] > 0)
+      return open(
+        "新年快乐",
+        note("今天已经来过啦，明天再来吃糖！") +
+          make("visit", "继续串门", "red"),
+        i,
+      );
+    if (s.visits[i] < 0) return unwrap(i);
+    open(
+      i ? "姥姥姥爷家" : "爷爷奶奶家",
+      note(i ? "「快来吃橘子，甜得很！」" : "「哎哟，快进屋暖暖手！」") +
+        ["祝您身体健康！", "福如东海，寿比南山！", "恭喜发财，红包拿来！"]
+          .map((v, j) => make("greet:" + i + ":" + j, v))
+          .join(""),
+      i,
+    );
+  }
+  function unwrap(i) {
+    const replies = [
+      [
+        "好孩子，快上炕暖暖手。",
+        "这小嘴，抹了蜜啦？",
+        "就知道你惦记着，早包好啦。",
+      ],
+      [
+        "开春姥爷带你去放风筝。",
+        "哈哈，这句背了几天呀？",
+        "收好了，别掉雪地里！",
+      ],
+    ];
+    open(
+      "压岁红包",
+      note("「" + replies[i][s["g" + i] || 0] + "」") +
+        make("claim:" + i, "拆", "envelope") +
+        small("点红包，收下长辈的心意"),
+    );
+  }
+  function bill() {
+    open(
+      "今日收获",
+      note("拜年压岁钱　＋" + s.earned + " 元") +
+        note("买鞭炮　−" + s.spent + " 元") +
+        note("闯祸扣款　−" + s.fine + " 元") +
+        note("燃放 " + s.fired + " 次　·　还剩 " + s.money + " 元") +
+        (s.visits.every((v) => v > 0)
+          ? make("tomorrow", "吃饺子，过一天", "red")
+          : make("visit", "继续拜年", "red")) +
+        make("close", "继续玩", "mini"),
+    );
+  }
+  function grid(shop) {
+    let list = "";
+    names.forEach((n, i) => {
+      if (shop || quantity(i))
+        list += make(
+          (shop ? "item:" : "equip:") + i,
+          sprite(i) + n + small(shop ? prices[i] + " 元" : count(i)),
+          !shop && i === s.sel ? "selected" : "tile",
+        );
+    });
+    open(
+      shop ? "小卖铺" : "我的背包",
+      small(
+        shop
+          ? "压岁钱还剩 " + s.money + " 元 · 点商品看详情"
+          : "点选一件，拿在手里",
+      ) +
+        (list
+          ? '<div class="grid">' + list + "</div>"
+          : note("背包空了，去小卖铺看看吧。")) +
+        (shop
+          ? make("bag", "打开背包", "mini")
+          : make("shop", "逛小卖铺", "red")) +
+        (replay && !shop ? make("replay", "回看上次祝福", "mini") : ""),
+      shop ? 2 : undefined,
+    );
+  }
+  function item(i, buy) {
+    const rest = s.money - prices[i],
+      needNight =
+        [2, 4, 5, 7, 8, 10, 11].indexOf(i) >= 0 || (i === 9 && s.wood);
+    let action = buy
+      ? rest < 0
+        ? make("visit", "还差 " + -rest + " 元，去拜年", "red")
+        : make("buy:" + i, "买一盒 · " + prices[i] + " 元", "red")
+      : make("use:" + i, needNight ? "去村口燃放" : "拿在手里", "red");
+    open(
+      names[i],
+      '<div class="big">' +
+        sprite(i) +
+        "</div>" +
+        note(details[i]) +
+        small(
+          "背包 " +
+            count(i) +
+            (buy && rest >= 0 ? " · 买后剩 " + rest + " 元" : ""),
+        ) +
+        action +
+        make(buy ? "shop" : "bag", "返回", "mini"),
+    );
+  }
+  function equip(i) {
+    if (!quantity(i)) return grid(false);
+    placed = "";
+    s.sel = i;
+    gun = false;
+    save();
+    if (
+      scene === "street" ||
+      (scene !== "night" &&
+        ([2, 4, 5, 7, 8, 10, 11].indexOf(i) >= 0 || (i === 9 && s.wood)))
+    )
+      go("night");
+    else close();
+    if (i === 9) prepare();
+    else if (i === 11) write();
+  }
+  function use(i) {
+    if (!quantity(i)) return false;
+    if (i === 0 || i === 9) {
+      let k = i === 0 ? "left" : "rounds";
+      if (!s[k]) {
+        s.bag[i]--;
+        s[k] = i === 0 ? 3 : 12;
+      }
+      s[k]--;
+    } else s.bag[i]--;
+    s.fired++;
+    save();
+    return true;
+  }
+  function station(k) {
+    let snow = k === "snow",
+      options = snow ? [1, 6] : scene === "night" ? [3, 7, 11] : [3];
+    open(
+      labels[k],
+      note(
+        snow
+          ? "给雪人戴一顶星星帽，或让帽子跳起来。"
+          : "选好烟花，放在砖台上。",
+      ) +
+        options
+          .map((i) =>
+            make(
+              "place:" + k + ":" + i,
+              names[i] + " · " + (quantity(i) ? count(i) : "去买"),
+            ),
+          )
+          .join("") +
+        small("仅限游戏，请勿现实模仿"),
+    );
+  }
+  function write() {
+    open(
+      "写下祝福",
+      make("draw", "亲手写", "mini") +
+        make("type", "键盘输入", "mini") +
+        (mode === "draw"
+          ? '<canvas id="drawing" width="640" height="360"></canvas>' +
+            make("undo", "撤一笔", "mini") +
+            make("erase", "重写", "mini")
+          : '<input id="word" placeholder="最多八个字" maxlength="16">' +
+            make("example", "填入「新年快乐」", "mini")) +
+        small("一盒鸿运满天 · 可免费回看") +
+        make("preview", "看看效果", "red"),
+    );
+    if (mode === "type") {
+      $("word").value = word;
+      $("word").oninput = (e) => (word = e.target.value);
+      return;
+    }
+    const pad = $("drawing");
+    function point(e) {
+      const r = pad.getBoundingClientRect();
+      return [
+        clip((e.clientX - r.left) / r.width, 0, 1),
+        clip((e.clientY - r.top) / r.height, 0, 1),
+      ];
+    }
+    pad.onpointerdown = (e) => {
+      if (!e.isPrimary) return;
+      drawing = true;
+      pad.setPointerCapture(e.pointerId);
+      strokes.push([point(e)]);
+      paint(pad);
+    };
+    pad.onpointermove = (e) => {
+      if (e.isPrimary && drawing) {
+        strokes[strokes.length - 1].push(point(e));
+        paint(pad);
+      }
+    };
+    pad.onpointerup = pad.onpointercancel = () => (drawing = false);
+    drawing = false;
+    paint(pad);
+  }
+  function paint(pad) {
+    const c = pad.getContext("2d");
+    c.clearRect(0, 0, 640, 360);
+    c.lineWidth = 11;
+    c.lineCap = c.lineJoin = "round";
+    c.strokeStyle = c.fillStyle = "#a52918";
+    if (mode === "draw") {
+      strokes.forEach((line) => {
+        c.beginPath();
+        c.moveTo(line[0][0] * 640, line[0][1] * 360);
+        line.forEach((p) => c.lineTo(p[0] * 640, p[1] * 360));
+        c.lineTo(
+          line[line.length - 1][0] * 640 + 0.01,
+          line[line.length - 1][1] * 360,
+        );
+        c.stroke();
+      });
+      return;
+    }
+    let chars = Array.from(word.trim()),
+      l = chars.length > 4 ? Math.ceil(chars.length / 2) : chars.length;
+    c.font = "bold " + Math.min(218, 590 / l) + "px sans-serif";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillText(chars.slice(0, l).join(""), 320, l < chars.length ? 91 : 180);
+    if (l < chars.length) c.fillText(chars.slice(l).join(""), 320, 264);
+  }
+  function preview() {
+    if (mode === "type" && (!word.trim() || Array.from(word.trim()).length > 8))
+      return toast("请写一到八个字");
+    if (mode === "draw" && !strokes.length) return toast("先在纸上写一笔吧");
+    open(
+      "鸿运满天",
+      '<canvas id="drawing" width="640" height="360"></canvas>' +
+        make("edit", "再改改", "mini") +
+        make("wish", "燃放一盒", "red"),
+    );
+    paint($("drawing"));
+    const d = $("drawing").getContext("2d").getImageData(0, 0, 640, 360).data;
+    targets = [];
+    for (let y = 1; y < 360; y += 4)
+      for (let x = 1; x < 640; x += 4)
+        if (d[(y * 640 + x) * 4 + 3] > 65) targets.push([x / 640, y / 360]);
+    if (targets.length > 3200)
+      targets = Array.from(
+        { length: 3200 },
+        (_, j) => targets[Math.floor((j * targets.length) / 3200)],
+      );
+  }
+  function burn(i, points, free = false) {
+    if (blocked || (!free && !use(i))) return;
+    let origin = placed ? locate(placed) : null,
+      station = placed;
+    placed = "";
+    sparkler = i === 1 && !station;
+    $("handItem").hidden = sparkler;
+    if (station === "snow") bounce = i === 6 ? 5 : 1;
+    if (station && origin) {
+      origin.y += station === "snow" ? 0.035 : 0.023;
+    }
+    if (!origin || !origin.visible)
+      origin = { x: 0.5, y: i === 1 ? 0.62 : 0.7 };
+    if (sparkler) {
+      let side = Math.min(innerWidth * 0.46, innerHeight * 0.35);
+      origin = {
+        x: 1 - (side * 0.84) / innerWidth,
+        y: 1 - (side * 0.84) / innerHeight,
+      };
+    }
+    blocked = true;
+    close();
+    if (i === 11) {
+      replay = points;
+      if (world) {
+        world.pos.pitch = 0.44;
+        world.pos.yaw = 0;
+      }
+    }
+    fx.fire(
+      i,
+      origin.x,
+      origin.y,
+      points,
+      () => {
+        blocked = false;
+        sparkler = false;
+        $("handItem").hidden = false;
+        resetMove();
+        refresh();
+        if (i === 11 && world) world.pos.pitch = 0.26;
+        if (i === 11)
+          open(
+            "新年快乐",
+            note("愿你年年有今日，岁岁有今朝。") +
+              make("replay", "免费回看", "red") +
+              make("close", "回到村口", "mini"),
+          );
+        else if (!quantity(i)) toast("放完啦，打开背包换一盒吧");
+      },
+      station,
+    );
+  }
+  function prepare() {
+    let i = s.sel;
+    if (!quantity(i)) return grid(false);
+    if (i === 9 && scene === "home" && s.wood)
+      return open(
+        "奶奶的叮嘱",
+        note("今天到村口去玩吧。") + make("sky", "去村口", "red"),
+      );
+    if (
+      scene === "street" ||
+      (scene === "home" && [2, 4, 5, 7, 8, 10, 11].includes(i))
+    )
+      go("night");
+    placed = "";
+    if (i === 9) {
+      gun = true;
+      setAim(0.5, 0.4);
+      refresh();
+    } else if (i === 11) write();
+    else burn(i);
+  }
+  function setAim(x, y) {
+    aim = { x: clip(x, 0.02, 0.98), y: clip(y, 0.1, 0.83) };
+    $("aim").style.left = aim.x * 100 + "%";
+    $("aim").style.top = aim.y * 100 + "%";
+    $("aim").style.borderColor = hit() === "wood" ? "orange" : "#ffffde";
+  }
+  function hit() {
+    if (scene !== "home") return "";
+    if (world) return world.hit(aim.x, aim.y);
+    if (aim.x > 0.79 && aim.y > 0.39 && aim.y < 0.59) return "wood";
+    if (Math.hypot(aim.x - 0.45, aim.y - 0.44) < 0.09) return "snow";
+    return "";
+  }
+  function shoot() {
+    if (!gun || blocked || !$("veil").hidden || now < nextShot) return;
+    if (!use(9)) {
+      gun = false;
+      refresh();
+      return;
+    }
+    nextShot = now + 0.25;
+    const target = hit();
+    if (world) world.recoil();
+    $("arm").style.transform = "translateY(9px) rotate(3deg)";
+    setTimeout(() => ($("arm").style.transform = ""), 92);
+    fx.shot(aim.x, aim.y);
+    if (target === "wood" && !s.wood) {
+      const fine = Math.min(10, s.money);
+      s.money -= fine;
+      s.fine += fine;
+      s.wood = true;
+      save();
+      gun = false;
+      blocked = true;
+      resetMove();
+      warning = now + 1.45;
+    } else if (target === "snow") bounce = 1;
+    if (!quantity(9)) {
+      gun = false;
+      holding = false;
+      if (!blocked) toast("放完啦");
+    }
+    refresh();
+  }
+  function cmd(key) {
+    if (key === "sound") {
+      s.sound = !s.sound;
+      fx.sound(s.sound);
+      save();
+      $("sound").innerHTML = icon(s.sound ? "sound" : "mute");
+      return;
+    }
+    if (blocked || !started) return;
+    let [name, arg, extra] = key.split(":"),
+      i = +arg;
+    if (gun) {
+      gun = false;
+      refresh();
+    }
+    if (name === "close") {
+      placed = "";
+      close();
+      return;
+    }
+    if (
+      name === "home" ||
+      name === "street" ||
+      name === "sky" ||
+      name === "square"
+    )
+      return go(name === "sky" || name === "square" ? "night" : name);
+    if (name === "map") return map();
+    if (name === "visit") return visits();
+    if (name === "first" || name === "second" || name === "family")
+      return family(name === "family" ? i : Number(name === "second"));
+    if (name === "bill") return bill();
+    if (name === "greet" && !s.visits[i]) {
+      s.visits[i] = -(
+        (i ? 100 : 68) +
+        (i ? [0, 20, 38] : [0, 20, 40])[Math.floor(Math.random() * 3)]
+      );
+      s["g" + i] = +extra;
+      save();
+      unwrap(i);
+    }
+    if (name === "claim" && s.visits[i] < 0) {
+      let amount = -s.visits[i];
+      s.visits[i] = amount;
+      s.money += amount;
+      s.earned += amount;
+      save();
+      refresh();
+      fx.play("", 0.38, 0.09, 510, 1080);
+      open(
+        "新年快乐",
+        note("收到 " + amount + " 元压岁钱") +
+          make(
+            s.visits.every((a) => a > 0) ? "shop" : "visit",
+            s.visits.every((a) => a > 0) ? "去小卖铺" : "继续串门",
+            "red",
+          ) +
+          make("bill", "看一眼账本", "mini"),
+        i,
+      );
+    }
+    if (name === "tomorrow" && s.visits.every((a) => a > 0)) {
+      s.day++;
+      s.visits = [0, 0];
+      s.wood = false;
+      s.earned = s.spent = s.fine = s.fired = 0;
+      save();
+      go("home");
+      toast("新的一天，又能去拜年啦");
+    }
+    if (name === "shop" || name === "store" || name === "bag")
+      grid(name !== "bag");
+    if (name === "item" || name === "equip") item(i, name === "item");
+    if (name === "buy" && s.money >= prices[i]) {
+      s.money -= prices[i];
+      s.spent += prices[i];
+      s.bag[i]++;
+      save();
+      refresh();
+      fx.play("", 0.24, 0.1, 430, 830);
+      open(
+        "装进背包啦",
+        '<div class="big">' +
+          sprite(i) +
+          "</div>" +
+          note(names[i] + " · 余款 " + s.money + " 元") +
+          make("use:" + i, "现在就玩", "red") +
+          make("shop", "接着挑", "mini"),
+      );
+    }
+    if (name === "use") equip(i);
+    if (name === "snow" || name === "brick" || name === "stand") station(name);
+    if (name === "place") {
+      i = +extra;
+      if (!quantity(i)) return item(i, true);
+      s.sel = i;
+      placed = arg;
+      if (i === 11) return write();
+      open(
+        labels[arg],
+        '<div class="big">' +
+          sprite(i) +
+          "</div>" +
+          note(names[i] + " · " + count(i)) +
+          make("confirmPlace:" + i, "放在" + labels[arg] + "上，点燃", "red") +
+          make("close", "收回背包", "mini"),
+      );
+    }
+    if (name === "confirmPlace" && placed) burn(i);
+    if (name === "wood") toast("奶奶说，别碰烧炕的柴！");
+    if (name === "type" || name === "draw") {
+      mode = name;
+      write();
+    }
+    if (name === "undo") {
+      strokes.pop();
+      paint($("drawing"));
+    }
+    if (name === "erase") {
+      strokes = [];
+      paint($("drawing"));
+    }
+    if (name === "example") $("word").value = word = "新年快乐";
+    if (name === "preview") preview();
+    if (name === "edit") write();
+    if (name === "wish" && targets && targets.length) burn(11, targets);
+    if (name === "replay" && replay) {
+      go("night");
+      burn(11, replay, true);
+    }
+  }
+  document.addEventListener("pointerdown", () => {
+    if (started && s.sound) fx.unlock();
+  });
+  document.addEventListener("click", (e) => {
+    let b = e.target.closest("button[data-cmd]");
+    if (b) cmd(b.dataset.cmd);
+    else if (e.target === $("veil")) cmd("close");
+  });
+  $("sound").dataset.cmd = "sound";
+  let wasShot = false;
+  $("action").onpointerdown = (e) => {
+    wasShot = gun;
+    if (gun) {
+      e.currentTarget.setPointerCapture(e.pointerId);
+      holding = true;
+      shoot();
+    }
+  };
+  $("action").onclick = () => {
+    if (!gun && !blocked && now > nextShot && !wasShot) prepare();
+    wasShot = false;
+  };
+  $("action").onpointerup =
+    $("action").onpointercancel =
+    $("action").onlostpointercapture =
+      () => (holding = false);
+  function pointStick(e) {
+    let r = $("pad").getBoundingClientRect(),
+      x = e.clientX - r.left - r.width / 2,
+      y = e.clientY - r.top - r.height / 2,
+      k = Math.max(32, Math.hypot(x, y));
+    walk = [x / k, y / k];
+    $("pad").firstChild.style.transform =
+      "translate(" + walk[0] * 30 + "px," + walk[1] * 30 + "px)";
+  }
+  $("pad").onpointerdown = (e) => {
+    stick = e.pointerId;
+    $("pad").setPointerCapture(stick);
+    pointStick(e);
+  };
+  $("pad").onpointermove = (e) => {
+    if (stick === e.pointerId) pointStick(e);
+  };
+  $("pad").onlostpointercapture =
+    $("pad").onpointercancel =
+    $("pad").onpointerup =
+      () => {
+        stick = null;
+        walk = [0, 0];
+        $("pad").firstChild.style.transform = "";
+      };
+  const surface = $("world");
+  function aimAt(e) {
+    let x = e.clientX / innerWidth,
+      y = e.clientY / innerHeight;
+    if (gun) setAim(x, y);
+    fx.finger([x, y]);
+  }
+  surface.onpointerdown = (e) => {
+    if (!started) return;
+    look = [e.pointerId, e.clientX, e.clientY];
+    surface.setPointerCapture(e.pointerId);
+    aimAt(e);
+  };
+  surface.onpointermove = (e) => {
+    if (!look || look[0] !== e.pointerId) return;
+    if (!gun && !blocked && world) {
+      world.pos.yaw += (e.clientX - look[1]) * 0.005;
+      world.pos.pitch = clip(
+        world.pos.pitch + (e.clientY - look[2]) * 0.003,
+        -0.89,
+        1.15,
+      );
+    }
+    aimAt(e);
+    look[1] = e.clientX;
+    look[2] = e.clientY;
+  };
+  surface.onpointerup = surface.onpointercancel = () => {
+    look = null;
+    fx.finger(null);
+  };
+  window.onkeydown = (e) => {
+    if (!started || !$("veil").hidden || blocked) return;
+    buttons[e.code] = true;
+    if (e.code === "Space" && !e.repeat) {
+      if (gun) {
+        holding = true;
+        shoot();
+      } else prepare();
+    }
+    if (e.code === "KeyB") cmd("bag");
+  };
+  window.onkeyup = (e) => {
+    buttons[e.code] = false;
+    if (e.code === "Space") holding = false;
+  };
+  window.onblur = resetMove;
+  function forwardStep(e) {
+    if (!world || gun || blocked || !started || !$("veil").hidden) return;
+    if (
+      e.code === "ArrowUp" ||
+      e.code === "ArrowDown" ||
+      e.code === "ArrowLeft" ||
+      e.code === "ArrowRight"
+    )
+      e.preventDefault();
+  }
+  window.addEventListener("keydown", forwardStep);
+  function fallbackWorld() {
+    world = null;
+    surface.innerHTML = "";
+    refresh();
+    toast("当前设备使用插画模式");
+  }
+  $("begin").onclick = async () => {
+    if (started) return;
+    $("begin").disabled = true;
+    fx.unlock();
+    await restore;
+    try {
+      world = buildVillage(surface);
+      surface.firstChild.addEventListener("webglcontextlost", (e) => {
+        e.preventDefault();
+        fallbackWorld();
+      });
+    } catch (e) {
+      fallbackWorld();
+    }
+    started = true;
+    $("cover").hidden = true;
+    $("hud").hidden = false;
+    go("home");
+    fx.play("", 0.25, 0.1, 360, 720);
+  };
+  window.onresize = () => {
+    if (world) world.resize();
+    fx.resize();
+  };
+  let last = performance.now(),
+    frameId = 0,
+    slow = 0,
+    low = false;
+  function frame(t) {
+    if (document.hidden) return;
+    let dt = clip((t - last) / 1000, 0, 0.12);
+    last = t;
+    now += dt;
+    if (world && $("veil").hidden) {
+      if (!low) {
+        slow = dt > 0.041 ? slow + 1 : Math.max(0, slow - 1);
+        if (slow > 55) {
+          world.low();
+          fx.low();
+          low = true;
+        }
+      }
+      if (!blocked) {
+        let right = +!!buttons.KeyD - +!!buttons.KeyA,
+          forward = +!!buttons.KeyS - +!!buttons.KeyW;
+        world.step(walk[0] + right, walk[1] + forward, Math.min(0.075, dt));
+        world.pos.yaw +=
+          ((buttons.ArrowLeft ? 1 : 0) - (buttons.ArrowRight ? 1 : 0)) *
+          dt *
+          1.8;
+        world.pos.pitch = clip(
+          world.pos.pitch +
+            ((buttons.ArrowUp ? 1 : 0) - (buttons.ArrowDown ? 1 : 0)) * dt,
+          -0.89,
+          1.15,
+        );
+        let zone =
+          world.pos.z < -22 ? "night" : world.pos.z < -6 ? "street" : "home";
+        if (zone !== scene) {
+          scene = zone;
+          gun = false;
+          holding = false;
+          refresh();
+          toast(
+            {
+              home: "回到小院",
+              night: "到了村口",
+              street: "沿街走走，去拜个年",
+            }[scene],
+          );
+        }
+        if (walk[0] || walk[1] || right || forward)
+          $("arm").style.transform =
+            "translateY(" + Math.sin(now * 10) * 6 + "px)";
+      }
+      if (world.render(now, Math.abs(Math.sin(bounce * Math.PI)) * 0.59, dt))
+        tags();
+    }
+    bounce = Math.max(0, bounce - dt);
+    if (holding) shoot();
+    if (gun && world) {
+      let danger = hit() === "wood";
+      $("aim").classList.toggle("danger", danger);
+    }
+
+    if (warning) {
+      let left = warning - now;
+      if (left < 1.22 && left > 1.1) {
+        fx.accident(aim.x, aim.y);
+        warning = now + 1.09;
+      }
+      if (left <= 0) {
+        warning = 0;
+        blocked = false;
+        refresh();
+        open(
+          "奶奶生气啦",
+          note("「哎哟！那可是咱家烧炕的柴！快去村口玩！」") +
+            small(
+              "火已扑灭 · 扣了 " + s.fine + " 元压岁钱 · 今天院子里禁用加特林",
+            ) +
+            make("sky", "我知道了，去村口", "red") +
+            make("close", "先收起来", "mini"),
+          0,
+        );
+      }
+    }
+    fx.tick(dt, $("veil").hidden && !blocked);
+    frameId = requestAnimationFrame(frame);
+  }
+  document.addEventListener("visibilitychange", () => {
+    resetMove();
+    cancelAnimationFrame(frameId);
+    if (!document.hidden) {
+      last = performance.now();
+      frameId = requestAnimationFrame(frame);
+    }
+    fx.sound(!document.hidden && s.sound);
+  });
+  fx.light = (color, power) => {
+    if (world) world.light(color, power);
+  };
+  const restore = Promise.race([
+    read(),
+    new Promise((resolve) => setTimeout(resolve, 1800)),
+  ])
+    .then((raw) => {
+      if (raw) {
+        let old = JSON.parse(raw);
+        if (
+          old &&
+          Array.isArray(old.bag) &&
+          old.bag.length === 12 &&
+          Array.isArray(old.visits) &&
+          old.visits.length === 2 &&
+          old.sel >= 0 &&
+          old.sel < 12
+        )
+          s = Object.assign(s, old);
+      }
+      fx.sound(s.sound);
+      refresh();
+    })
+    .catch(() => toast("旧进度无法读取"));
+  refresh();
+  frameId = requestAnimationFrame(frame);
 })();
