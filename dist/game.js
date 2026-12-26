@@ -201,12 +201,14 @@
     $("pad").firstChild.style.transform = "";
     if (!sparkler) reach = null;
   }
-  function open(title, body, artwork) {
+  function open(title, body, artwork, bg) {
     resetMove();
-    const roomId = artwork < 3 ? artwork : -1;
-    $("veil").classList.toggle("inside", !!world && roomId >= 0);
+    const roomId = !bg && artwork < 3 ? artwork : -1;
+    $("veil").classList.toggle("inside", (!!world && roomId >= 0) || !!bg);
+    $("veil").classList.toggle("bg-home", bg === "home");
+    $("veil").classList.toggle("bg-shop", bg === "shop");
     if (world) world.room(roomId);
-    $("hud").style.visibility = roomId >= 0 ? "hidden" : "";
+    $("hud").style.visibility = roomId >= 0 || bg ? "hidden" : "";
     $("veil").hidden = false;
     $("sheet").innerHTML =
       make("close", "×", "close") + "<h2>" + title + "</h2>" + body;
@@ -235,14 +237,14 @@
       ? "发射 " + quantity(9)
       : quantity(s.sel)
         ? s.sel === 0
-          ? "扔出去"
+          ? "按住投掷"
           : s.sel === 11
             ? "写祝福"
             : s.sel === 9
               ? "点引线"
               : large(s.sel)
                 ? "放地上"
-                : "左手点火"
+                : "按住点火"
         : "挑鞭炮";
     $("setDown").hidden = blocked || !throwable(s.sel) || !quantity(s.sel);
     $("action").hidden = blocked;
@@ -264,9 +266,11 @@
           "  ·  " +
           (s.sel === 1
             ? "点燃后滑动画火花"
-            : scene === "home"
-              ? "摇杆移动，拖动看四周"
-              : details[s.sel])
+            : s.sel === 0 || throwable(s.sel)
+              ? "按住屏幕点火蓄力，松手投掷 · 拖动看四周"
+              : scene === "home"
+                ? "摇杆移动，拖动看四周"
+                : details[s.sel])
         : "去小卖铺挑一盒喜欢的鞭炮";
     $("nav").innerHTML = [
       ["home", "院子"],
@@ -429,6 +433,43 @@
     $("illustration").className = place === "night" ? "dark" : "";
     close();
   }
+  let currentDoor = null,
+    speechUntil = 0;
+  function enterHouse(d) {
+    if (!d || blocked) return;
+    fx.play("", 0.22, 0.08, 300, 520);
+    if (d.kind === "family0") return family(0);
+    if (d.kind === "family1") return family(1);
+    if (d.kind === "shop") return grid(true);
+    if (d.kind === "own")
+      return open(
+        "自家屋里",
+        note("灶台上温着饺子，炕头叠着新棉袄，窗花是昨晚刚贴的。") +
+          make("bill", "看看今日收获") +
+          make("visit", "出门拜年", "red") +
+          make("close", "出门回小院", "mini"),
+        3,
+        "home",
+      );
+    const lines = {
+      "王奶奶": "「快进来，炕上暖和，抓把瓜子再走。」",
+      "二婶": "「哟，稀客！刚炸的丸子，趁热吃一个。」",
+      "赵叔": "「进来坐，电视正放相声呢。」",
+      "刘奶奶": "「雪天路滑，喝碗热水再去放炮。」",
+      "李叔": "「屋里坐，看看我新糊的灯笼。」",
+      "孙爷爷": "「来得正好，帮我看看这挂历翻到哪页了。」",
+      "周婶": "「快进屋，橘子甜得很，拿两个揣兜里。」",
+    };
+    open(
+      d.name,
+      note(lines[d.host] || "「快进屋暖暖手。」") +
+        note("土炕、花被、老电视、挂历、炉子上坐着水壶，屋里全是年味。") +
+        make("chat:" + d.host, "聊聊小时候") +
+        make("close", "出门回村街", "red"),
+      3,
+      "home",
+    );
+  }
   function map() {
     open(
       "村里地图",
@@ -474,9 +515,12 @@
     if (s.visits[i] > 0)
       return open(
         "新年快乐",
-        note("今天已经来过啦，明天再来吃糖！") +
-          make("visit", "继续串门", "red"),
+        note("屋里暖烘烘的，炕桌上摆着橘子和瓜子。") +
+          note("今天已经来过啦，明天再来吃糖！") +
+          make("visit", "继续串门", "red") +
+          make("close", "出门回村街", "mini"),
         i,
+        "home",
       );
     if (s.visits[i] < 0) return unwrap(i);
     open(
@@ -484,8 +528,10 @@
       note(i ? "「快来吃橘子，甜得很！」" : "「哎哟，快进屋暖暖手！」") +
         ["祝您身体健康！", "福如东海，寿比南山！", "恭喜发财，红包拿来！"]
           .map((v, j) => make("greet:" + i + ":" + j, v))
-          .join(""),
+          .join("") +
+        make("close", "先出门逛逛", "mini"),
       i,
+      "home",
     );
   }
   function unwrap(i) {
@@ -507,6 +553,7 @@
         make("claim:" + i, "拆", "envelope") +
         small("点红包，收下长辈的心意"),
       i,
+      "home",
     );
   }
   function bill() {
@@ -543,10 +590,11 @@
           ? '<div class="grid">' + list + "</div>"
           : note("背包空了，去小卖铺看看吧。")) +
         (shop
-          ? make("bag", "打开背包", "mini")
+          ? make("bag", "打开背包", "mini") + make("close", "出门回村街", "mini")
           : make("shop", "逛小卖铺", "red")) +
         (replay && !shop ? make("replay", "回看上次祝福", "mini") : ""),
       shop ? 2 : undefined,
+      shop ? "shop" : undefined,
     );
   }
   function item(i, buy) {
@@ -574,6 +622,7 @@
         action +
         make(buy ? "shop" : "bag", "返回", "mini"),
       buy ? 2 : undefined,
+      buy ? "shop" : undefined,
     );
   }
   function equip(i) {
@@ -959,7 +1008,27 @@
       }
       c.restore();
     }
+    function drawLeftIncense() {
+      if (gun) return;
+      const lx = W * 0.155,
+        ly = H * 0.775 + Math.sin(now * 2.1) * 2 * U;
+      glove(lx, ly, true, () =>
+        line(0, 0, -52, -47, 4, "#ffd895"),
+      );
+      const ex = lx + 52 * U,
+        ey = ly - 47 * U,
+        r = 13 * U,
+        g = c.createRadialGradient(ex, ey, 1, ex, ey, r * 2);
+      g.addColorStop(0, "#ffdf6bcc");
+      g.addColorStop(1, "#ff691000");
+      oval(ex, ey, r * 2, r * 2, g);
+      oval(ex, ey, 3.2 * U, 3.2 * U, "#ffb03a");
+      for (let j = 0; j < 4; j++)
+        line(ex, ey - j * 7 * U, ex + Math.sin(now * 3 + j * 2) * 6 * U,
+          ey - (j + 1) * 8 * U, 1.4, "#ffffff55");
+    }
     if (floorItem) {
+      drawLeftIncense();
       oval(
         floorItem.x * W,
         floorItem.y * H + 12 * U,
@@ -970,8 +1039,11 @@
       device(floorItem.x * W, floorItem.y * H, 0.66);
       return;
     }
-    if ((!m && blocked && !sparkler) || (!m && !sparkler && !quantity(i)))
+    if (!m && blocked && !sparkler) {
+      drawLeftIncense();
       return;
+    }
+    if (!(m && m.stage === "light")) drawLeftIncense();
     let x = W * 0.67,
       y = H * 0.745 + bob * U,
       scale = 1;
@@ -1044,7 +1116,7 @@
         }
       }
       glove(x + thrown * W, y, false, () => {
-        if (!thrown) device(0, 0, 1);
+        if (!thrown && (m || sparkler || gun || quantity(i))) device(0, 0, 1);
       });
       if (thrown)
         device(
@@ -1067,7 +1139,12 @@
           1.5,
           "#fff1aa",
         );
-      if (t > 1.4) strike();
+      if (t > 1.6) {
+        const p = charge ? chargePower() : 0.35;
+        charge = null;
+        showCharge();
+        strike(p);
+      }
       return;
     }
     if (!m || m.stage !== "light") return;
@@ -1104,11 +1181,16 @@
           1.6,
           "#fff79a",
         );
-    if (t > 1.27 && !m.fixed && throwable(i)) {
+    if (t > (m.pressHeld ? 0.58 : 1.27) && !m.fixed && throwable(i)) {
       m.stage = "ready";
       m.start = now;
       $("action").hidden = false;
-      $("action").textContent = "投掷";
+      $("action").textContent = "松手投掷";
+      if (m.pendingPower != null) {
+        const p = m.pendingPower;
+        m.pendingPower = null;
+        strike(p);
+      }
       return;
     }
     if (t > (m.fixed || i === 1 || i === 9 ? 1.31 : 1.61)) {
@@ -1155,6 +1237,14 @@
     }
     blocked = true;
     close();
+    if (world && world.react && i !== 1) {
+      const npc = world.react();
+      if (npc) {
+        $("speech").textContent = npc.name + "：「" + npc.line + "」";
+        $("speech").hidden = false;
+        speechUntil = now + 2.6;
+      }
+    }
     if (i === 11) {
       replay = points;
       if (world) {
@@ -1314,6 +1404,9 @@
       toast(names[i] + " 已解锁");
       return item(i, !quantity(i));
     }
+    if (name === "enter") return enterHouse(currentDoor);
+    if (name === "chat")
+      return toast(arg + "说：「小时候啊，炮仗都是一根一根拆开玩的。」");
     if (name === "visit") return visits();
     if (name === "first" || name === "second" || name === "family")
       return family(name === "family" ? i : Number(name === "second"));
@@ -1378,6 +1471,7 @@
           make("use:" + i, "现在就玩", "red") +
           make("shop", "接着挑", "mini"),
         2,
+        "shop",
       );
     }
     if (name === "use") equip(i);
@@ -1435,14 +1529,19 @@
     veilDown = false;
   });
   $("sound").dataset.cmd = "sound";
-  let wasShot = false;
+  let wasShot = false,
+    pressPending = null;
+  // 按住屏幕即点火蓄力：场景区按下先等 160ms 判定——
+  // 快速拖动 = 看四周；稳住按住 = 点火+蓄力，拖动瞄准，松手投掷。
   function chargeable() {
     return (
       started &&
       $("veil").hidden &&
       !gun &&
+      !locked(s.sel) &&
+      quantity(s.sel) > 0 &&
       ((motion && motion.stage === "ready") ||
-        (!motion && !blocked && s.sel === 0 && quantity(0) && !locked(0)))
+        (!motion && !blocked && (s.sel === 0 || throwable(s.sel))))
     );
   }
   function chargePower() {
@@ -1455,32 +1554,47 @@
     if (charge) {
       box.firstChild.style.width = Math.round(p * 100) + "%";
       box.lastChild.textContent =
+        (charge.item === 0 ? "蓄力 " : "引线点着了 · 蓄力 ") +
         "预估 " + (2 + p * 8).toFixed(1) + " 米 · 松手投掷";
     }
   }
-  function startCharge(id) {
+  function startCharge(id, backdate) {
     if (!chargeable() || charge) return false;
-    charge = { id: id, start: now, ready: !!motion };
+    const ready = !!(motion && motion.stage === "ready");
+    charge = {
+      id: id,
+      start: backdate == null ? now : backdate,
+      ready: ready,
+      item: ready ? motion.i : s.sel,
+    };
+    if (!ready && throwable(s.sel)) {
+      // 按下即点火：左手香立刻凑上引线，蓄力与点火同时进行
+      beginMotion(s.sel);
+      if (motion) motion.pressHeld = true;
+      fx.play("crack", 0.1, 0.05);
+    }
     showCharge();
     return true;
   }
   function endCharge(cancel) {
     if (!charge) return;
     const held = now - charge.start,
-      ready = charge.ready;
+      item = charge.item;
     let p = chargePower();
     charge = null;
     showCharge();
-    if (cancel) return;
+    if (cancel && item === 0) return;
     if (held < 0.18) p = 0.35;
     chargeDoneAt = now;
     lastPower = p;
     if (p >= 0.8) awardStamp(10);
-    if (ready) strike(p);
-    else if (!blocked && !gun) {
-      if (scene === "street") go("night");
-      beginMotion(0, null, false, p);
-    }
+    if (item === 0) {
+      if (!blocked && !gun) {
+        if (scene === "street") go("night");
+        beginMotion(0, null, false, p);
+      }
+    } else if (motion && motion.stage === "ready") strike(p);
+    else if (motion) motion.pendingPower = p; // 引线还没烧到，松手力度先记下
   }
   $("action").onpointerdown = (e) => {
     wasShot = gun;
@@ -1495,8 +1609,9 @@
   };
   $("action").onclick = () => {
     if (now - chargeDoneAt < 0.35) return;
-    if (motion) return strike();
-    if (!gun && !blocked && now > nextShot && !wasShot) prepare();
+    if (motion && (motion.stage === "ready" || motion.stage === "wait"))
+      return strike();
+    if (!gun && !blocked && now > nextShot && !wasShot && !charge) prepare();
     wasShot = false;
   };
   $("action").onpointerup = (e) => {
@@ -1540,14 +1655,40 @@
     if (sparkler) reach = [x, y];
   }
   surface.onpointerdown = (e) => {
-    if (!started) return;
-    look = [e.pointerId, e.clientX, e.clientY];
+    if (!started || !$("veil").hidden) return;
     surface.setPointerCapture(e.pointerId);
+    look = [e.pointerId, e.clientX, e.clientY];
     aimAt(e);
+    if (motion && motion.stage === "wait") {
+      strike(); // 按屏幕划火柴点着已放置的大礼花
+      return;
+    }
+    if (gun) {
+      holding = true;
+      shoot();
+      return;
+    }
+    if (chargeable()) {
+      if (motion && motion.stage === "ready") startCharge(e.pointerId);
+      else
+        pressPending = {
+          id: e.pointerId,
+          x: e.clientX,
+          y: e.clientY,
+          at: now,
+        };
+    } else if (s.sel === 1 && !sparkler && !blocked && quantity(1))
+      pressPending = { id: e.pointerId, x: e.clientX, y: e.clientY, at: now, spark: true };
   };
   surface.onpointermove = (e) => {
     if (!look || look[0] !== e.pointerId) return;
-    if (!gun && !blocked && world) {
+    if (
+      pressPending &&
+      pressPending.id === e.pointerId &&
+      Math.hypot(e.clientX - pressPending.x, e.clientY - pressPending.y) > 18
+    )
+      pressPending = null; // 快速拖动 = 看四周，不点火
+    if (!gun && world && $("veil").hidden) {
       world.pos.yaw += (e.clientX - look[1]) * 0.005;
       world.pos.pitch = clip(
         world.pos.pitch + (e.clientY - look[2]) * 0.003,
@@ -1559,7 +1700,17 @@
     look[1] = e.clientX;
     look[2] = e.clientY;
   };
-  surface.onpointerup = surface.onpointercancel = () => {
+  surface.onpointerup = surface.onpointercancel = (e) => {
+    const wasPending =
+      pressPending && pressPending.id === e.pointerId && e.type === "pointerup";
+    if (wasPending && now - pressPending.at < 0.16) {
+      // 短按场景：投掷类直接点火快速投出，仙女棒点燃
+      if (pressPending.spark) prepare();
+      else if (startCharge(e.pointerId, pressPending.at)) endCharge(false);
+    }
+    pressPending = null;
+    if (charge && charge.id === e.pointerId) endCharge(e.type !== "pointerup");
+    holding = false;
     look = null;
     if (!sparkler) reach = null;
   };
@@ -1568,7 +1719,8 @@
       e.preventDefault();
       return;
     }
-    if (motion && e.code === "Space" && !e.repeat) return strike();
+    if (motion && motion.stage === "ready" && e.code === "Space" && !e.repeat)
+      return strike();
     if (!started || !$("veil").hidden || blocked) return;
     buttons[e.code] = true;
     if (e.code === "Space" && !e.repeat) {
@@ -1687,7 +1839,13 @@
       if (world.render(now, Math.abs(Math.sin(bounce * Math.PI)) * 0.59, dt))
         tags();
     }
-    if (world && !$("veil").hidden && $("veil").classList.contains("inside"))
+    if (
+      world &&
+      !$("veil").hidden &&
+      $("veil").classList.contains("inside") &&
+      !$("veil").classList.contains("bg-home") &&
+      !$("veil").classList.contains("bg-shop")
+    )
       world.animateRoom(now);
     if (gear) gear.reset(innerWidth, innerHeight);
     drawHands();
@@ -1721,18 +1879,44 @@
         );
       }
     }
+    if (
+      pressPending &&
+      now - pressPending.at >= 0.16 &&
+      $("veil").hidden
+    ) {
+      const pending = pressPending;
+      pressPending = null;
+      if (pending.spark) prepare();
+      else startCharge(pending.id, pending.at);
+    }
+    if (speechUntil && now > speechUntil) {
+      speechUntil = 0;
+      $("speech").hidden = true;
+    }
+    const doorBtn = $("door");
+    currentDoor =
+      started && !blocked && $("veil").hidden && world && world.nearDoor
+        ? world.nearDoor()
+        : null;
+    doorBtn.hidden = !currentDoor;
+    if (currentDoor) {
+      doorBtn.textContent = "推门进屋 · " + currentDoor.name;
+      doorBtn.dataset.cmd = "enter";
+    }
     if (charge) showCharge();
     const fuse = $("fuse");
     if (motion && motion.stage === "ready") {
-      const left = Math.max(0, 1.4 - (now - motion.start));
+      const left = Math.max(0, 1.6 - (now - motion.start));
       fuse.hidden = false;
       fuse.textContent = charge
         ? "引线在烧 · 预估 " + (2 + chargePower() * 8).toFixed(1) +
           " 米，快松手！"
-        : "引线在烧，快投出去 · " + left.toFixed(1) + " 秒（长按蓄力）";
+        : "引线在烧，按住屏幕蓄力 · " + left.toFixed(1) + " 秒";
     } else if (motion && motion.stage === "light" && throwable(motion.i)) {
       fuse.hidden = false;
-      fuse.textContent = "引线点着了，准备投掷…";
+      fuse.textContent = charge
+        ? "左手香点着引线了 · 蓄力中，松手投掷"
+        : "引线点着了，按住屏幕蓄力";
     } else fuse.hidden = true;
     fx.tick(dt, $("veil").hidden && !blocked);
     frameId = requestAnimationFrame(frame);

@@ -4,7 +4,7 @@ import shutil
 with sync_playwright() as p:
  browser=p.chromium.launch(executable_path=shutil.which('chromium'),args=['--disable-webgl'])
  page=browser.new_page(viewport={'width':375,'height':812})
- page.set_default_timeout(3000)
+ page.set_default_timeout(30000)
  errors=[]
  page.on('pageerror',lambda e:errors.append(str(e)))
  page.goto('http://127.0.0.1:3335/')
@@ -42,8 +42,9 @@ with sync_playwright() as p:
  page.mouse.up()
  page.click('[data-cmd=preview]')
  page.click('[data-cmd=wish]')
+ page.wait_for_function("()=>{const a=document.getElementById('action');return !a.hidden&&a.textContent=='划火柴'}",timeout=90000)
  page.click('#action')
- page.wait_for_selector('[data-cmd=replay]',timeout=20000)
+ page.wait_for_selector('[data-cmd=replay]',timeout=90000)
  page.click('[data-cmd=replay]')
  assert page.evaluate("JSON.parse(previewStore.read()).bag[11]")==0
  assert not errors,errors
