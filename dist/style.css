@@ -671,3 +671,53 @@ nav:before {
   padding: 4px;
 }
 #setDown{position:absolute;bottom:calc(171px + env(safe-area-inset-bottom));right:5%;background:#361b19e8;color:#ffdfa1;border:1px solid #d79353;padding:12px 26px;border-radius:26px}
+
+/* 第一批对标：底部道具栏 / 年味簿 / 暂停 / 蓄力（尺寸：390×844 基准，兼容 320×568、430×932） */
+header{left:66px}
+#pause{position:absolute;left:14px;top:calc(14px + env(safe-area-inset-top));width:44px;height:44px;border-radius:50%;border:1px solid #ffe5a771;background:#261729c9;color:#ffedbf;font-size:17px;box-shadow:0 2px 7px #21132627}
+#stamps{position:absolute;right:14px;top:calc(66px + env(safe-area-inset-top));min-height:40px;padding:0 13px;border-radius:22px;border:1px solid #ffe5a771;background:#261729c9;color:#ffe1a0;font-size:14px;font-weight:700;box-shadow:0 2px 7px #21132627}
+#tip{top:calc(114px + env(safe-area-inset-top));max-width:94%}
+nav{padding:7px 0 calc(5px + env(safe-area-inset-bottom))}
+nav svg{height:22px;width:22px;margin-bottom:2px}
+nav button{min-height:44px}
+#bar{position:absolute;left:8px;right:8px;bottom:calc(62px + env(safe-area-inset-bottom));display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;padding:6px;border-radius:18px;background:#211225b8;border:1px solid #ffe5a755;scrollbar-width:none;-webkit-overflow-scrolling:touch;pointer-events:auto}
+#bar::-webkit-scrollbar{display:none}
+#bar button{position:relative;flex:0 0 62px;min-height:66px;border-radius:13px;background:#3a2130d9;border:1px solid #dba96f55;color:#fff4d8;padding:3px 2px 4px;font-size:12px;line-height:1.25}
+#bar button .item{width:32px;height:32px}
+#bar button span{display:block;white-space:nowrap;overflow:hidden}
+#bar button small{display:block;color:#ffcf88;font-size:11px;white-space:nowrap}
+#bar button.sel{border-color:#ffd24d;box-shadow:0 0 0 2px #e8a91c,0 0 12px #e8a91c66;background:#5a2430}
+#bar button.empty{opacity:.62}
+#bar button.lock{opacity:.85}
+#bar button em{position:absolute;top:-1px;right:-1px;z-index:1;font-style:normal;font-size:10px;background:#b3231b;color:#ffe9b0;border:1px solid #f6bb66;border-radius:0 12px 0 9px;padding:1px 5px}
+#pad,#action{bottom:calc(152px + env(safe-area-inset-bottom))}
+#setDown{bottom:calc(222px + env(safe-area-inset-bottom))}
+#fuse{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(238px + env(safe-area-inset-bottom));width:max-content;max-width:94%;padding:8px 16px;border-radius:22px;background:#8d261fe8;border:1px solid #ffb35c;color:#fff3d0;font-size:15px;font-weight:700;text-align:center;box-shadow:0 4px 16px #00000055}
+#charge{position:absolute;right:5%;bottom:calc(222px + env(safe-area-inset-bottom));width:150px;height:30px;border-radius:16px;background:#211225d9;border:1px solid #ffe5a771;overflow:hidden}
+#charge i{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,#e8a91c,#df472d)}
+#charge span{position:relative;display:block;text-align:center;font-size:12px;line-height:30px;color:#fff8e2;text-shadow:0 1px 3px #000}
+.stampGrid{display:grid;grid-template-columns:repeat(3,1fr);grid-gap:8px;margin:12px 0}
+.stampGrid div{border:1px solid #e3c39a;border-radius:12px;background:#fff7e1;padding:8px 4px;opacity:.55}
+.stampGrid div.got{opacity:1;border-color:#c0392b;background:#fff1d6}
+.stampGrid b{display:flex;align-items:center;justify-content:center;width:38px;height:38px;margin:0 auto 4px;border-radius:50%;border:2px solid #c9a86a;color:#a08b6d;font-family:Brush,serif;font-size:19px}
+.stampGrid div.got b{border-color:#b3231b;color:#fff0be;background:#b3231b;transform:rotate(-8deg)}
+.stampGrid span{display:block;font-size:13px;font-weight:700;color:#802e1b}
+.stampGrid small{font-size:11px}
+@media (max-height:660px){
+  #bar{bottom:calc(56px + env(safe-area-inset-bottom));padding:4px}
+  #bar button{flex-basis:56px;min-height:58px}
+  #bar button .item{width:26px;height:26px}
+  #pad,#action{bottom:calc(132px + env(safe-area-inset-bottom))}
+  #pad{width:92px;height:92px}
+  #setDown{bottom:calc(198px + env(safe-area-inset-bottom))}
+  #fuse{bottom:calc(206px + env(safe-area-inset-bottom));font-size:14px}
+  #charge{bottom:calc(198px + env(safe-area-inset-bottom))}
+  #tip{top:calc(108px + env(safe-area-inset-top))}
+  nav{padding:4px 0 calc(3px + env(safe-area-inset-bottom))}
+}
+@media (max-width:340px){
+  header{left:62px;right:62px}
+  header button{padding:0 8px;font-size:13px}
+  #stamps{font-size:13px;padding:0 10px}
+  #action{min-width:84px;padding:14px 16px}
+}
