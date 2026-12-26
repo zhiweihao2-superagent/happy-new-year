@@ -15,6 +15,12 @@ function festivalFX(canvas) {
     puffs = [],
     flares = [],
     rockets = [],
+    wparticles = [],
+    wpuffs = [],
+    wflares = [],
+    wrings = [],
+    wrockets = [],
+    wpaper = [],
     active = null,
     max = 720;
   const gold = "#ffb33f",
@@ -107,6 +113,69 @@ function festivalFX(canvas) {
     flares.push({ x, y, col, life: 1, strength });
     if (api.light) api.light(col, strength * 2);
   }
+
+  // ---- 世界坐标特效：粒子钉在鞭炮所在世界位置，转视角留在原地 ----
+  function proj(x, y, z) {
+    return api.project ? api.project(x, y, z) : null;
+  }
+  function sparkW(o, vx, vy, vz, color, life, g, size) {
+    if (wparticles.length >= max) return;
+    wparticles.push({ x: o[0], y: o[1], z: o[2], vx, vy, vz, color,
+      life, ttl: life, g, size: size || 0.012 });
+  }
+  function hazeW(o, n) {
+    for (let i = 0; i < n; i++)
+      wpuffs.push({ x: o[0] + (R() - 0.5) * 0.5, y: o[1] + R() * 0.15,
+        z: o[2] + (R() - 0.5) * 0.5, life: 1, dx: R() * 0.4 - 0.15,
+        r: 0.25 + R() * 0.7 });
+  }
+  function flashW(o, col, strength) {
+    wflares.push({ x: o[0], y: o[1], z: o[2], col, life: 1, strength });
+    if (api.light) api.light(col, strength * 2, o);
+  }
+  function burstW(o, col, n, shape) {
+    let big = n >= 60;
+    boom(big);
+    flashW(o, col, big ? 2 : 0.65);
+    hazeW(o, big ? 5 : 2);
+    if (o[1] < 1.2) {
+      hazeW(o, 6);
+      for (let j = 0; j < 18 && wpaper.length < 150; j++)
+        wpaper.push({ x: o[0], y: o[1], z: o[2],
+          vx: R() * 3.4 - 1.7, vy: 1 + R() * 2.6, vz: R() * 3.4 - 1.7,
+          age: 0, floor: Math.max(0.02, o[1] - 0.3) + R() * 0.05,
+          angle: R() * 6, color: j % 5 ? "#cc1b0c" : "#ffbc43" });
+    }
+    wrings.push({ x: o[0], y: o[1], z: o[2], col, life: 1,
+      r: big ? 2.6 : 1.1 });
+    let speed = big ? 6.2 : 2.6;
+    for (let i = 0; i < n; i++) {
+      let a = R() * tau, e = Math.acos(2 * R() - 1);
+      let v = speed * (shape === "ring" ? 1 : 0.25 + 0.85 * Math.sqrt(R()));
+      if (shape === "ring") e = Math.PI / 2 + (R() - 0.5) * 0.35;
+      sparkW(o, v * Math.sin(e) * Math.cos(a), v * Math.cos(e),
+        v * Math.sin(e) * Math.sin(a), i % 6 ? col : "#fff1c5",
+        (0.6 + R() * 0.7) * (shape === "willow" ? 1.9 : big ? 1 : 0.6),
+        shape === "willow" ? 1.1 : 3.2, 0.008 + R() * 0.012);
+    }
+    if (shape === "peony")
+      for (let j = 0; j < 7; j++) {
+        let a = (tau * j) / 7;
+        wrockets.push({ x: o[0], y: o[1], z: o[2],
+          ex: o[0] + Math.cos(a) * 1.6, ey: o[1] + Math.sin(a) * 1.6,
+          ez: o[2] + (R() - 0.5) * 0.8, age: 0, span: 0.39,
+          col: gold, small: true });
+      }
+  }
+  function launchW(o, e, col, shape, span, small) {
+    wrockets.push({ x: o[0], y: o[1], z: o[2], ex: e[0], ey: e[1],
+      ez: e[2], age: 0, span: span || 0.75, col, shape, small });
+    play("", span || 0.75, 0.025, 320, 1320);
+    hazeW(o, 2);
+  }
+  function sprayW(o, vx, vy, vz, color, life) {
+    sparkW(o, vx, vy, vz, color, life || 0.75, 4.2, 0.008 + R() * 0.01);
+  }
   const paper = [];
   function burst(x, y, col, n, shape) {
     let big = n >= 60;
@@ -177,7 +246,131 @@ function festivalFX(canvas) {
     );
   }
   let finger = null;
+
+  function showWorld(s, t, dt) {
+    let i = s.id, o = s.anchor, ready = t >= s.next;
+    const once = (delay) => { s.next = t + delay; s.beat++; };
+    const at = (dx, dy, dz) => [o[0] + dx, o[1] + dy, o[2] + dz];
+    if (i === 0 && ready) { burstW(o, "#ffe5ab", 44); once(2); }
+    if (i === 1) { // 仙女棒插雪地：棒尖绕锚点转
+      let a = at(Math.cos(t * 4) * 0.32, 0.42 + Math.sin(t * 4) * 0.09,
+        Math.sin(t * 4) * 0.32);
+      for (let j = 0; j < dt * 200; j++) {
+        let th = R() * tau, ph = R() * Math.PI;
+        sprayW(a, Math.sin(ph) * Math.cos(th) * (0.5 + R()),
+          Math.cos(ph) * (0.5 + R()), Math.sin(ph) * Math.sin(th) * (0.5 + R()),
+          gold, 0.28 + R() * 0.28);
+      }
+      let q = proj(a[0], a[1], a[2]);
+      if (q && q.visible) { glow(q.x, q.y, 0.16 * q.s, gold, 1);
+        glow(q.x, q.y, 0.07 * q.s, "#ffffff", 1); }
+      if (ready) { play("crack", 0.17, 0.033); once(0.09); }
+    }
+    if (i === 2 || i === 3) {
+      let a = i === 2
+        ? at(Math.cos(t * 10) * (0.15 + t * 0.22), 0.3 + t * 0.85,
+            Math.sin(t * 10) * (0.15 + t * 0.22))
+        : at(Math.asin(Math.sin(t * 5)) * 0.85, 0.16 + Math.abs(Math.sin(t * 7)) * 0.2,
+            Math.cos(t * 3.1) * 0.5);
+      let q = proj(a[0], a[1], a[2]);
+      if (q && q.visible) glow(q.x, q.y, 0.14 * q.s, gold, 1);
+      for (let j = 0; j < dt * 155; j++) {
+        let th = R() * tau;
+        sprayW(a, Math.cos(th) * (0.7 + R()), R() * 1.2,
+          Math.sin(th) * (0.7 + R()), i === 2 ? gold : colors[3], 0.43);
+      }
+      if (ready) { play("", 0.18, 0.027, i === 2 ? 365 + t * 180 : 145, 690); once(0.16); }
+      if (t > 2.8 && !s.end) { s.end = true;
+        burstW(a, i === 2 ? gold : colors[3], 49); }
+    }
+    if (i === 4 && ready) { launchW(o, at(0, 7.5, 0), ice, "ring", 1); once(4); }
+    if (i === 5 && ready) {
+      burstW(o, gold, 36);
+      launchW(o, at(0, 6.8, 0), "#ff5637", "peony", 0.81);
+      once(4);
+    }
+    if (i === 6 && ready && t < 5.4) {
+      let a = at(Math.sin(t * 16) * 0.14, 0.55 - t * 0.05, 0);
+      burstW(a, colors[0], 10);
+      for (let j = 0; j < 4; j++)
+        sparkW(a, R() * 2.2 - 1.1, R() * 1.8, R() * 2.2 - 1.1,
+          "#c72012", 1.3, 3.2, 0.02);
+      once(t < 1.9 ? 0.19 : t < 3.7 ? 0.115 : 0.064);
+    }
+    if ((i === 7 || i === 8) && t < 4.75) {
+      for (let j = 0; j < dt * 230; j++) {
+        let k = Math.floor(R() * 7);
+        let spread = i === 7 ? (R() - 0.5) * 0.5 : (k - 3) * 0.3 + R() * 0.05;
+        let v = 3.4 + R() * 3.6;
+        sprayW(at(0, 0.25, 0), Math.sin(spread) * v * 0.55, Math.cos(spread) * v,
+          (R() - 0.5) * 0.7,
+          i === 7 ? (t % 1 < 0.5 ? gold : ice) : ["#26ffe2", "#a278ff", ice][k % 3],
+          1 + R() * 0.25);
+      }
+      let q = proj(o[0], o[1] + 0.25, o[2]);
+      if (q && q.visible) glow(q.x, q.y, 0.3 * q.s, i === 7 ? gold : ice, 0.85);
+      if (ready) { play("crack", 0.3, 0.047); hazeW(o, 1); once(0.19); }
+    }
+    if (i === 10 && ready && s.beat < 6) {
+      launchW(o, at(s.beat % 2 ? 2.2 : -2.2, 6.5 + (s.beat % 3), 0),
+        [colors[0], colors[3], gold][s.beat % 3],
+        ["peony", "ring", "willow"][s.beat % 3]);
+      once(1);
+    }
+    if (i === 11) {
+      const yaw = s.yaw || 0;
+      const fwd = [-Math.sin(yaw), -Math.cos(yaw)];
+      const right = [Math.cos(yaw), -Math.sin(yaw)];
+      const center = [o[0] + fwd[0] * 7, o[1] + 7.6, o[2] + fwd[1] * 7];
+      if (ready && t < 3.3) {
+        launchW(o, [center[0] + right[0] * (s.beat % 2 ? 2.6 : -2.6),
+          center[1] - 1 + (s.beat % 3), center[2] + right[1] * (s.beat % 2 ? 2.6 : -2.6)],
+          s.beat < 3 ? colors[0] : gold, s.beat < 3 ? "peony" : "willow");
+        once(0.49);
+      }
+      if (t >= 3.1 && s.targets) {
+        let progress = Math.min(1, (t - 3.1) / 1.9),
+          f = 1 - Math.pow(1 - progress, 3),
+          drop = Math.max(0, t - 9);
+        for (let j = 0; j < s.targets.length; j++) {
+          let p = s.targets[j];
+          let lx = (p[0] - 0.5) * 7.6 * f + Math.sin(j * 31) * 1.6 * (1 - f);
+          let ly = (0.5 - p[1]) * 4.3 * f + Math.cos(j) * 1.6 * (1 - f)
+            - drop * drop * (1 + (j % 5) * 0.3);
+          let wx = center[0] + right[0] * lx,
+            wz = center[2] + right[1] * lx, wy = center[1] + ly;
+          let q = proj(wx, wy, wz);
+          if (!q || !q.visible) continue;
+          c.globalAlpha = (0.74 + 0.25 * Math.sin(j + t * 7)) * (1 - drop);
+          c.fillStyle = j % 4 ? "#fff8cf" : "#ffbe44";
+          let sz = Math.max(1.6, 0.035 * q.s);
+          c.fillRect(q.x, q.y, sz, sz);
+          if (j % 4 === 0) glow(q.x, q.y, 0.09 * q.s, gold, 0.55 * (1 - drop));
+        }
+        if (t > 5.1 && t < 8.6 && ready) {
+          let side = s.beat % 2 ? 1 : -1;
+          burstW([center[0] + right[0] * side * 3.4,
+            center[1] + (s.beat % 3 ? -1.5 : 2.2),
+            center[2] + right[1] * side * 3.4],
+            colors[(s.beat + 2) % 5], s.beat % 3 ? 70 : 42,
+            s.beat % 3 ? "ring" : "");
+          once(0.76);
+        }
+        if (t >= 5 && t < 9) {
+          for (let j = 0; j < dt * 70; j++) {
+            let p = s.targets[Math.floor(R() * s.targets.length)];
+            let lx = (p[0] - 0.5) * 7.6;
+            sparkW([center[0] + right[0] * lx, center[1] + (0.5 - p[1]) * 4.3,
+              center[2] + right[1] * lx],
+              0.1 * R() - 0.05, R() * 0.15, 0.1 * R() - 0.05,
+              gold, 0.35 + 0.55 * R(), 0.5, 0.008);
+          }
+        }
+      }
+    }
+  }
   function show(s, t, dt) {
+    if (s.anchor && api.project) return showWorld(s, t, dt);
     let i = s.id,
       x = s.x * w,
       y = s.y * h,
@@ -475,6 +668,103 @@ function festivalFX(canvas) {
       c.fillStyle = "#fff6c7";
       c.fillRect(p.x - 1, p.y - 1, 1.8, 1.8);
     }
+
+    // 世界锚定特效绘制：投影到屏幕，大小随距离透视
+    for (let i = wpaper.length - 1; i >= 0; i--) {
+      const p = wpaper[i];
+      p.age += dt;
+      if (p.age > 3.5) { wpaper.splice(i, 1); continue; }
+      p.vy -= dt * 3.4;
+      p.vx *= Math.exp(-1.8 * dt); p.vz *= Math.exp(-1.8 * dt);
+      p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+      if (p.y < p.floor) { p.y = p.floor; p.vy *= -0.26; p.vx *= 0.68; p.vz *= 0.68; }
+      else p.angle += dt * 9;
+      let q = proj(p.x, p.y, p.z);
+      if (!q || !q.visible) continue;
+      c.save(); c.translate(q.x, q.y); c.rotate(p.angle);
+      c.globalAlpha = Math.min(1, 3.5 - p.age);
+      c.fillStyle = p.color;
+      let sz = Math.max(1.5, 0.045 * q.s);
+      c.fillRect(-sz / 2, -sz / 6, sz, sz / 3 + sz * Math.abs(Math.cos(p.angle * 2)) / 2);
+      c.restore();
+    }
+    for (let i = wpuffs.length - 1; i >= 0; i--) {
+      let p = wpuffs[i];
+      p.life -= dt * 0.59;
+      p.y += dt * 0.35;
+      p.x += p.dx * dt;
+      let q = proj(p.x, p.y, p.z);
+      if (q && q.visible)
+        glow(q.x, q.y, p.r * (1.8 - p.life) * q.s, "#ecd7cd", p.life * 0.25);
+      if (p.life <= 0) wpuffs.splice(i, 1);
+    }
+    for (let i = wrockets.length - 1; i >= 0; i--) {
+      let r = wrockets[i];
+      r.age += dt;
+      let a = Math.min(1, r.age / r.span);
+      let x = r.x + (r.ex - r.x) * a,
+        y = r.y + (r.ey - r.y) * (1 - Math.pow(1 - a, 1.55)),
+        z = r.z + (r.ez - r.z) * a;
+      let q = proj(x, y, z);
+      if (q && q.visible) glow(q.x, q.y, 0.14 * q.s, r.col, 1);
+      for (let j = 0; j < dt * 140; j++)
+        sparkW([x, y, z], R() * 0.3 - 0.15, -0.4 - R() * 0.5,
+          R() * 0.3 - 0.15, gold, 0.4, 0.6, 0.012);
+      if (a === 1) {
+        wrockets.splice(i, 1);
+        burstW([x, y, z], r.col, r.small ? 23 : 120, r.shape);
+      }
+    }
+    for (let i = wflares.length - 1; i >= 0; i--) {
+      let p = wflares[i];
+      let q = proj(p.x, p.y, p.z);
+      if (q && q.visible) {
+        glow(q.x, q.y, 1.5 * p.strength * q.s, p.col, p.life * 0.56);
+        let gnd = proj(p.x, 0.05, p.z);
+        if (gnd && gnd.visible)
+          glow(gnd.x, gnd.y, 2.2 * gnd.s, p.col, p.life * 0.24);
+      }
+      p.life -= dt * 2.7;
+      if (p.life <= 0) wflares.splice(i, 1);
+    }
+    for (let i = wrings.length - 1; i >= 0; i--) {
+      let p = wrings[i];
+      let q = proj(p.x, p.y, p.z);
+      if (q && q.visible) {
+        c.strokeStyle = p.col;
+        c.globalAlpha = p.life * 0.6;
+        c.lineWidth = 1;
+        c.beginPath();
+        c.arc(q.x, q.y, (1 - p.life) * p.r * q.s, 0, tau);
+        c.stroke();
+      }
+      p.life -= dt * 3;
+      if (p.life <= 0) wrings.splice(i, 1);
+    }
+    for (let i = wparticles.length - 1; i >= 0; i--) {
+      let p = wparticles[i];
+      p.life -= dt;
+      if (p.life <= 0) { wparticles.splice(i, 1); continue; }
+      let ox = p.x, oy = p.y, oz = p.z;
+      let drag = Math.exp(-dt * 1.12);
+      p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+      p.vy = p.vy * drag - p.g * dt;
+      p.vx *= drag; p.vz *= drag;
+      if (p.y < 0.02) { p.y = 0.02; p.vy = Math.abs(p.vy) * 0.35; }
+      let a = proj(ox, oy, oz), b = proj(p.x, p.y, p.z);
+      if (!a || !b || !a.visible || !b.visible) continue;
+      let fade = Math.min(1, p.life * 3);
+      c.globalAlpha = fade * 0.85;
+      c.lineWidth = Math.max(0.7, p.size * b.s);
+      c.strokeStyle = p.color;
+      c.beginPath();
+      c.moveTo(b.x, b.y);
+      c.lineTo(a.x, a.y);
+      c.stroke();
+      glow(b.x, b.y, p.size * 4 * b.s, p.color, 0.6 * fade);
+      c.fillStyle = "#fff6c7";
+      c.fillRect(b.x - 1, b.y - 1, 1.8, 1.8);
+    }
     c.globalAlpha = 1;
     c.globalCompositeOperation = "source-over";
   }
@@ -483,6 +773,8 @@ function festivalFX(canvas) {
     particles = [];
     puffs = [];
     rockets = [];
+    wparticles = []; wpuffs = []; wrockets = []; wflares = [];
+    wrings = []; wpaper.length = 0;
     flares = [];
     rings = [];
     active = null;
@@ -507,12 +799,21 @@ function festivalFX(canvas) {
     finger(p) {
       finger = p;
     },
-    fire(id, x, y, targets, done, station) {
+    worldCount() {
+      return wparticles.length + wrockets.length + wflares.length;
+    },
+    anchorPos() {
+      return active && active.anchor ? active.anchor.slice() : null;
+    },
+    project: null,
+    fire(id, x, y, targets, done, station, anchor, yaw) {
       active = {
         id,
         x,
         y,
         station,
+        anchor: anchor || null,
+        yaw: yaw || 0,
         start: time,
         beat: 0,
         next: 0,
@@ -521,8 +822,13 @@ function festivalFX(canvas) {
         done,
       };
     },
-    shot(x, y) {
+    shot(x, y, from, to) {
       play("crack", 0.2, 0.16);
+      if (from && to && api.project) {
+        flashW(from, gold, 0.34);
+        launchW(from, to, colors[Math.floor(R() * 5)], "ring", 0.22, true);
+        return;
+      }
       flash(0.72 * w, 0.69 * h, gold, 0.34);
       launch(
         0.72 * w,
@@ -535,7 +841,19 @@ function festivalFX(canvas) {
         true,
       );
     },
-    accident(x, y) {
+    accident(x, y, anchor) {
+      if (anchor && api.project) {
+        for (let j = 0; j < 120; j++) {
+          let th = R() * tau;
+          sprayW(anchor, Math.cos(th) * (0.8 + R() * 1.4),
+            1.2 + R() * 2, Math.sin(th) * (0.8 + R() * 1.4),
+            j % 2 ? gold : "#ff4815", 0.5 + R());
+        }
+        hazeW(anchor, 13);
+        flashW(anchor, "#ff5022", 2);
+        boom(true);
+        return;
+      }
       for (let j = 0; j < 120; j++)
         spray(
           x * w + R() * 64 - 32,

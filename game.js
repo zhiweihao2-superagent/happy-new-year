@@ -429,7 +429,7 @@
     scene = place;
     placed = "";
     floorItem = null;
-    if (world) world.clearPlaced();
+    if (world) { world.clearPlaced(); world.clearAim(); world.clearFlying(); }
     fx.stop();
     resetMove();
     if (world)
@@ -821,6 +821,29 @@
       z: clip(world.pos.z + f[1] * dist, -34.6, 6.6),
     };
   }
+  // 抛物线参数：蓄力力度决定落点距离（2–10 米，与距离预估一致）
+  const GRAV = 9.8;
+  function flightParams(power) {
+    if (!world) return null;
+    const eye = world.eye();
+    const f = forwardVec();
+    const range = 2 + power * 8;
+    const land = {
+      x: clip(eye.x + f[0] * range, -5.2, 5.2),
+      y: 0,
+      z: clip(eye.z + f[1] * range, -34.6, 6.6),
+    };
+    const from = [eye.x + f[0] * 0.35, eye.y - 0.22, eye.z + f[1] * 0.35];
+    const dist = Math.hypot(land.x - from[0], land.z - from[2]);
+    const T = 0.8 + power * 0.5;
+    const vh = dist / T;
+    const vel = [
+      ((land.x - from[0]) / (dist || 1)) * vh,
+      (0.5 * GRAV * T * T - from[1]) / T,
+      ((land.z - from[2]) / (dist || 1)) * vh,
+    ];
+    return { from, vel, T, land, range };
+  }
   function anchorForStation() {
     if (!world) return null;
     if (placed) {
@@ -868,7 +891,9 @@
     if (motion && motion.stage === "ready") {
       motion.stage = "cast";
       motion.power = power == null ? 0.35 : power;
+      motion.flight = flightParams(motion.power);
       motion.start = now;
+      if (world) world.clearAim();
       $("action").hidden = true;
       $("fuse").hidden = true;
       return;
@@ -1153,36 +1178,47 @@
         }
       }
     } else if (m && m.stage === "throw") {
+      if (!m.flight) m.flight = flightParams(m.power || 0.35);
       let p = k((t - 0.15) / 0.21),
-        q = clip((t - 0.36) / 0.44, 0, 1);
+        q = clip((t - 0.36) / (m.flight ? m.flight.T : 0.44), 0, 1);
+      if (t >= 0.36 && !m.flying && m.flight && world) {
+        m.flying = true;
+        world.flyItem(0, m.flight.from, m.flight.vel, GRAV, m.flight.T);
+      }
       x += U * (35 * Math.sin(k(t / 0.36) * Math.PI) - 53 * p);
       y += U * (40 * Math.sin(k(t / 0.36) * Math.PI) - 114 * p);
       glove(x + q * W, y + q * H * 0.36, false, () => {
         if (!q) device(0, 0, 1);
       });
-      if (q)
-        device(
-          x + (0.47 * W - x) * q,
-          y + (0.71 - 0.17 * (m.power || 0.35)) * H * q + y * (1 - q) -
-            105 * U * Math.sin(q * Math.PI),
-          1 - (0.55 + 0.25 * (m.power || 0.35)) * q,
-        );
       if (q === 1) {
         lastPower = m.power || 0.35;
-        dropAt(0, anchorAhead(2 + lastPower * 8));
+        const land0 = m.flight ? m.flight.land
+          : anchorAhead(2 + lastPower * 8);
+        dropAt(0, land0);
+        $("charge").dataset.dropped =
+          land0.x.toFixed(2) + "," + land0.z.toFixed(2);
         motion = null;
         blocked = false;
         burn(0);
       }
       return;
     } else {
-      let thrown = m && m.stage === "cast" ? k((t - 0.17) / 0.55) : 0;
+      const flightT = m && m.flight ? m.flight.T : 0.55;
+      let thrown = m && m.stage === "cast" ? k((t - 0.17) / flightT) : 0;
       if (m && m.stage === "cast") {
         x -= U * 43 * k(t / 0.17);
         y -= U * 88 * k(t / 0.17);
+        if (t >= 0.17 && !m.flying && m.flight && world) {
+          m.flying = true;
+          world.flyItem(i, m.flight.from, m.flight.vel, GRAV, m.flight.T);
+        }
         if (thrown === 1) {
           lastPower = m.power || 0.35;
-          dropAt(i, anchorAhead(2 + lastPower * 8));
+          const land = m.flight ? m.flight.land
+            : anchorAhead(2 + lastPower * 8);
+          dropAt(i, land);
+          $("charge").dataset.dropped =
+            land.x.toFixed(2) + "," + land.z.toFixed(2);
           motion = null;
           blocked = false;
           burn(i);
@@ -1192,13 +1228,7 @@
       glove(x + thrown * W, y, false, () => {
         if (!thrown && (m || sparkler || gun || quantity(i))) device(0, 0, 1);
       });
-      if (thrown)
-        device(
-          x + (0.5 * W - x) * thrown,
-          y + ((0.7 - 0.18 * (m.power || 0.35)) * H - y) * thrown -
-            98 * U * Math.sin(thrown * Math.PI),
-          1 - (0.5 + 0.28 * (m.power || 0.35)) * thrown,
-        );
+      // 飞行中的鞭炮是世界坐标 3D 模型沿抛物线飞，不再屏幕绘制
     }
     if (m && m.stage === "ready") {
       const a = x - 28 * U,
@@ -1341,6 +1371,20 @@
           floorItem.y -
           (45 * Math.min(innerWidth / 390, innerHeight / 720)) / innerHeight,
       };
+    // 特效世界锚点：鞭炮所在世界位置，转视角时特效留在原地
+    let anchor = null;
+    if (world && !sparkler) {
+      if (floorItem && floorItem.anchor)
+        anchor = [floorItem.anchor.x, floorItem.anchor.y + 0.3,
+          floorItem.anchor.z];
+      else if (station && world.spot(station)) {
+        const sp = world.spot(station);
+        anchor = [sp[0], sp[1] - 1.2, sp[2]];
+      } else {
+        const a = anchorAhead(2.3);
+        if (a) anchor = [a.x, 0.3, a.z];
+      }
+    }
     fx.fire(
       i,
       origin.x,
@@ -1366,6 +1410,8 @@
         else if (!quantity(i)) toast("放完啦，打开背包换一盒吧");
       },
       station,
+      anchor,
+      world ? world.pos.yaw : 0,
     );
   }
   function prepare() {
@@ -1412,7 +1458,13 @@
     if (world) world.recoil();
     $("arm").style.transform = "translateY(9px) rotate(3deg)";
     setTimeout(() => ($("arm").style.transform = ""), 92);
-    fx.shot(aim.x, aim.y);
+    if (world && world.rayPoint) {
+      const eye = world.eye();
+      const right = [Math.cos(eye.yaw), -Math.sin(eye.yaw)];
+      fx.shot(aim.x, aim.y,
+        [eye.x + right[0] * 0.32, eye.y - 0.28, eye.z + right[1] * 0.32],
+        world.rayPoint(aim.x, aim.y, target === "wood" ? 4.6 : 13));
+    } else fx.shot(aim.x, aim.y);
     if (target === "wood" && !s.wood) {
       const fine = Math.min(10, s.money);
       s.money -= fine;
@@ -1957,7 +2009,10 @@
     if (warning) {
       let left = warning - now;
       if (left < 1.22 && left > 1.1) {
-        fx.accident(aim.x, aim.y);
+        fx.accident(aim.x, aim.y,
+          world && world.spot("wood")
+            ? [world.spot("wood")[0], 0.8, world.spot("wood")[2]]
+            : null);
         warning = now + 1.09;
       }
       if (left <= 0) {
@@ -2003,6 +2058,16 @@
       doorBtn.dataset.cmd = "enter";
     }
     if (charge) showCharge();
+    // 蓄力瞄准：世界坐标抛物线虚线 + 落点圈，力度/方向实时更新
+    if (charge && world && (charge.item === 0 || throwable(charge.item))) {
+      const fp = flightParams(chargePower());
+      if (fp) {
+        world.aimTrajectory(fp.from, fp.vel, GRAV, fp.T);
+        $("charge").dataset.land =
+          fp.land.x.toFixed(2) + "," + fp.land.z.toFixed(2);
+      }
+    } else if (world && !(motion && motion.stage === "cast"))
+      world.clearAim();
     const fuse = $("fuse");
     if (motion && motion.stage === "ready") {
       const left = Math.max(0, 1.6 - (now - motion.start));
@@ -2029,8 +2094,17 @@
     }
     fx.sound(!document.hidden && s.sound);
   });
-  fx.light = (color, power) => {
-    if (world) world.light(color, power);
+  fx.light = (color, power, at) => {
+    if (world) world.light(color, power, at);
+  };
+  // 世界坐标 -> 屏幕像素投影（特效锚定用），s 为每米像素数
+  fx.project = (x, y, z) => {
+    if (!world) return null;
+    const a = world.projectPoint(x, y, z);
+    const b = world.projectPoint(x, y + 1, z);
+    const px = a.x * innerWidth, py = a.y * innerHeight;
+    const s = Math.abs(b.y - a.y) * innerHeight;
+    return { x: px, y: py, s: s > 1 ? s : 60, visible: a.visible };
   };
   const restore = Promise.race([
     read(),

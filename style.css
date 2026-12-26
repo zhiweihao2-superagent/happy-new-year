@@ -734,3 +734,18 @@ nav button{min-height:44px}
 #charge span{line-height:34px;font-size:13px;font-weight:700}
 @media (max-height:660px){#door{bottom:calc(206px + env(safe-area-inset-bottom))}#charge{bottom:calc(258px + env(safe-area-inset-bottom))}#speech{top:calc(146px + env(safe-area-inset-top))}}
 #veil.bg-in-sun{background-position:center 68%}
+
+/* 第四轮：邻居家事件面板改小半透明，不挡主人；背景按户对位人物 */
+#veil.bg-home #sheet,#veil.bg-shop #sheet,#veil[class*="bg-in-"] #sheet{max-height:32%;padding:10px 14px;background:#fff1dbd9}
+#veil[class*="bg-in-"] #sheet h2{font-size:21px;margin:0 24px 4px}
+#veil[class*="bg-in-"] #sheet p{font-size:13px;margin:4px auto;line-height:1.45}
+#veil[class*="bg-in-"] #sheet .choice,#veil[class*="bg-in-"] #sheet .red{padding:9px 14px;margin:6px auto}
+#veil.bg-in-wang{background-position:72% center}
+#veil.bg-in-er{background-position:55% center}
+#veil.bg-in-zhao{background-position:88% center}
+#veil.bg-in-liu{background-position:55% center}
+#veil.bg-in-li{background-position:55% center}
+#veil.bg-in-sun{background-position:90% center}
+#veil.bg-in-zhou{background-position:50% center}
+#veil.bg-in-family0{background-position:65% center}
+#veil.bg-in-family1{background-position:78% center}
