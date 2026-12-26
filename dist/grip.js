@@ -175,6 +175,11 @@ function winterGear(canvas) {
       if (i === 2)
         for (let d of [-1, 1])
           piece(body, sphere, 0xffcd4b, d * 16, 42, 0, 13, 6, 3, d * 0.45);
+      if (i === 3) { // 地老鼠：与地上模型同款鼠耳+尾巴
+        for (let d of [-1, 1])
+          piece(body, sphere, 0x8a8f9e, d * 7, 72, 0, 6, 6, 2.4);
+        rod(body, 8, -14, 26, -22, 1.4, 0xd9a0a8);
+      }
       if (i === 4)
         piece(body, new T.ConeGeometry(11, 18, 12), red, 0, 72, 0, 1, 1, 1);
     }

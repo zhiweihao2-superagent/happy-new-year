@@ -2,6 +2,7 @@
 原稿在 art-source/，运行版输出 dist/assets/。"""
 from pathlib import Path
 from PIL import Image, ImageFilter
+import numpy as np
 
 base = Path(__file__).resolve().parents[1]
 src = base / "art-source"
@@ -10,6 +11,26 @@ out = base / "art-source" / "processed"
 
 def is_green(r, g, b):
     return g > 90 and g > r * 1.35 and g > b * 1.35
+
+
+def grade(im, sat=0.55, bright=0.78, contrast=0.93):
+    """夜晚环境光调色：降饱和、压亮度、阴影偏蓝灰、高光略暖（DeepSeek 片段审查补全）。"""
+    src = im if im.mode == "RGBA" else im.convert("RGBA")
+    arr = np.asarray(src, dtype=np.uint8)
+    alpha = arr[..., 3:4].copy()
+    rgb = arr[..., :3].astype(np.float32) / 255.0
+    luma = rgb @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
+    rgb = luma[..., None] + (rgb - luma[..., None]) * sat
+    rgb = 0.5 + (rgb - 0.5) * contrast
+    rgb *= bright
+    lum = np.clip(rgb @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32), 0, 1)
+    shadow = (1 - lum)[..., None] ** 2
+    high = (lum ** 2)[..., None]
+    rgb *= np.array([0.90, 0.96, 1.10], dtype=np.float32)  # 蓝灰环境光
+    rgb += shadow * np.array([-0.012, 0.0, 0.028], dtype=np.float32)
+    rgb += high * np.array([0.030, 0.012, -0.010], dtype=np.float32)  # 灯笼暖高光
+    out = np.concatenate([np.clip(rgb, 0, 1) * 255, alpha], axis=2).astype("uint8")
+    return Image.fromarray(out, "RGBA")
 
 
 def key_sheet(name, prefix):
@@ -85,6 +106,7 @@ def key_sheet(name, prefix):
         crop.putalpha(alpha)
         bbox = alpha.getbbox()
         crop = crop.crop(bbox)
+        crop = grade(crop)
         crop = crop.resize(
             (round(crop.width * 640 / crop.height), 640), Image.LANCZOS
         )
@@ -93,8 +115,10 @@ def key_sheet(name, prefix):
         print(dst.name, crop.size, dst.stat().st_size)
 
 
-def compress(name, dst_name, width, quality):
+def compress(name, dst_name, width, quality, sat=None, bright=1.0):
     im = Image.open(src / name).convert("RGB")
+    if sat is not None:
+        im = grade(im, sat=sat, bright=bright).convert("RGB")
     im = im.resize((width, round(im.height * width / im.width)), Image.LANCZOS)
     dst = out / dst_name
     im.save(dst, quality=quality, method=6)
@@ -108,4 +132,8 @@ if __name__ == "__main__":
     key_sheet("npc-sheet-b.webp", "npc-b")
     for n in ["wang", "er", "li", "sun", "zhou", "zhao", "liu", "family0", "family1"]:
         compress(f"interior-{n}.webp", f"in-{n}.webp", 624, 72)
-    compress("facade.webp", "facade.webp", 1400, 76)
+    compress("facade.webp", "facade.webp", 1400, 76, sat=0.82, bright=0.92)
+    # 第四轮景物贴图：雪地路面 / 冰河 / 冬树（绿幕抠图后同样夜晚调色）
+    compress("ground-snow.webp", "ground.webp", 768, 68)
+    compress("river-ice.webp", "river.webp", 768, 68)
+    key_sheet("trees-sheet.webp", "tree-")

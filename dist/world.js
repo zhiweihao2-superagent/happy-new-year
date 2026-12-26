@@ -17,7 +17,7 @@ function buildVillage(host) {
     lamp = new T.PointLight(0xff6d18, 1.7, 5);
   lamp.position.set(0, 2, -5);
   scene.add(fill, sun, flash, lamp);
-  scene.fog = new T.FogExp2(0xffb48d, 0.038);
+  scene.fog = new T.FogExp2(0xc9a58f, 0.03);
   const sky = new T.Mesh(
     new T.SphereGeometry(60, 32, 18),
     new T.ShaderMaterial({
@@ -28,9 +28,9 @@ function buildVillage(host) {
         "varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
       fragmentShader: `varying vec3 dir; uniform float night;
  void main(){vec3 d=normalize(dir);float h=max(0.,d.y);
- vec3 sunset=mix(vec3(1.,.58,.32),vec3(.88,.47,.52),smoothstep(.03,.23,h));
- sunset=mix(sunset,vec3(.155,.195,.42),smoothstep(.13,.68,h));
- vec3 deep=mix(vec3(.28,.27,.5),vec3(.024,.041,.15),smoothstep(0.,.51,h));
+ vec3 sunset=mix(vec3(.82,.55,.38),vec3(.62,.45,.52),smoothstep(.03,.23,h));
+ sunset=mix(sunset,vec3(.20,.24,.42),smoothstep(.13,.68,h));
+ vec3 deep=mix(vec3(.30,.30,.46),vec3(.035,.05,.13),smoothstep(0.,.51,h));
  vec3 p=mix(sunset,deep,night);
  float star=fract(sin(dot(floor(d.xy*460.),vec2(27.1,73.7)))*4312.);
  p+=step(.9985,star)*.6*smoothstep(.2,.65,h);
@@ -91,6 +91,86 @@ function buildVillage(host) {
     c.fillStyle = g;
     c.fillRect(0, 0, 128, 128);
   });
+
+  // 程序化材质纹理：木纹 / 石面 / 雪面 / 瓦顶，与生图贴图统一夜晚色调
+  const woodMap = canvas(256, (c, n) => {
+    c.fillStyle = "#6e4630"; c.fillRect(0, 0, n, n);
+    for (let i = 0; i < 90; i++) {
+      c.strokeStyle = i % 2 ? "#59351f88" : "#86603f88";
+      c.lineWidth = 1 + rand() * 3;
+      c.beginPath();
+      let y = rand() * n;
+      c.moveTo(0, y);
+      c.bezierCurveTo(n * 0.3, y + rand() * 8 - 4, n * 0.7, y + rand() * 8 - 4, n, y);
+      c.stroke();
+    }
+    for (let i = 0; i < 5000; i++) {
+      c.fillStyle = rand() < 0.5 ? "#2e1a0e22" : "#c99a6a22";
+      c.fillRect(rand() * n, rand() * n, 3, 1.5);
+    }
+  });
+  const stoneMap = canvas(256, (c, n) => {
+    c.fillStyle = "#7d766f"; c.fillRect(0, 0, n, n);
+    for (let y = 0; y < 4; y++) for (let x = 0; x < 3; x++) {
+      c.fillStyle = ["#8a8178", "#756c64", "#948a7e", "#6d645c"][Math.floor(rand() * 4)];
+      c.beginPath();
+      c.ellipse(x * 86 + 43 + rand() * 8, y * 64 + 32, 40, 29, 0, 0, 6.29);
+      c.fill();
+    }
+    for (let i = 0; i < 9000; i++) {
+      c.fillStyle = rand() < 0.5 ? "#3a342e26" : "#e8e2d626";
+      c.fillRect(rand() * n, rand() * n, 2.5, 2);
+    }
+    for (let i = 0; i < 26; i++) { // 雪渍
+      c.fillStyle = "#dfe8f455";
+      c.beginPath();
+      c.ellipse(rand() * n, rand() * n, 12 + rand() * 30, 5 + rand() * 9, rand(), 0, 6.29);
+      c.fill();
+    }
+  });
+  const snowMap = canvas(256, (c, n) => {
+    c.fillStyle = "#dde6f2"; c.fillRect(0, 0, n, n);
+    for (let i = 0; i < 260; i++) {
+      c.fillStyle = rand() < 0.5 ? "#b9c6dc33" : "#ffffff40";
+      c.beginPath();
+      c.ellipse(rand() * n, rand() * n, 8 + rand() * 34, 4 + rand() * 12, rand() * 3, 0, 6.29);
+      c.fill();
+    }
+    for (let i = 0; i < 2600; i++) {
+      c.fillStyle = "#ffffff66";
+      c.fillRect(rand() * n, rand() * n, 1.4, 1.4);
+    }
+  });
+  const roofMap = canvas(256, (c, n) => {
+    c.fillStyle = "#4c3a3c"; c.fillRect(0, 0, n, n);
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+      c.fillStyle = ["#5a4446", "#463336", "#635052", "#3f3036"][Math.floor(rand() * 4)];
+      c.fillRect(x * 32 + 1, y * 32 + 1, 30, 30);
+      c.fillStyle = "#dfe8f438";
+      c.fillRect(x * 32 + 1, y * 32 + 1, 30, 5);
+    }
+    for (let i = 0; i < 6000; i++) {
+      c.fillStyle = rand() < 0.5 ? "#1e141826" : "#cbb8b022";
+      c.fillRect(rand() * n, rand() * n, 2.5, 2);
+    }
+  });
+  for (const t of [woodMap, stoneMap, snowMap, roofMap]) {
+    t.wrapS = t.wrapT = T.RepeatWrapping;
+  }
+  // 生图景物贴图（雪地路面 / 冰河），镜像平铺防接缝
+  const tintMats = []; // 随黄昏->夜晚统一压暗的材质 {mat, base:Color, night:倍率}
+  function regTint(mat, night) {
+    tintMats.push({ mat, base: mat.color.clone(), night });
+    return mat;
+  }
+  function realTex(name, rx, ry) {
+    const t = new T.TextureLoader().load(window.REAL_ASSETS[name], () => {
+      prev = null;
+    });
+    t.wrapS = t.wrapT = T.MirroredRepeatWrapping;
+    t.repeat.set(rx, ry);
+    return t;
+  }
   function sign(txt, w = 256) {
     return canvas(w, (c, n) => {
       c.fillStyle = "#b22117";
@@ -108,7 +188,14 @@ function buildVillage(host) {
   const solid = new T.MeshLambertMaterial({ vertexColors: true }),
     lit = new T.MeshBasicMaterial({ vertexColors: true }),
     brick = new T.MeshLambertMaterial({ map: brickMap, vertexColors: true }),
-    ground = new T.MeshLambertMaterial({ map: ice, vertexColors: true }),
+    ground = regTint(new T.MeshBasicMaterial({
+      map: realTex("ground", 13, 13), vertexColors: true }), 0.52),
+    riverMat = regTint(new T.MeshBasicMaterial({
+      map: realTex("river", 5, 1), vertexColors: true }), 0.6),
+    woodMat = new T.MeshLambertMaterial({ map: woodMap, vertexColors: true }),
+    stoneMat = new T.MeshLambertMaterial({ map: stoneMap, vertexColors: true }),
+    snowMat = new T.MeshLambertMaterial({ map: snowMap, vertexColors: true }),
+    roofMat = new T.MeshLambertMaterial({ map: roofMap, vertexColors: true }),
     fu = new T.MeshBasicMaterial({ map: sign("福"), vertexColors: true });
   // 写实建筑立面：生图砖房正立面贴到每栋房子临街面，各户色调微差
   const facadeTex = new T.TextureLoader().load(window.REAL_ASSETS.facade, () => {
@@ -117,7 +204,8 @@ function buildVillage(host) {
   });
   const facadeMats = [0xffffff, 0xf3e4d2, 0xdfe6f2, 0xf7ecd9, 0xe9d8c8].map(
     (tint) =>
-      new T.MeshBasicMaterial({ map: facadeTex, color: tint, vertexColors: true }),
+      regTint(new T.MeshBasicMaterial({
+        map: facadeTex, color: tint, vertexColors: true }), 0.58),
   );
   let houseCount = 0;
   const shadow = new T.MeshBasicMaterial({
@@ -134,7 +222,7 @@ function buildVillage(host) {
     transparent: true,
     depthWrite: false,
     blending: T.AdditiveBlending,
-    opacity: 0.56,
+    opacity: 0.42,
   });
   const groups = new Map(),
     cube = new T.BoxGeometry(),
@@ -182,7 +270,7 @@ function buildVillage(host) {
   const box = (...args) => put(cube, ...args),
     ball = (...args) => put(orb, ...args),
     cyl = (...args) => put(cylinder, ...args);
-  const snow = 0xe5efff,
+  const snow = 0xaebdd4,
     brown = 0x5b2921,
     red = 0xd62013,
     gold = 0xffb52e,
@@ -198,7 +286,7 @@ function buildVillage(host) {
   }
   function lantern(x, y, z, r) {
     cyl(x, y + r * 1.6, z, 0.012, r * 2, 0.012, brown);
-    ball(x, y, z, r, r * 1.13, r, 0xfa2310, 0, 0, 0, lit);
+    ball(x, y, z, r, r * 1.13, r, 0xc22e1c, 0, 0, 0, lit);
     for (let j = -3; j <= 3; j++)
       cyl(
         x,
@@ -259,9 +347,10 @@ function buildVillage(host) {
         w,
         0.19,
         d * 0.565,
-        brown,
+        white,
         angle,
         yaw,
+        roofMat,
       );
       box(
         x + t * Math.sin(yaw),
@@ -273,6 +362,7 @@ function buildVillage(host) {
         snow,
         angle,
         yaw,
+        snowMat,
       );
     }
     box(x, h + d * 0.125 + 0.11, z, w + 0.25, 0.23, 0.22, 0x463236, 0, yaw);
@@ -384,16 +474,17 @@ function buildVillage(host) {
       r = 46 + rand() * 7,
       x = r * Math.cos(a),
       z = r * Math.sin(a) - 12;
-    put(cone, x, 0, z, 17, 9 + rand() * 11, 17, 0x625572);
+    put(cone, x, 0, z, 17, 9 + rand() * 11, 17, 0x4b4c63);
   }
-  for (let i = 0; i < 58; i++) {
-    let z = rand() * 45 - 37,
-      x = (rand() < 0.5 ? -1 : 1) * (10 + rand() * 7);
-    for (let j = 0; j < 3; j++) {
-      put(cone, x, 2 + j * 1.3, z, 1.9 - j * 0.38, 4, 1.9 - j * 0.38, 0x354352);
-      put(cone, x, 2.6 + j * 1.3, z, 1.6 - j * 0.35, 3.4, 1.6 - j * 0.35, snow);
-    }
+  // 冬树立牌（生图抠图）在下方 NPC 段统一创建并朝向玩家
+  const treeSpots = [];
+  for (let i = 0; i < 30; i++) {
+    let z = 8 - rand() * 46,
+      x = (rand() < 0.5 ? -1 : 1) * (9.5 + rand() * 6);
+    treeSpots.push([x, z, 5.2 + rand() * 3.2, i % 3]);
   }
+  treeSpots.push([-6.4, -35.5, 6.4, 0], [6.6, -35.8, 7.1, 1],
+    [-7.2, 6.5, 5.8, 2], [7.4, 5.5, 6.2, 0]);
   for (let i = 0; i < 300; i++) {
     let x = rand() * 10 - 5,
       z = rand() * 36 - 30;
@@ -519,8 +610,8 @@ function buildVillage(host) {
     sz = -0.4;
   block(sx, sz, 1.23, 1.23);
   shade(sx, sz, 2.7, 2.5);
-  ball(sx, 0.57, sz, 0.72, 0.74, 0.72, snow);
-  ball(sx, 1.52, sz, 0.51, 0.5, 0.51, snow);
+  ball(sx, 0.57, sz, 0.72, 0.74, 0.72, snow, 0, 0, 0, snowMat);
+  ball(sx, 1.52, sz, 0.51, 0.5, 0.51, snow, 0, 0, 0, snowMat);
   cyl(sx, 1.14, sz, 0.5, 0.19, 0.5, red);
   box(sx - 0.22, 0.88, sz + 0.61, 0.2, 0.68, 0.08, red, -0.45);
   for (let j of [-1, 1]) {
@@ -570,7 +661,7 @@ function buildVillage(host) {
     for (let i = 0; i < 6 - j; i++) {
       let x = 2.09 + i * 0.324 + j * 0.16,
         y = 0.18 + j * 0.294;
-      cyl(x, y, -1, 0.16, 1.26, 0.16, brown, 1.57);
+      cyl(x, y, -1, 0.16, 1.26, 0.16, white, 1.57, 0, 0, woodMat);
       cyl(x, y, -0.358, 0.136, 0.03, 0.136, 0xc77b41, 1.57);
       cyl(x, y, -0.339, 0.065, 0.03, 0.065, 0x994821, 1.57);
       ball(x, y + 0.116, -1, 0.163, 0.09, 0.63, snow);
@@ -595,7 +686,7 @@ function buildVillage(host) {
   // ---- 第二轮细节：年货摊、冰河石桥、生活道具、灯光倒影 ----
   const pool = new T.MeshBasicMaterial({
     map: fade, transparent: true, depthWrite: false,
-    color: 0xff8b2a, opacity: 0.34,
+    color: 0xff8b2a, opacity: 0.25,
     blending: T.AdditiveBlending, vertexColors: true,
   });
   function lightPool(x, z, w, d) {
@@ -623,8 +714,8 @@ function buildVillage(host) {
     for (let i = 0; i < 7; i++)
       box(x - 0.12, 2.28 - Math.abs(i - 3) * 0.035, z - 1.35 + i * 0.45,
         1.85, 0.055, 0.47, i % 2 ? 0xf3e3c2 : red, 0, 0, 0.1);
-    box(x - 0.25, 0.92, z, 0.95, 0.09, 2.65, 0x8a4a26); // 柜台面
-    box(x - 0.25, 0.45, z, 0.85, 0.85, 2.5, 0x6e3a22);
+    box(x - 0.25, 0.92, z, 0.95, 0.09, 2.65, 0xd8b490, 0, 0, 0, woodMat); // 柜台面
+    box(x - 0.25, 0.45, z, 0.85, 0.85, 2.5, 0xb08a68, 0, 0, 0, woodMat);
     // 货品：橘子筐、糖罐、鞭炮捆、瓜子袋
     for (let j = 0; j < 3; j++) {
       cyl(x - 0.42, 1.03, z - 0.85 + j * 0.8, 0.3, 0.16, 0.3, 0xb07a3e);
@@ -648,8 +739,7 @@ function buildVillage(host) {
   })();
   // 冰河 + 石桥（村口尽头，可走过桥）
   (function river() {
-    box(0, 0.015, -32.7, 20, 0.03, 2.5, 0x1d3f66, 0, 0, 0, lit);
-    box(0, 0.032, -32.7, 20, 0.012, 2.1, 0x9fc4e8, 0, 0, 0, lit);
+    box(0, 0.015, -32.7, 20, 0.03, 2.5, 0x8fa8c8, 0, 0, 0, riverMat);
     for (let i = 0; i < 46; i++) {
       let x = rand() * 17 - 8.5, z = -32.7 + (rand() - 0.5) * 1.9;
       box(x, 0.045, z, 0.5 + rand() * 1.4, 0.012, 0.045,
@@ -664,7 +754,7 @@ function buildVillage(host) {
     }
     for (let i = 0; i < 9; i++) {
       let z = -33.85 + i * 0.29, y = 0.16 + Math.sin((i / 8) * Math.PI) * 0.34;
-      box(0, y, z, 2.15, 0.13, 0.31, i % 2 ? 0x8b7d78 : 0x9a8a80);
+      box(0, y, z, 2.15, 0.13, 0.31, i % 2 ? 0xb8aca2 : 0xcabfb2, 0, 0, 0, stoneMat);
       box(0, y + 0.075, z, 2.2, 0.03, 0.2, snow);
     }
     for (let side of [-1, 1]) {
@@ -696,7 +786,7 @@ function buildVillage(host) {
     ball(x, 0.94, z, 0.4, 0.09, 0.4, snow);
   }
   for (let [x, z, yaw] of [[-4.6, -11.8, 0.4], [4.55, -22.8, -0.5], [-3.9, 1.8, 0.9]]) {
-    box(x, 0.46, z, 1.25, 0.08, 0.34, 0x8a4a26, 0, yaw);
+    box(x, 0.46, z, 1.25, 0.08, 0.34, 0xd8b490, 0, yaw, 0, woodMat);
     for (let a of [-1, 1])
       box(x + a * 0.48 * Math.cos(yaw), 0.22, z - a * 0.48 * Math.sin(yaw),
         0.09, 0.44, 0.3, brown, 0, yaw);
@@ -762,11 +852,11 @@ function buildVillage(host) {
     const w = height * 0.42;
     const mesh = new T.Mesh(
       new T.PlaneGeometry(w, height),
-      new T.MeshBasicMaterial({
+      regTint(new T.MeshBasicMaterial({
         map: npcTex[tex],
-        alphaTest: 0.32,
+        alphaTest: 0.45,
         side: T.DoubleSide,
-      }),
+      }), 0.62),
     );
     mesh.position.y = height / 2;
     g.add(mesh);
@@ -774,7 +864,7 @@ function buildVillage(host) {
       new T.PlaneGeometry(w * 1.15, w * 0.42),
       new T.MeshBasicMaterial({
         map: fade, transparent: true, depthWrite: false,
-        color: 0x291337, opacity: 0.55,
+        color: 0x1d1029, opacity: 0.68,
       }),
     );
     sh.rotation.x = -Math.PI / 2;
@@ -804,6 +894,29 @@ function buildVillage(host) {
   person(-3.55, -28.4, "npc-b1", 1.68, "孙爷爷",
     ["哎哟，我这盘棋都让你震乱了。", "过年放炮，图个热闹！",
      "慢点跑，雪地滑。"]);
+  // 冬树立牌：与 NPC 同样夜晚调色、朝向玩家、带地面影
+  const treeBillboards = [];
+  const treeTex = {};
+  for (const [tx, tz, th, kind] of treeSpots) {
+    const name = "tree-" + kind;
+    if (!treeTex[name])
+      treeTex[name] = new T.TextureLoader().load(window.REAL_ASSETS[name], () => {
+        prev = null;
+      });
+    const g = new T.Group();
+    g.position.set(tx, 0, tz);
+    scene.add(g);
+    const wdt = th * 0.42;
+    const mesh = new T.Mesh(
+      new T.PlaneGeometry(wdt, th),
+      regTint(new T.MeshBasicMaterial({
+        map: treeTex[name], alphaTest: 0.42, side: T.DoubleSide,
+      }), 0.55),
+    );
+    mesh.position.y = th / 2;
+    g.add(mesh);
+    treeBillboards.push({ g, x: tx, z: tz });
+  }
   // 炊烟与落雪
   const smoke = [];
   const smokeMat = new T.SpriteMaterial({ map: fade, color: 0xdfe6f5,
@@ -854,45 +967,203 @@ function buildVillage(host) {
       home: [0, 2, -6],
       stand: [1, 0.84, -26],
     };
-  // 放在地上的鞭炮：世界坐标锚定的 3D 模型，转视角/走动都留在原地
+  // 放在地上的鞭炮：与手上同一造型/配色/比例（grip.js prop 同规格），世界锚定
   let placedMesh = null;
-  const itemColors = [0xd62013, 0x999999, 0xe23b2e, 0x227477, 0xd62013,
-    0xb21f27, 0xffb52e, 0x7a3b69, 0x31556b, 0x33304a, 0xd62013, 0xa52a20];
-  function placeItem(i, x, y, z) {
-    clearPlaced();
-    const big = [5, 6, 7, 8, 10, 11].includes(i);
-    const r = big ? 0.21 : 0.11, h = big ? 0.54 : 0.36;
+  const ITEM_RED = 0xc92217, ITEM_GOLD = 0xfbbb44, ITEM_INK = 0x281626;
+  const itemChars = ["", "", "蜂", "鼠", "★", "喜", "福", "泉", "羽", "炎", "春", "福"];
+  const labelTex = {};
+  function charLabel(i) {
+    if (!labelTex[i])
+      labelTex[i] = canvas(128, (c, n) => {
+        c.fillStyle = "#c92217"; c.fillRect(0, 0, n, n);
+        c.strokeStyle = "#fbbb44"; c.lineWidth = 5;
+        c.strokeRect(7, 7, n - 14, n - 14);
+        c.fillStyle = "#ffe083";
+        c.textAlign = "center"; c.textBaseline = "middle";
+        c.font = "bold 72px serif";
+        c.fillText(itemChars[i], n / 2, n / 2 + 4);
+      });
+    return labelTex[i];
+  }
+  let atlasTex = null;
+  function buildItemMesh(i) {
     const g = new T.Group();
     const mat = (c) => new T.MeshLambertMaterial({ color: c });
-    const body = new T.Mesh(new T.CylinderGeometry(r, r, h, 18),
-      mat(itemColors[i] || 0xd62013));
-    body.position.y = h / 2;
-    g.add(body);
-    for (const fy of [0.16, 0.5, 0.84]) {
-      const band = new T.Mesh(new T.CylinderGeometry(r + 0.004, r + 0.004, 0.028, 18),
-        mat(0xffca52));
-      band.position.y = h * fy;
-      g.add(band);
+    const add = (geo, c, px, py, pz, rz) => {
+      const mesh = new T.Mesh(geo, typeof c === "number" ? mat(c) : c);
+      mesh.position.set(px, py, pz);
+      if (rz) mesh.rotation.z = rz;
+      g.add(mesh);
+      return mesh;
+    };
+    const fuse = (fx, fy) => {
+      const f = add(new T.CylinderGeometry(0.006, 0.006, 0.13, 6),
+        0xdab872, fx - 0.025, fy + 0.05, 0, 0.55);
+      return f;
+    };
+    if (i === 0) { // 摔炮：奶白纸包
+      const b = add(new T.SphereGeometry(0.055, 16, 12), 0xffedc2, 0, 0.055, 0);
+      b.scale.y = 1.25;
+      fuse(0, 0.12);
+    } else if (i === 1) { // 仙女棒：细杆斜插雪地
+      const rod = add(new T.CylinderGeometry(0.006, 0.006, 0.62, 8),
+        0x564136, 0, 0.28, 0, 0.32);
+      add(new T.CylinderGeometry(0.011, 0.011, 0.3, 8), 0xb4a289,
+        -0.085, 0.47, 0, 0.32);
+    } else if ([7, 8, 10, 11].includes(i)) { // 礼花盒：红盒+金箍+包装图，与手上一致
+      add(new T.BoxGeometry(0.42, 0.4, 0.34), ITEM_RED, 0, 0.2, 0);
+      for (const fy of [0.035, 0.365])
+        add(new T.BoxGeometry(0.425, 0.018, 0.345), ITEM_GOLD, 0, fy, 0);
+      for (let a = -1; a <= 1; a++)
+        for (let b = -1; b <= 1; b++) {
+          add(new T.CylinderGeometry(0.045, 0.045, 0.02, 14), ITEM_GOLD,
+            a * 0.13, 0.405, b * 0.1);
+          add(new T.CylinderGeometry(0.036, 0.036, 0.022, 14), ITEM_INK,
+            a * 0.13, 0.408, b * 0.1);
+        }
+      if (!atlasTex) atlasTex = new T.TextureLoader().load("assets/items.webp",
+        () => { prev = null; });
+      const tex = atlasTex.clone();
+      tex.repeat.set(0.25, 1 / 3);
+      tex.offset.set((i % 4) / 4, (2 - Math.floor(i / 4)) / 3);
+      tex.needsUpdate = true;
+      const label = new T.Mesh(new T.PlaneGeometry(0.3, 0.3),
+        new T.MeshBasicMaterial({ map: tex, transparent: true }));
+      label.position.set(0, 0.2, 0.172);
+      g.add(label);
+      fuse(0, 0.42);
+    } else if (i === 6) { // 一千响：串炮
+      for (let j = 0; j < 12; j++) {
+        const sd = j % 2 ? 1 : -1;
+        const fc = new T.Group();
+        fc.position.set(sd * 0.07, 0.5 - j * 0.038, 0);
+        fc.rotation.z = sd * 1.14;
+        g.add(fc);
+        const body = new T.Mesh(new T.CylinderGeometry(0.03, 0.03, 0.15, 12),
+          mat(ITEM_RED));
+        fc.add(body);
+        for (const fy of [-0.055, 0.055]) {
+          const band = new T.Mesh(
+            new T.CylinderGeometry(0.032, 0.032, 0.012, 12), mat(ITEM_GOLD));
+          band.position.y = fy;
+          fc.add(band);
+        }
+      }
+      fuse(0, 0.56);
+    } else { // 筒形：小蜜蜂/地老鼠/窜天猴/二踢脚/加特林
+      const r = i === 9 ? 0.105 : i === 5 ? 0.08 : i === 4 ? 0.032 : 0.052;
+      const h = 0.42;
+      add(new T.CylinderGeometry(r, r, h, 20), ITEM_RED, 0, h / 2, 0);
+      for (const fy of [0.06, 0.21, 0.36, 0.4])
+        add(new T.CylinderGeometry(r + 0.002, r + 0.002, 0.012, 20),
+          ITEM_GOLD, 0, fy, 0);
+      const label = new T.Mesh(new T.PlaneGeometry(r * 1.5, r * 1.5),
+        new T.MeshBasicMaterial({ map: charLabel(i), transparent: true }));
+      label.position.set(0, h * 0.58, r + 0.002);
+      g.add(label);
+      if (i === 9)
+        for (let a = 0; a < 7; a++) {
+          const px = a ? Math.cos(a * 1.047) * 0.065 : 0;
+          const pz = a ? Math.sin(a * 1.047) * 0.065 : 0;
+          add(new T.CylinderGeometry(0.032, 0.032, 0.025, 12), ITEM_GOLD,
+            px, h + 0.01, pz);
+          add(new T.CylinderGeometry(0.024, 0.024, 0.028, 12), ITEM_INK,
+            px, h + 0.014, pz);
+        }
+      if (i === 2)
+        for (const d of [-1, 1]) {
+          const wing = add(new T.SphereGeometry(0.06, 12, 8), 0xffcd4b,
+            d * 0.075, 0.3, 0, d * 0.45);
+          wing.scale.set(1, 0.45, 0.22);
+        }
+      if (i === 3) { // 地老鼠：鼠耳+尾巴
+        for (const d of [-1, 1]) {
+          const ear = add(new T.SphereGeometry(0.028, 10, 8), 0x8a8f9e,
+            d * 0.035, h + 0.015, 0);
+          ear.scale.z = 0.4;
+        }
+        const tail = add(new T.CylinderGeometry(0.006, 0.003, 0.22, 6),
+          0xd9a0a8, 0.09, 0.03, 0, 1.35);
+      }
+      if (i === 4)
+        add(new T.ConeGeometry(0.052, 0.1, 14), 0xf32411, 0, h + 0.05, 0);
+      fuse(0, h + (i === 4 ? 0.1 : 0.01));
     }
-    const top = new T.Mesh(new T.CylinderGeometry(r * 0.92, r * 0.92, 0.02, 18),
-      mat(0x2a1a20));
-    top.position.y = h + 0.008;
-    g.add(top);
-    const fuse = new T.Mesh(new T.CylinderGeometry(0.008, 0.008, 0.16, 6),
-      mat(0xdab872));
-    fuse.position.set(-0.03, h + 0.07, 0);
-    fuse.rotation.z = 0.5;
-    g.add(fuse);
-    const sh = new T.Mesh(new T.PlaneGeometry(r * 3.4, r * 1.7),
+    return g;
+  }
+  function placeItem(i, x, y, z) {
+    clearPlaced();
+    const g = buildItemMesh(i);
+    const sh = new T.Mesh(new T.PlaneGeometry(0.55, 0.3),
       new T.MeshBasicMaterial({ map: fade, transparent: true,
-        depthWrite: false, color: 0x291337, opacity: 0.6 }));
+        depthWrite: false, color: 0x1d1029, opacity: 0.62 }));
     sh.rotation.x = -Math.PI / 2;
     sh.position.y = 0.01;
     g.add(sh);
     g.position.set(x, y, z);
+    g.rotation.y = Math.atan2(pos.x - x, pos.z - z);
     scene.add(g);
     placedMesh = g;
     prev = null;
+  }
+  // ---- 瞄准抛物线 + 落点圈 + 飞行中的鞭炮（全世界坐标） ----
+  let aimDots = null, aimRing = null, flying = null;
+  function aimTrajectory(from, vel, gravity, flightT) {
+    const N = 26;
+    const pts = new Float32Array(N * 3);
+    for (let k = 0; k < N; k++) {
+      const t = flightT * (0.18 + 0.82 * k / (N - 1));
+      pts[k * 3] = from[0] + vel[0] * t;
+      pts[k * 3 + 1] = Math.max(0.03,
+        from[1] + vel[1] * t - 0.5 * gravity * t * t);
+      pts[k * 3 + 2] = from[2] + vel[2] * t;
+    }
+    if (!aimDots) {
+      const geo = new T.BufferGeometry();
+      geo.setAttribute("position", new T.BufferAttribute(pts, 3));
+      const dotTex = canvas(64, (c) => {
+        c.fillStyle = "#fff";
+        c.beginPath(); c.arc(32, 32, 26, 0, 6.29); c.fill();
+        c.strokeStyle = "#7a2c00"; c.lineWidth = 6;
+        c.beginPath(); c.arc(32, 32, 23, 0, 6.29); c.stroke();
+      });
+      aimDots = new T.Points(geo, new T.PointsMaterial({
+        color: 0xffc46a, size: 0.07, map: dotTex, transparent: true,
+        opacity: 0.95, depthWrite: false, sizeAttenuation: true }));
+      scene.add(aimDots);
+      aimRing = new T.Mesh(
+        new T.RingGeometry(0.42, 0.6, 36),
+        new T.MeshBasicMaterial({ color: 0xffb52e, transparent: true,
+          opacity: 0.9, depthWrite: false, side: T.DoubleSide }));
+      aimRing.rotation.x = -Math.PI / 2;
+      scene.add(aimRing);
+      const dot = new T.Mesh(new T.CircleGeometry(0.09, 20),
+        aimRing.material);
+      dot.rotation.x = -Math.PI / 2;
+      dot.position.y = 0.005;
+      aimRing.add(dot);
+    }
+    aimDots.geometry.setAttribute("position",
+      new T.BufferAttribute(pts, 3));
+    aimDots.visible = aimRing.visible = true;
+    const lx = pts[(N - 1) * 3], lz = pts[(N - 1) * 3 + 2];
+    aimRing.position.set(lx, 0.03, lz);
+    prev = null;
+    return [lx, lz];
+  }
+  function clearAim() {
+    if (aimDots) aimDots.visible = aimRing.visible = false;
+  }
+  function flyItem(i, from, vel, gravity, flightT) {
+    clearFlying();
+    const g = buildItemMesh(i);
+    g.scale.setScalar(1.8);
+    scene.add(g);
+    flying = { g, from, vel, gravity, flightT, start: worldTime };
+    prev = null;
+  }
+  function clearFlying() {
+    if (flying) { scene.remove(flying.g); flying = null; prev = null; }
   }
   function clearPlaced() {
     if (placedMesh) {
@@ -1263,11 +1534,12 @@ function buildVillage(host) {
     head.rotation.x = 0.075 * Math.sin(time * 3);
     renderer.render(hall, eye);
   }
-  const FOG_DAY = new T.Color(0xffb48d),
-    FOG_NIGHT = new T.Color(0x263466),
-    FILL_DAY = new T.Color(0xffebdf),
-    FILL_NIGHT = new T.Color(0x909eda);
+  const FOG_DAY = new T.Color(0xc9a58f),
+    FOG_NIGHT = new T.Color(0x232c4a),
+    FILL_DAY = new T.Color(0xf2e2d2),
+    FILL_NIGHT = new T.Color(0x8494c4);
   function shouldRender(time, bounce) {
+    if (flying || (aimDots && aimDots.visible)) { prev = null; }
     if (prev !== null) {
       const same =
         pos.x === prev.x && pos.z === prev.z && pos.yaw === prev.yaw &&
@@ -1293,6 +1565,27 @@ function buildVillage(host) {
     fill.intensity = 0.82 + (0.62 - 0.82) * nightFactor;
     fill.color.lerpColors(FILL_DAY, FILL_NIGHT, nightFactor);
     sun.intensity = 0.61 + (0.13 - 0.61) * nightFactor;
+    for (const t of tintMats) {
+      const k = 1 + (t.night - 1) * nightFactor;
+      t.mat.color.setRGB(t.base.r * k, t.base.g * k, t.base.b * Math.min(1, k * 1.06));
+    }
+    for (const tr of treeBillboards)
+      tr.g.rotation.y = Math.atan2(pos.x - tr.x, pos.z - tr.z);
+    if (aimRing && aimRing.visible) {
+      const pulse = 1 + Math.sin(time * 7) * 0.14;
+      aimRing.scale.set(pulse, pulse, 1);
+    }
+    if (flying) {
+      const t = Math.min(flying.flightT, time - flying.start);
+      flying.g.position.set(
+        flying.from[0] + flying.vel[0] * t,
+        Math.max(0.05, flying.from[1] + flying.vel[1] * t
+          - 0.5 * flying.gravity * t * t),
+        flying.from[2] + flying.vel[2] * t);
+      flying.g.rotation.x = t * 9;
+      flying.g.rotation.y = t * 5;
+      if (t >= flying.flightT) clearFlying();
+    }
     cam.position.set(pos.x, 1.55 + Math.sin(bob) * 0.028, pos.z);
     cam.rotation.set(pos.pitch + kick, pos.yaw, 0, "YXZ");
     kick *= 0.72;
@@ -1359,15 +1652,31 @@ function buildVillage(host) {
     },
     projectPoint(x, y, z) {
       v.set(x, y, z).project(cam);
+      const fwd = -Math.sin(pos.yaw) * (x - pos.x)
+        - Math.cos(pos.yaw) * (z - pos.z);
       return {
         x: (v.x + 1) * 0.5,
         y: (1 - v.y) * 0.5,
-        visible: v.z < 1 && v.z > 0,
+        visible: fwd > 0.15 && v.z < 1 && v.z > -1,
         d: Math.hypot(x - pos.x, z - pos.z),
       };
     },
+    eye() {
+      return { x: cam.position.x, y: cam.position.y, z: cam.position.z,
+        yaw: pos.yaw, pitch: pos.pitch };
+    },
+    rayPoint(nx, ny, dist) {
+      const ray = new T.Raycaster();
+      ray.setFromCamera({ x: 2 * nx - 1, y: 1 - 2 * ny }, cam);
+      const p = ray.ray.at(dist, new T.Vector3());
+      return [p.x, Math.max(0.15, p.y), p.z];
+    },
     placeItem,
     clearPlaced,
+    aimTrajectory,
+    clearAim,
+    flyItem,
+    clearFlying,
     nearDoor() {
       let best = null, bd = 2.45;
       for (const d of doors) {
@@ -1391,11 +1700,15 @@ function buildVillage(host) {
       low = true;
       resize();
     },
-    light(color, power) {
-      flash.position.copy(cam.position);
-      flash.position.y += 1.6;
+    light(color, power, at) {
+      if (at) flash.position.set(at[0], at[1] + 0.4, at[2]);
+      else {
+        flash.position.copy(cam.position);
+        flash.position.y += 1.6;
+      }
       flash.color.set(color);
       flash.intensity = power;
+      prev = null;
     },
     recoil() {
       kick = 0.018;
