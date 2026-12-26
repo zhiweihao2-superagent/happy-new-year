@@ -13,3 +13,4 @@
 - 运行 python scripts/build.py 生成 release/new-year-v1.zip 和 release/pages/。浏览器存档适配器 scripts/preview-store.js 只进网页版本。
 - 运行 python3 -m http.server 3335 --bind 127.0.0.1 --directory release/pages 后，用 python tests/preview.py 检查核心流程，用 python tests/effects.py 检查粒子和手写。需要 Playwright 与 Chromium。
 - 更新 GitHub Pages 时仅发布 release/pages/ 内容到 gh-pages 根目录。不要上传缓存、登录态、工具目录或源稿。
+- grip.js 用独立透明 WebGL 层绘制手部和道具。修改握点后用 python tests/gear.py 检查点火、投掷和放置。

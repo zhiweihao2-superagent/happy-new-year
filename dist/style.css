@@ -670,3 +670,4 @@ nav:before {
   font-size: 13px;
   padding: 4px;
 }
+#setDown{position:absolute;bottom:calc(171px + env(safe-area-inset-bottom));right:5%;background:#361b19e8;color:#ffdfa1;border:1px solid #d79353;padding:12px 26px;border-radius:26px}
