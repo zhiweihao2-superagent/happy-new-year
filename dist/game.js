@@ -1072,9 +1072,9 @@
       if (gear) {
         const open =
           m && m.stage === "throw"
-            ? k((t - 0.28) * 8)
+            ? k((t - 0.36) * 8)
             : m && m.stage === "cast"
-              ? k(t * 6)
+              ? k((t - 0.17) * 6)
               : 0;
         gear.hand(x, y, left, U, left ? 0 : open, left ? -1 : i);
         grip = [x, y];
@@ -1243,7 +1243,7 @@
       drawLeftIncense(); // 库存 0：右手不出现，手上为空
       return;
     }
-    if (!(m && m.stage === "light")) drawLeftIncense();
+    if (i!==0 && !sparkler && !(m && m.stage === "light")) drawLeftIncense();
     let x = W * 0.67,
       y = H * 0.745 + bob * U,
       scale = 1;
@@ -1353,8 +1353,7 @@
       // 飞行中的鞭炮是世界坐标 3D 模型沿抛物线飞，不再屏幕绘制
     }
     if (m && m.stage === "ready") {
-      const a = x - 28 * U,
-        b = y - 83 * U;
+      const [a,b] = gear?.tip || [x-28*U,y-83*U];
       oval(a, b, 5, 5, "#ffad16");
       for (let j = 0; j < 7; j++)
         line(
@@ -1374,8 +1373,7 @@
       return;
     }
     if (!m || m.stage !== "light") return;
-    const a = x - (i === 1 ? 42 : 28) * U * scale,
-      b = y - (i === 1 ? 134 : 83) * U * scale;
+    const [a,b] = gear?.tip || [x-(i===1?42:28)*U*scale,y-(i===1?134:83)*U*scale];
     const p = k(t / 0.67) - k((t - 0.86) / 0.43);
     const tx = -60 * U + (a + 60 * U) * p,
       ty = b + (1 - p) * 145 * U;
@@ -1407,7 +1405,7 @@
           1.6,
           "#fff79a",
         );
-    if (t > (m.pressHeld ? 0.58 : 1.27) && !m.fixed && throwable(i)) {
+    if (t > (m.pressHeld ? 0.71 : 1.27) && !m.fixed && throwable(i)) {
       m.stage = "ready";
       m.start = now;
       $("action").hidden = false;
@@ -1597,13 +1595,9 @@
     awardStamp(8);
     const target = hit();
     if (world) world.recoil();
-    $("arm").style.transform = "translateY(9px) rotate(3deg)";
-    setTimeout(() => ($("arm").style.transform = ""), 92);
     if (world && world.rayPoint) {
-      const eye = world.eye();
-      const right = [Math.cos(eye.yaw), -Math.sin(eye.yaw)];
-      fx.shot(aim.x, aim.y,
-        [eye.x + right[0] * 0.32, eye.y - 0.28, eye.z + right[1] * 0.32],
+      const [mx,my]=gear?.muzzle || [.72,.69];
+      fx.shot(aim.x, aim.y, world.rayPoint(mx,my,1.3),
         world.rayPoint(aim.x, aim.y, target === "wood" ? 4.6 : 13));
     } else fx.shot(aim.x, aim.y);
     if (target === "wood" && !s.wood) {
@@ -2343,14 +2337,7 @@
     }
     for (const obj of floorItems.slice())
       if (obj.state === "lit" && now >= obj.fuseAt) burnFloor(obj);
-    if (gear && gear.setMotion) {
-      const moving = (walk[0] || walk[1] || buttons.KeyW || buttons.KeyA ||
-        buttons.KeyS || buttons.KeyD) ? 1 : 0;
-      gear.setMotion(moving, (buttons.ArrowLeft ? 1 : 0) -
-        (buttons.ArrowRight ? 1 : 0));
-      if (gear.setNight)
-        gear.setNight(dayNightState(s.clockT).nightFactor);
-    }
+    if (gear) gear.setNight(dayNightState(s.clockT).nightFactor);
     const doorBtn = $("door");
     currentDoor =
       started && (!blocked || burning) && $("veil").hidden && world && world.nearDoor

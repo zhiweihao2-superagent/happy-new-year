@@ -40,14 +40,17 @@ with sync_playwright() as p:
   page.evaluate('i=>previewStore.write(JSON.stringify({sel:i,visits:[0,0],bag:Array(12).fill(1)}))',i)
   page.reload()
   start()
+  if i!=2:
+   page.evaluate('''()=>{__ny.cmd("sky");Object.assign(__ny.world().pos,{x:0,z:-23.4,yaw:0,pitch:-.35})}''')
   shot('new'+str(i))
-  page.tap('#action',timeout=30000)
+  page.tap('#action' if i==2 else '#setDown',timeout=30000)
   if i==2:
    # 按住屏幕/按钮即点火，短按松手后自动投出，不再需要第二次点投掷
    page.wait_for_function('()=>JSON.parse(previewStore.read()).fired>0',timeout=90000)
   else:
-   page.wait_for_function("()=>{const a=document.getElementById('action');return !a.hidden&&a.textContent=='划火柴'}",timeout=90000)
-   print(page.inner_text('#action'),flush=True)
-   page.tap('#action',timeout=30000)
+   page.wait_for_function("()=>__ny.floor().length===1",timeout=30000)
+   page.evaluate("()=>Object.assign(__ny.world().pos,{z:-21.2,pitch:-.28})")
+   page.wait_for_function("()=>!!__ny.targeted()",timeout=30000)
+   page.tap('#igniteBtn',timeout=30000)
    page.wait_for_function('()=>JSON.parse(previewStore.read()).fired>0',timeout=90000)
  assert not errors,errors

@@ -32,3 +32,8 @@
 ## 户外村民与近景
 - 六位户外村民的造型与动作由 dist/models.js 生成。修改后用 npc-preview.html 逐位检查近景、拜年、炮响，再进游戏检查脚底、持物与遮挡。保留初版刘奶奶的年龄特征及双手捂耳动作。
 - 构建脚本把图鉴导出到 release/pages/villagers.html，仅供网页预览。旧贴片保存在 art-source/legacy-billboards.json，无需打进游戏包。
+
+## 手持与燃放预览
+- dist/grip.js 的拇指遮挡层与手腕共享坐标，手持引线和加特林出口分别用 gear.tip、gear.muzzle 对齐。编辑手部时同时检查伸臂后袖口边缘。
+- python tests/world_fx.py 以 60 Hz、20 Hz 时间步长模拟十二种燃放，检查特效有画面且正常结束。此项不代表真机性能测试。
+- scripts/fireworks.html 为独立图鉴，构建到 release/pages/fireworks.html，使用简化投影，不读写游戏存档。

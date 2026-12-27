@@ -129,7 +129,7 @@ function festivalFX(canvas) {
   function sparkW(o, vx, vy, vz, color, life, g, size) {
     if (wparticles.length >= max) return;
     wparticles.push({ x: o[0], y: o[1], z: o[2], vx, vy, vz, color,
-      life, ttl: life, g, size: size || 0.012, floor: o[1] - 0.32 });
+      life, ttl: life, g, size: size || 0.012, floor: 0.025, seed:R()*tau });
   }
   function hazeW(o, n) {
     for (let i = 0; i < n; i++)
@@ -156,18 +156,36 @@ function festivalFX(canvas) {
           age: 0, floor: Math.max(0.02, o[1] - 0.3) + R() * 0.05,
           angle: R() * 6, color: j % 5 ? "#cc1b0c" : "#ffbc43" });
     }
-    if (opts.ring !== false)
+    if (opts.ring !== false && !big && o[1] < 1)
       wrings.push({ x: o[0], y: o[1], z: o[2], col, life: 1,
         r: big ? 2.6 : 1.1 });
     let speed = big ? 6.2 : 2.6;
     for (let i = 0; i < n; i++) {
       let a = R() * tau, e = Math.acos(2 * R() - 1);
       let v = speed * (shape === "ring" ? 1 : 0.25 + 0.85 * Math.sqrt(R()));
-      if (shape === "ring") e = Math.PI / 2 + (R() - 0.5) * 0.35;
-      sparkW(o, v * Math.sin(e) * Math.cos(a), v * Math.cos(e),
-        v * Math.sin(e) * Math.sin(a), i % 6 ? col : "#fff1c5",
-        (0.6 + R() * 0.7) * (shape === "willow" ? 1.9 : big ? 1 : 0.6),
-        shape === "willow" ? 1.1 : 3.2, 0.008 + R() * 0.012);
+      // A vertical ring faces the viewer at ignition, then stays in world space.
+      let dx=Math.sin(e)*Math.cos(a),dy=Math.cos(e),dz=Math.sin(e)*Math.sin(a);
+      if(shape==="ring"){
+        const angle=tau*i/n, yaw=active?.yaw||0;
+        dx=Math.cos(angle)*Math.cos(yaw);
+        dy=Math.sin(angle);
+        dz=-Math.cos(angle)*Math.sin(yaw);
+      }else if(big){
+        // Evenly spaced outer stars plus a slower core in a contrasting color.
+        const z=1-2*(i+.5)/n, radial=Math.sqrt(1-z*z);
+        dx=radial*Math.cos(i*2.39996);
+        dy=z;
+        dz=radial*Math.sin(i*2.39996);
+        v=speed*(.83+R()*.18);
+      }else if(o[1]<1){
+        dy=Math.abs(dy)*.74;
+      }
+      const willow=shape==="willow";
+      sparkW(o,v*dx,v*dy,v*dz,i%6?col:"#fff1c5",
+        (.73+R()*.54)*(willow?2:big?1.2:.54),
+        willow?3.9:big?2.2:4.6, .009+R()*.011);
+      if(big && i%4===0)
+        sparkW(o,-dx*2.2,-dy*2.2,-dz*2.2,"#ffdd8e",.67,1.9,.018);
     }
     if (shape === "peony")
       for (let j = 0; j < 7; j++) {
@@ -264,7 +282,15 @@ function festivalFX(canvas) {
     let i = s.id, o = s.anchor, ready = t >= s.next;
     const once = (delay) => { s.next = t + delay; s.beat++; };
     const at = (dx, dy, dz) => [o[0] + dx, o[1] + dy, o[2] + dz];
-    if (i === 0 && ready) { burstW(o, "#ffe5ab", 44); once(2); }
+    if (i === 0 && ready) {
+      const impact=at(0,-.24,0);
+      burstW(impact,"#ffd890",33,"",{ring:false});
+      for(let j=0;j<emit(22);j++){
+        const a=j*2.4, v=2+R()*2;
+        sparkW(impact,v*Math.cos(a),.4+R(),v*Math.sin(a),"#fff7d2",.16+R()*.2,7,.014);
+      }
+      once(2);
+    }
     if (i === 1) { // 仙女棒插雪地：棒尖绕锚点转
       let a = at(Math.cos(t * 4) * 0.32, 0.42 + Math.sin(t * 4) * 0.09,
         Math.sin(t * 4) * 0.32);
@@ -305,18 +331,28 @@ function festivalFX(canvas) {
     if (i === 6 && ready && t < 3.1) { // 一千响做小：不真做1000响，短促小爆
       let a = at(Math.sin(t * 16) * 0.14, 0.5 - t * 0.06, 0);
       const sparse = s.beat % 4 === 0;
-      burstW(a, colors[0], 3, "", { boom: false, ring: false,
+      burstW(a, sparse?gold:colors[0], sparse?18:9, "", { boom: false, ring: false,
         paper: sparse, haze: sparse });
+      if(sparse){
+        for(let j=0;j<emit(9);j++)
+          sparkW(a,(R()-.5)*3,1+R()*2,R()-.5,"#ffba49",.49,6,.012);
+      }
       play("crack", 0.09, 0.1); // 合并音效：一声脆响代一串
       once(t < 1.2 ? 0.17 : t < 2.2 ? 0.13 : 0.1);
     }
     if ((i === 7 || i === 8) && t < 4.75) {
-      for (let j = 0; j < dt * 95 * budget; j++) {
-        let k = Math.floor(R() * 7);
+      // Schedule each of the seven jets even on the low graphics preset.
+      s.carry=(s.carry||0)+dt*(i===8?84:52)*(.8+.68*budget);
+      const jets=Math.floor(s.carry);
+      s.carry-=jets;
+      const yaw=s.yaw||0;
+      for (let j=0;j<jets;j++) {
+        let k = (s.jet=(s.jet||0)+1)%7;
         let spread = i === 7 ? (R() - 0.5) * 0.5 : (k - 3) * 0.3 + R() * 0.05;
-        let v = 3.4 + R() * 3.6;
-        sprayW(at(0, 0.25, 0), Math.sin(spread) * v * 0.55, Math.cos(spread) * v,
-          (R() - 0.5) * 0.7,
+        let v = i===7 ? 3.7+1.35*Math.sin(t*5)+R()*1.8 : 4.3+.7*Math.cos((k-3)*.7)+R()*.5;
+        const side=Math.sin(spread)*v*(i===7 ? .55 : .83);
+        sprayW(at(0, 0.25, 0),side*Math.cos(yaw),Math.cos(spread)*v,
+          -side*Math.sin(yaw)+(R()-.5)*.45,
           i === 7 ? (t % 1 < 0.5 ? gold : ice) : ["#26ffe2", "#a278ff", ice][k % 3],
           1 + R() * 0.25);
       }
@@ -412,8 +448,17 @@ function festivalFX(canvas) {
         c.lineTo(a, b);
         c.stroke();
       }
-      for (let j = 0; j < dt * 90 * budget; j++)
-        spray(a, b, R() * tau, 40 + R() * 145, gold, 0.28 + R() * 0.28);
+      // A fine hot core with intermittent longer, branching sparks.
+      const pulse=.72+.28*Math.sin(t*39);
+      for(let j=0;j<dt*125*budget;j++)
+        spray(a,b,R()*tau,55+R()*188,j%3?gold:"#fff7ce",.15+R()*.31);
+      if(ready){
+        const angle=R()*tau;
+        const vx=Math.cos(angle)*228,vy=Math.sin(angle)*228;
+        spark(a,b,vx,vy,"#ffcf74",.36,155,1.25);
+        if(particles.length<max)particles[particles.length-1].split=true;
+      }
+      glow(a,b,54*pulse,"#ff812a",.58);
       glow(a, b, 26, gold, 1);
       glow(a, b, 11, "#ffffff", 1);
       if (ready) {
@@ -464,11 +509,20 @@ function festivalFX(canvas) {
       const sparse = beat % 4 === 0;
       burst(a, b, colors[0], 3, "", { boom: false, ring: false,
         paper: sparse, haze: sparse });
+      if(sparse){
+        for(let j=0;j<emit(9);j++)
+          sparkW(a,(R()-.5)*3,1+R()*2,R()-.5,"#ffba49",.49,6,.012);
+      }
       play("crack", 0.09, 0.1);
       once(t < 1.2 ? 0.17 : t < 2.2 ? 0.13 : 0.1);
     }
     if ((i === 7 || i === 8) && t < 4.75) {
-      for (let j = 0; j < dt * 95 * budget; j++) {
+      // Schedule each of the seven jets even on the low graphics preset.
+      s.carry=(s.carry||0)+dt*(i===8?84:52)*(.8+.68*budget);
+      const jets=Math.floor(s.carry);
+      s.carry-=jets;
+      const yaw=s.yaw||0;
+      for (let j=0;j<jets;j++) {
         let k = Math.floor(R() * 7),
           angle =
             -Math.PI * 0.5 +
@@ -673,6 +727,11 @@ function festivalFX(canvas) {
         v = Math.exp(-dt * 1.12);
       p.x += p.vx * dt;
       p.y += p.vy * dt;
+      if(p.split && p.life<.23){
+        p.split=false;
+        for(let j=-1;j<=1;j++)
+          spark(p.x,p.y,.42*p.vx+j*.41*p.vy,.42*p.vy-j*.41*p.vx,"#ffe7a1",.14,173,.9);
+      }
       p.vy = p.vy * v + p.g * dt;
       p.vx *= v;
       c.globalAlpha = fade * 0.8;
@@ -688,6 +747,8 @@ function festivalFX(canvas) {
     }
 
     // 世界锚定特效绘制：投影到屏幕，大小随距离透视
+    // Paper and smoke obscure the background; only light is additive.
+    c.globalCompositeOperation="source-over";
     for (let i = wpaper.length - 1; i >= 0; i--) {
       const p = wpaper[i];
       p.age += dt;
@@ -712,10 +773,14 @@ function festivalFX(canvas) {
       p.y += dt * 0.35;
       p.x += p.dx * dt;
       let q = proj(p.x, p.y, p.z);
-      if (q && q.visible)
-        glow(q.x, q.y, p.r * (1.8 - p.life) * q.s, "#ecd7cd", p.life * 0.25);
+      if(q && q.visible){
+        const radius=Math.min(w,p.r*(1.8-p.life)*q.s);
+        glow(q.x,q.y,radius,"#b4adb0",p.life*.35);
+        glow(q.x+radius*.18,q.y-radius*.27,radius*.68,"#ffead7",p.life*.25);
+      }
       if (p.life <= 0) wpuffs.splice(i, 1);
     }
+    c.globalCompositeOperation="lighter";
     for (let i = wrockets.length - 1; i >= 0; i--) {
       let r = wrockets[i];
       r.age += dt;
@@ -753,7 +818,8 @@ function festivalFX(canvas) {
         c.globalAlpha = p.life * 0.6;
         c.lineWidth = 1;
         c.beginPath();
-        c.arc(q.x, q.y, (1 - p.life) * p.r * q.s, 0, tau);
+        const radius=(1-p.life)*p.r*q.s;
+        c.ellipse(q.x,q.y,radius,radius*.24,0,0,tau);
         c.stroke();
       }
       p.life -= dt * 3;
@@ -763,7 +829,9 @@ function festivalFX(canvas) {
       let p = wparticles[i];
       p.life -= dt;
       if (p.life <= 0) { wparticles.splice(i, 1); continue; }
-      let ox = p.x, oy = p.y, oz = p.z;
+      // Fixed shutter interval avoids 60 Hz trails shrinking to pinpoints.
+      const exposure=Math.min(p.ttl-p.life,p.ttl>1.5 ? .195 : p.ttl>=1 ? .135 : .091);
+      const ox=p.x-p.vx*(exposure-dt), oy=p.y-p.vy*(exposure-dt), oz=p.z-p.vz*(exposure-dt);
       let drag = Math.exp(-dt * 1.12);
       p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
       p.vy = p.vy * drag - p.g * dt;
@@ -772,14 +840,22 @@ function festivalFX(canvas) {
       let a = proj(ox, oy, oz), b = proj(p.x, p.y, p.z);
       if (!a || !b || !a.visible || !b.visible) continue;
       let fade = Math.min(1, p.life * 3);
-      c.globalAlpha = fade * 0.85;
-      c.lineWidth = Math.max(0.7, p.size * b.s);
+      const hot=p.life/p.ttl;
+      const flicker=hot>.45?1:.72+.28*Math.sin(time*43+p.seed);
+      const width=Math.max(.88,Math.min(5,p.size*b.s));
+      c.globalAlpha=fade*flicker*.23;
+      c.lineWidth=width*2.7;
+      c.strokeStyle=p.color;
+      c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke();
+      c.globalAlpha=fade*flicker*.94;
+      c.lineWidth=width;
       c.strokeStyle = p.color;
       c.beginPath();
       c.moveTo(b.x, b.y);
-      c.lineTo(a.x, a.y);
+      c.lineTo(b.x+(a.x-b.x)*.64,b.y+(a.y-b.y)*.64);
       c.stroke();
-      if (i % 5 === 0) glow(b.x, b.y, p.size * 4 * b.s, p.color, 0.6 * fade);
+      if(i%3===0)glow(b.x,b.y,width*5,p.color,.58*fade);
+      c.globalAlpha=fade*flicker;
       c.fillStyle = "#fff6c7";
       c.fillRect(b.x - 1, b.y - 1, 1.8, 1.8);
     }
@@ -849,7 +925,12 @@ function festivalFX(canvas) {
     shot(x, y, from, to) {
       play("crack", 0.2, 0.16);
       if (from && to && api.project) {
-        flashW(from, gold, 0.34);
+        flashW(from, gold, 0.105);
+        for(let j=0;j<emit(13);j++){
+          const a=j*2.4;
+          sparkW(from,Math.cos(a)*.65,R()*.73,Math.sin(a)*.65,
+            j%2?gold:"#fff4cd",.08+R()*.1,1.7,.004);
+        }
         launchW(from, to, colors[Math.floor(R() * 5)], "ring", 0.22, true);
         return;
       }

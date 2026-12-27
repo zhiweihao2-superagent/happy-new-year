@@ -1,0 +1,66 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>年货铺 · 鞭炮图鉴</title>
+<style>
+body{margin:0;background:radial-gradient(ellipse at bottom,#925443,#22283e 54%,#090f21);color:#ffe1ad;font:16px system-ui;text-align:center;height:100dvh;overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+main,footer{position:absolute;left:50%;transform:translateX(-50%);width:min(90%,460px)}
+main{top:5%;letter-spacing:.16em}nav,footer{display:flex;justify-content:space-between;align-items:center}
+button,a{color:inherit;background:#321c28d9;border:1px solid #cb9662;padding:.8em 1em;border-radius:2em;font:inherit;touch-action:manipulation;text-decoration:none}
+h1{font:700 28px serif}footer{bottom:max(5%,env(safe-area-inset-bottom));gap:10px}footer button{background:#ae2718;flex:1;font-weight:bold}
+</style>
+<canvas id="hands"></canvas><canvas id="light"></canvas>
+<main>年货铺 · <span id="count"></span><nav><button id="prev" aria-label="上一种">‹</button><h1></h1><button id="next" aria-label="下一种">›</button></nav></main>
+<footer><a href="./?v=21">进村试玩</a><button id="play">看燃放效果</button></footer>
+<script src="three.min.js"></script><script src="real-assets.js"></script>
+<script src="models.js?v=21"></script><script src="grip.js?v=21"></script><script src="fx.js?v=21"></script>
+<script>
+const names='摔炮 仙女棒 小蜜蜂 地老鼠 窜天猴 二踢脚 一千响 烟花喷泉 孔雀开屏 加特林烟花 组合礼花 鸿运满天'.split(' ');
+const gear=winterGear(document.querySelector('#hands')), fx=festivalFX(document.querySelector('#light'));
+fx.sound(false);
+let id=1,playing=false,elapsed=0,previous=0,shots=0;
+const play=document.querySelector('#play');
+function select(delta){
+  fx.stop();playing=false;
+  id=(id+delta+12)%12;
+  document.querySelector('h1').textContent=names[id];
+  document.querySelector('#count').textContent=String(id+1).padStart(2,'0')+' / 12';
+  play.textContent='看燃放效果';
+}
+document.querySelector('#next').onclick=()=>select(1);
+document.querySelector('#prev').onclick=()=>select(-1);
+addEventListener('resize',()=>fx.resize());
+select(0);
+const wish=[];
+const stamp=document.createElement('canvas');stamp.width=stamp.height=60;
+const pen=stamp.getContext('2d');pen.font='bold 54px serif';pen.fillText('福',3,49);
+const pixels=pen.getImageData(0,0,60,60).data;
+for(let y=0;y<60;y+=2)for(let x=0;x<60;x+=2)
+  if(pixels[(y*60+x)*4+3]>100)wish.push([.5+(x-30)/102,y/60]);
+play.onclick=()=>{
+  if(playing)return select(0);
+  playing=true;elapsed=0;shots=0;play.textContent='看握姿';
+  if(id!==9)fx.fire(id,.5,.6,wish,()=>select(0),null,id===1?null:[0,.3,0],0);
+};
+function draw(t){
+  const dt=Math.min(.06,(t-previous)/1000),w=innerWidth,h=innerHeight;
+  previous=t;elapsed+=dt;
+  const u=Math.min(w/390,h/700,1.4),sky=[4,5,10,11].includes(id);
+  const s=sky?Math.min(h/20,w/12):Math.min(h/7,w/5);
+  fx.project=(x,y,z)=>({x:w*.5+x*s,y:h*(sky?.84:.74)-y*s,visible:true,s});
+  gear.reset(w,h);
+  if(!playing||id===1||id===9){
+    const x=w*.55+(playing&&id===1?Math.sin(t*.003)*56*u:0);
+    const y=h*.57+Math.cos(t*.003)*(playing&&id===1?40:3)*u;
+    gear.hand(x,y,false,u,0,id);gear.item(id,x,y,u,0);
+    fx.finger([(x-42*u)/w,(y-134*u)/h]);
+    if(playing&&id===9&&elapsed>=shots*.25){
+      const [a,b]=gear.muzzle;
+      if(shots++<9)fx.shot(.5,.3,[(a-.5)*w/s,(.74-b)*h/s,0],[Math.sin(shots)*1.1,h*.43/s,0]);
+      else if(elapsed>3)select(0);
+    }
+  }
+  gear.draw();fx.tick(dt,false);requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+</script></html>

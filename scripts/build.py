@@ -26,3 +26,4 @@ for name in ('dist/three.min.js', 'dist/models.js'):
     source = (base/name).read_text().replace('</script>', r'<\/script>')
     viewer = viewer.replace(f'<script src="{name}"></script>', f'<script>{source}</script>')
 (site/'villagers.html').write_text(viewer)
+shutil.copyfile(base/'scripts/fireworks.html',site/'fireworks.html')
