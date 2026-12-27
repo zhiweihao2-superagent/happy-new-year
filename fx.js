@@ -899,6 +899,10 @@ function festivalFX(canvas) {
     finger(p) {
       finger = p;
     },
+    potBurst(origin){
+      burstW(origin,"#ffaf42",44,"",{ring:false});
+      hazeW(origin,3);
+    },
     festival(heart,x,y) {
       if(!heart){
         launch(w*x,h*.76,w*x,h*y,colors[Math.floor(R()*6)],R()<.5?"ring":"willow",.56);

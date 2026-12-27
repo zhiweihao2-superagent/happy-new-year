@@ -1,7 +1,7 @@
 "use strict";
 // Scene objects stay outside the static batches so reactions can be replayed.
 const outingSpots=[
-  ["雪人",-1.63,-.4,"逗逗雪人"],["铁盆",-2.2,2.6,"弹起铁盆"],["易拉罐",1.55,-9,"踢罐子"],
+  ["雪人",-1.63,-.4,"逗逗雪人"],["铁锅",-2.2,2.6,"玩铁锅"],["易拉罐",1.55,-9,"踢罐子"],
   ["积雪树",-2.6,-11,"摇树枝"],["鸡群",2,-16,"追小鸡"],["冰面",8,-44,"敲冰面"],
   ["雪堆",2.7,-23.6,"翻雪堆"],["大钟",-2,-31,"敲新年钟"]
 ];
@@ -22,45 +22,195 @@ function outingScene(w){
   const items=outingSpots.map(([,x,z])=>group(root,x,w.groundY(x,z),z));
   const [,pan,can,tree,flock,,pile,bell]=items;
   const red=0xc02c1b,gold=0xffbc39,white=0xe6f3ff;
-  part(pan,1,0x8793ad,0,.11,0,.43,.2,.43);
-  part(pan,1,0x3e495e,0,.213,0,.4,.01,.4);
-  part(pan,4,white,0,.22,0,.43,.43,.43).rotation.x=Math.PI/2;
-  for(const sign of [-1,1])part(pan,2,red,sign*.49,.17,0,.18,.061,.15);
-  part(can,1,red,0,.21,0,.118,.41,.118);
-  for(const y of [.03,.39,.17])part(can,1,y===.17?gold:white,0,y,0,.122,.026,.122);
-  part(can,0,white,0,.25,.108,.067,.07,.012);
-  part(tree,1,0x612e1c,0,.96,0,.14,1.9,.14);
-  for(let j=0;j<3;j++){
-    const r=1.09-j*.22;
-    part(tree,3,0x195044,0,1.57+j*.66,0,r,1.52,r);
-    part(tree,3,white,0,1.77+j*.66,0,r*.91,1.39,r*.91);
+  // Bake rigid details together. Keep hinges, heads and feet independently posed.
+  const matte=new T.MeshPhongMaterial({vertexColors:true,shininess:5,specular:0x161515});
+  function bake(g){
+    const xyz=[],ns=[],rgb=[],ix=[],v=new T.Vector3(),normal=new T.Matrix3();
+    for(const m of g.children.slice()){
+      if(!m.isMesh||m.material.map||m.material.vertexColors)continue;
+      const shape=m.geometry,base=xyz.length/3;
+      m.updateMatrix();normal.getNormalMatrix(m.matrix);
+      const {position,normal:n}=shape.attributes;
+      for(let j=0;j<position.count;j++){
+        v.fromBufferAttribute(position,j).applyMatrix4(m.matrix);
+        xyz.push(v.x,v.y,v.z);
+        v.fromBufferAttribute(n,j).applyMatrix3(normal).normalize();ns.push(v.x,v.y,v.z);
+        const col=m.material.color,k=.84+.14*v.y;
+        rgb.push(col.r*k,col.g*k,col.b*k);
+      }
+      if(shape.index)for(const id of shape.index.array)ix.push(id+base);
+      else for(let j=0;j<position.count;j++)ix.push(base+j);
+      g.remove(m);
+    }
+    const b=new T.BufferGeometry();
+    for(const [name,arr] of [["position",xyz],["normal",ns],["color",rgb]])
+      b.setAttribute(name,new T.Float32BufferAttribute(arr,3));
+    b.setIndex(ix);g.add(new T.Mesh(b,matte));
   }
+  function texture(draw){
+    const a=document.createElement("canvas");a.width=512;a.height=256;
+    draw(a.getContext("2d"));return new T.CanvasTexture(a);
+  }
+  function finish(colors,draw,shine=26){
+    const map=texture(c=>{
+      const grad=c.createLinearGradient(0,0,512,0);
+      colors.forEach((color,j)=>grad.addColorStop(j/(colors.length-1),color));
+      c.fillStyle=grad;c.fillRect(0,0,512,256);
+      if(draw)draw(c);
+      for(let j=0;j<5800;j++){
+        c.fillStyle=j%2?"#32160622":"#fff7db22";
+        c.fillRect(Math.random()*512,Math.random()*256,Math.random()*7,1);
+      }
+    });
+    return new T.MeshPhongMaterial({map,side:T.DoubleSide,shininess:shine,specular:0x564634});
+  }
+  function lathe(g,profile,material){
+    const m=new T.Mesh(new T.LatheGeometry(profile.map(p=>new T.Vector2(...p)),40),material);
+    m.rotation.y=Math.PI;g.add(m);return m;
+  }
+  const metal=finish(["#6d7986","#e8ecdf","#839197","#dae4ea","#67778a","#c9d2d6","#6d7986"]);
+  const brass=finish(["#72421a","#f5c669","#855428","#ce9949","#6a401f"]);
+  const wood=finish(["#4f2115","#943521","#71311b","#a74f34","#502013"],c=>{
+    for(let j=0;j<230;j++){
+      c.fillStyle=j%2?"#ffc66b27":"#1d090944";c.fillRect(Math.random()*512,Math.random()*200,2,28+Math.random()*160);
+    }
+  },4);
+  function band(g,r,y,h,mat){return lathe(g,[[r-.008,y],[r,y+.003],[r,y+h],[r-.008,y+h+.004]],mat);}
+  function pipe(g,color,r,pts){
+    const path=new T.CatmullRomCurve3(pts.map(p=>new T.Vector3(...p)));
+    const m=new T.Mesh(new T.TubeGeometry(path,12,r,7),new T.MeshLambertMaterial({color}));g.add(m);return m;
+  }
+  const shadeMap=texture(c=>{
+    c.scale(2,1);const a=c.createRadialGradient(128,128,0,128,128,128);
+    a.addColorStop(0,"#1d162cbb");a.addColorStop(.55,"#24193262");a.addColorStop(1,"#29213700");
+    c.fillStyle=a;c.fillRect(0,0,256,256);
+  });
+  function shadow(parent,x,z,size){
+    const m=new T.Mesh(new T.PlaneGeometry(size,size*.84),new T.MeshBasicMaterial({map:shadeMap,transparent:true,depthWrite:false}));
+    m.position.set(x,.022,z);m.rotation.x=-Math.PI/2;parent.add(m);return m;
+  }
+  for(const j of [1,2,3,4,6,7]){
+    const [,x,z]=outingSpots[j];shadow(root,x,z,[0,1.32,.51,2.4,1.9,0,3,2.4][j]);
+  }
+  // Rolled steel rim, enamel basin and inset base.
+  const iron=finish(["#394049","#666461","#292832","#535257","#363b41"],c=>{
+    for(let j=0;j<2200;j++){
+      c.fillStyle=j%2?"#d09f6847":"#160f0d48";
+      c.fillRect(Math.random()*512,Math.random()*256,2,2);
+    }
+  },13);
+  lathe(pan,[[0,.019],[.28,.019],[.319,.046],[.427,.213],[.448,.225],[.451,.236],[.439,.244],[.415,.237],[.398,.217],[.299,.065],[.265,.049],[0,.049]],iron);
+  band(pan,.436,.234,.013,finish(["#112956","#376390","#102448"]));
+  for(const side of [-1,1])pipe(pan,0x586570,.014,[[.4*side,.196,-.105],[.514*side,.217,-.09],[.514*side,.217,.09],[.4*side,.196,.105]]);
+  for(const side of [-1,1]){
+    part(pan,1,0x6e3519,side*.513,.217,0,.029,.163,.029).rotation.x=1.57;
+    for(const sign of [-1,1])part(pan,0,0xbfb5a5,side*.384,.191,sign*.095,.016,.016,.016);
+  }
+  bake(pan);
+  const wrapCan=finish(["#6c090a","#c12b17","#f65127","#c41f10","#620809"],c=>{
+    c.textAlign="center";c.fillStyle="#ffe4a0";c.font="bold 67px serif";
+    c.fillText("橘子汽水",256,143);c.font="22px serif";c.fillText("北 方 • 一 九 九 八",256,180);
+    for(let y of [26,32,215,222])c.fillRect(0,y,512,3);
+    for(let j=0;j<18;j++)c.fillRect(j*29,52+Math.cos(j)*5,8,8);
+  });
+  lathe(can,[[0,.01],[.094,.01],[.102,.035],[.116,.058],[.116,.35],[.098,.385],[.096,.4],[0,.4]],wrapCan);
+  for(const y of [.014,.393])band(can,.105,y,.013,metal);
+  lathe(can,[[0,.402],[.1,.402]],metal);
+  part(can,0,0x353545,0,.404,-.047,.035,.003,.032);
+  part(can,4,0xdae0e1,0,.409,.018,.028,.046,.057).rotation.x=1.57;
+  bake(can);
+  const trunk=part(tree,1,0x613a22,0,1.56,0,.135,3.12,.135);trunk.material=wood;
+  // Irregular snow shelves over individual evergreen boughs.
+  for(let j=0;j<6;j++){
+    const r=1.06-.143*j;
+    for(let k=0;k<11;k++){
+      const a=k*2.4+j*.74,b=r*(.88+.1*Math.sin(17*k+j));
+      for(const snow of [0,1]){
+        const leaf=part(tree,0,snow?0xdce9f7:[0x153e33,0x285446,0x1b463a][k%3],
+          Math.sin(a)*b*.54,1.09+j*.39+.085*Math.sin(k*11)+snow*.108,Math.cos(a)*b*.54,
+          .24*b+.055,snow?.095:.153,b*(snow?.51:.61));
+        leaf.rotation.set(.5+.048*j,a,0,"YXZ");
+        if(!snow){
+          for(let l=-2;l<=2;l++){
+            const dir=a+.105*l,radius=b*(.93+.09*Math.cos(k*7+l));
+            const tip=part(tree,3,l%2?0x173c31:0x285744,Math.sin(dir)*radius,
+              .829+j*.39+.071*Math.sin(l+k),Math.cos(dir)*radius,.083,.4,.068);
+            tip.rotation.set(2.35,dir,0,"YXZ");
+          }
+        }
+      }
+    }
+  }
+  part(tree,3,white,0,3.34,0,.176,.66,.176);bake(tree);
   const birds=[];
   for(let j=0;j<4;j++){
     const g=group(flock,0,0,0);birds.push(g);
-    const feather=j%2?0xffcd66:0xffeed4;
-    part(g,0,feather,0,.24,0,.16,.16,.22);
-    part(g,0,feather,0,.41,.13,.105,.12,.105);
-    part(g,0,red,0,.526,.13,.04,.05,.077);
-    part(g,3,gold,0,.395,.26,.048,.115,.048).rotation.x=1.57;
-    part(g,3,0x834128,0,.35,-.2,.086,.23,.085).rotation.x=-.78;
-    for(const side of [-1,1]){
-      part(g,0,0x2b1816,.073*side,.43,.205,.015,.016,.015);
-      part(g,1,gold,.06*side,.075,0,.016,.15,.016);
-      part(g,0,0xdb9134,.14*side,.24,0,.047,.093,.144);
+    const body=j%2?0xbb6328:0xffe8bf,light=j%2?0xf8ad4c:0xfff3d8;
+    const neck=group(g,0,.344,.125),legs=[];
+    part(g,0,body,0,.272,0,.168,.175,.257).rotation.x=.22;
+    part(neck,0,light,0,.052,.023,.103,.162,.101).rotation.x=.32;
+    part(neck,0,light,0,.18,.074,.093,.099,.099);
+    for(let k=0;k<5;k++){
+      part(neck,0,0xc22115,0,.272-.006*Math.abs(2-k),.014+.029*k,.021,.04-.006*Math.abs(k-2),.024);
+      part(g,0,k%2?0x344439:0x202a31,(k-2)*.033,.397,-.24,.043,.159,.038).rotation.set(-.69,(2-k)*.16,.09*(k-2));
     }
+    part(neck,3,0xe99221,0,.17,.195,.034,.095,.025).rotation.x=1.7;
+    part(neck,0,0xbf2416,0,.121,.154,.026,.044,.021);
+    if(!j){part(neck,1,red,0,.052,.022,.112,.057,.112);part(neck,0,red,.082,.012,.088,.032,.094,.032).rotation.z=.45;}
+    for(const side of [-1,1]){
+      part(neck,0,0xee9028,.075*side,.198,.126,.022,.022,.019);
+      part(neck,0,0x171419,.084*side,.2,.134,.014,.015,.013);
+      part(neck,0,white,.09*side,.205,.144,.004,.004,.004);
+      for(let k=0;k<6;k++)part(g,0,k%2?body:light,.135*side,.254+.019*k,-.028*k,.048,.061,.138-k*.007).rotation.x=-.25;
+      const leg=group(g,.065*side,.185,0);legs.push(leg);
+      part(leg,1,0xd69325,0,-.08,0,.014,.174,.014);
+      for(let k=-1;k<=1;k++)part(leg,0,0xe4952c,k*.019,-.17,.04,.009,.009,.056).rotation.y=k*.48;
+      bake(leg);
+    }
+    bake(neck);bake(g);shadow(g,0,0,.66);
+    g.userData={neck,legs};g.scale.setScalar(j===0?1.12:.82+j*.06);
   }
-  for(let j=-1;j<2;j++)part(pile,0,white,j*.47,0,0,.67,j?.41:.7,.6);
+  // A single wind-shaped bank with small surface ripples and a hollow.
+  const bank=new T.PlaneGeometry(2.86,1.94,38,26);
+  const points=bank.attributes.position;
+  for(let j=0;j<points.count;j++){
+    const x=points.getX(j),z=points.getY(j);
+    const edge=Math.max(0,1-x*x*.48-z*z*1.08);
+    const bump=.58+.12*Math.sin(x*4+z)+.058*Math.cos(z*9-x*2)+.022*Math.sin(x*17+z*9);
+    points.setZ(j,Math.pow(edge,.77)*bump-.015);
+  }
+  bank.computeVertexNormals();
+  const drift=new T.Mesh(bank,finish(["#ccdaef","#f3f9ff","#e3ecfc"],null,3));
+  drift.rotation.x=-Math.PI/2;pile.add(drift);
+  for(let j=0;j<12;j++)part(pile,0,white,Math.sin(j*7)*1.16,.022,.64*Math.cos(j*7),.053+j*.002,.042,.052);
+  bake(pile);
   for(const side of [-1,1]){
-    part(bell,1,0x752e1b,side*.7,1.2,0,.09,2.4,.09);
-    part(bell,1,gold,side*.7,2.14,0,.096,.1,.096);
+    const post=group(bell,side*.75,0,0);
+    part(post,1,red,0,1.26,0,.105,2.52,.105).material=wood;
+    for(const y of [.27,2.04,2.14])band(post,.119,y,.041,brass);
+    part(post,2,0x544f53,0,.14,0,.38,.28,.38);
+    part(post,2,red,-side*.235,2.05,0,.104,.68,.133).rotation.z=side*.79;
+    bake(post);
   }
-  part(bell,2,red,0,2.32,0,2,.19,.27);
-  const gong=group(bell,0,2.25,0);
-  part(gong,1,0x9c5520,0,-.66,0,.43,.92,.43);
-  part(gong,0,0xb76d21,0,-.25,0,.43,.28,.43);
-  for(const y of [-.25,-.82,-1.1])part(gong,1,gold,0,y,0,.48,.085,.48);
-  part(gong,0,gold,0,-1.2,0,.102,.15,.102);
+  part(bell,2,red,0,2.39,0,2.04,.19,.3).material=wood;
+  for(let k=-10;k<=10;k++){
+    part(bell,1,0x364155,k*.11,2.55,0,.074,.69,.074).rotation.x=1.57;
+    part(bell,0,white,k*.11,2.615,0,.128,.075,.392);
+  }
+  bake(bell);
+  const gong=group(bell,0,2.33,0);
+  const bronze=finish(["#57321a","#ad7d37","#654620","#aa7a39","#563315"],c=>{
+    c.fillStyle="#ffdc81";c.font="bold 59px serif";c.textAlign="center";
+    for(let k=0;k<4;k++)c.fillText("福",k*128,116);
+    for(let k=0;k<32;k++){c.save();c.translate(k*16,190);c.rotate(.785);c.strokeStyle="#ecd198";c.strokeRect(-5,-5,10,10);c.restore();}
+  });
+  part(gong,4,0xae7d38,0,-.159,0,.143,.152,.33);
+  lathe(gong,[[0,-.238],[.217,-.255],[.33,-.367],[.378,-.51],[.413,-.97],[.492,-1.17],[.547,-1.23],[.547,-1.297],[.497,-1.297],[.403,-1.132],[.32,-.58],[0,-.45]],bronze);
+  for(const [r,y] of [[.362,-.421],[.394,-.56],[.43,-1.002],[.456,-1.09],[.556,-1.28]])band(gong,r,y,.026,brass);
+  for(let j=0;j<20;j++)part(gong,0,0xefba58,.38*Math.sin(j*.314),-.626,.38*Math.cos(j*.314),.029,.029,.029);
+  part(gong,0,0x62321c,0,-1.29,0,.087,.16,.087);
+  pipe(gong,0xab2013,.024,[[0,-1.32,0],[.05,-1.59,.04],[0,-1.85,.012]]);
+  part(gong,3,red,0,-1.92,0,.069,.27,.069);bake(gong);
   const lamp=new T.SpotLight(0xffecc5,0,14,.36,.72);
   scene.add(lamp,lamp.target);
   const lanterns=[];
@@ -95,25 +245,51 @@ function outingScene(w){
     m.rotation.y=Math.PI/2;m.position.set(0,j===2?2.76:1.4,j===2?0:j===0?-1.04:1.04);
     strips.add(m);
   });
-  part(birds[0],1,red,0,.329,.13,.12,.052,.12);
-  const dog=group(root,-2.1,0,-14.5),fur=0xb66833;
-  part(dog,0,fur,0,.4,0,.22,.23,.39);
-  part(dog,0,white,0,.42,.24,.16,.19,.17);
+  const dog=group(root,-1.12,0,-14.9),fur=0xbb6b32;
+  const head=group(dog,0,.66,.3);
+  part(dog,0,fur,0,.408,0,.203,.228,.424);
+  part(dog,0,fur,0,.525,.231,.187,.237,.212);
+  part(dog,0,0xffe2b9,0,.448,.32,.147,.213,.15);
+  part(head,0,fur,0,.063,.026,.207,.192,.201);
   for(const side of [-1,1]){
-    for(const z of [-.22,.22])part(dog,1,fur,.12*side,.16,z,.056,.32,.056);
-    part(dog,3,fur,.126*side,.86,.28,.091,.24,.093).rotation.z=-side*.21;
+    for(const z of [-.243,.223]){
+      part(dog,0,fur,.123*side,.279,z,.073,.151,.083);
+      part(dog,0,0xe6ab6c,.123*side,.15,z,.048,.146,.048);
+      part(dog,0,0xffe4ba,.123*side,.054,z+.025,.065,.047,.089);
+    }
+    const ear=part(head,3,0x733d20,.138*side,.239,.016,.103,.228,.092);
+    ear.rotation.z=-side*.24;
+    part(head,3,0xc58065,.142*side,.241,.066,.063,.153,.039).rotation.z=-side*.24;
+    part(head,0,0xffdfad,.085*side,.008,.143,.11,.083,.072);
+    part(head,0,0x351f13,.089*side,.093,.202,.033,.026,.018).rotation.z=side*.17;
+    part(head,0,white,.083*side,.101,.219,.007,.007,.005);
+    part(head,0,0xf8c687,.108*side,.145,.168,.04,.014,.016).rotation.z=side*.22;
   }
-  part(dog,0,fur,0,.687,.28,.225,.21,.204);
-  part(dog,0,0xffe2b9,0,.62,.432,.151,.101,.117);
-  part(dog,0,0x271812,0,.66,.535,.056,.038,.03);
-  for(const side of [-1,1])part(dog,0,0x211922,.096*side,.727,.446,.022,.029,.022);
-  part(dog,1,red,0,.515,.26,.169,.063,.17);
-  const tail=part(dog,4,fur,0,.57,-.344,.13,.137,.56);
+  part(head,0,0x402522,0,-.023,.215,.085,.061,.071);
+  part(head,0,0xfe8c86,0,-.065,.259,.043,.062,.021);
+  part(head,0,0xffdeb3,0,.029,.221,.112,.065,.097);
+  part(head,0,0x241916,0,.055,.302,.061,.042,.031);
+  part(head,0,0xbbabaa,-.014,.074,.328,.021,.008,.007);
+  part(dog,1,0x9c130e,0,.561,.261,.183,.067,.19);
+  part(dog,0,gold,0,.521,.461,.039,.051,.015);
+  const tail=group(dog,0,.47,-.285);
+  pipe(tail,fur,.056,[[0,0,0],[0,.14,-.163],[0,.29,-.116],[0,.31,.057]]);
+  part(tail,0,0xffe9c0,0,.299,.067,.056,.058,.085);
+  bake(dog);bake(head);shadow(dog,0,0,1.21);
   const home=[kid.x,kid.z], started=items.map(()=>-99);
-  let distance=0,flee=-99;
+  // A small game prop tucked under the inverted pot. The lid pivots on its rim.
+  const pellet=MODELS.snap();
+  pellet.scale.setScalar(.27);root.add(pellet);pellet.visible=false;
+  const handle=group(pan,0,0,0);
+  pipe(handle,0x241915,.028,[[-.119,.018,0],[-.08,-.049,0],[.08,-.049,0],[.119,.018,0]]);
+  bake(handle);
+  let distance=0,flee=-99,coverAt=null,flight=-90,tiltAt=-99;
   const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
   return {
-    trigger(i,t,d){started[i]=t;if(i===2)distance=d;if(i===5)w.crackIce(8,-44);},
+    trigger(i,t,d){if(i===1)tiltAt=t;started[i]=t;if(i===2)distance=d;if(i===5)w.crackIce(8,-44);},
+    cover(t){coverAt=t;},
+    flip(t){coverAt=null;flight=t;pellet.visible=false;},
+
     flee(t){flee=t;},
     frame(t,dt,state,clock,task,progress){
       strips.children.forEach((m,j)=>m.visible=!!state.jobs[1]||state.pending===1||(task===1&&j<progress));
@@ -123,26 +299,47 @@ function outingScene(w){
         if(n!==kid&&active&&clock%36<1.8)n.talkUntil=t+.6;
       });
       const p=w.pos;
-      dog.visible=Math.hypot(p.x+2.1,p.z+14.5)<13;
-      dog.rotation.y=Math.atan2(p.x+2.1,p.z+14.5);
+      dog.visible=Math.hypot(p.x-dog.position.x,p.z-dog.position.z)<13;
+      dog.rotation.y=Math.atan2(p.x-dog.position.x,p.z-dog.position.z);
       dog.position.y=t-started[4]<2?Math.abs(Math.sin(t*9))*.14:0;
+      head.rotation.z=Math.sin(t*2.4)*.095;
+      head.rotation.x=-.22+.091*Math.cos(t*3);
+      dog.scale.y=1+.012*Math.sin(t*4);
       tail.rotation.y=Math.cos(t*11)*.7;
       const wave=(j,span)=>Math.sin(Math.PI*Math.min(1,(t-started[j])/span));
       const up=wave(0,1.65);
       nose.position.y=1.66-1.48*up;nose.position.z=.36+.67*up;nose.rotation.z=up*3;
       hat.position.y+=up*.94;hat.rotation.x=up*.64;
-      pan.position.y=wave(1,1.65)*1.58;
-      pan.rotation.x=Math.min(1,(t-started[1])/1.65)*Math.PI*4;
-      pan.rotation.y=Math.min(1,(t-started[1])/2.5)*Math.PI*6;
+      const age=t-flight;
+      const u=Math.min(1,age/1.2),v=Math.min(1,Math.max(0,(age-1.2)/.52));
+      const rock=Math.max(0,1-(t-tiltAt)/.65)*Math.sin((t-tiltAt)*18);
+      pan.position.y=.077+.17*(1-u)+5.9*u*(1-u)+1.21*v*(1-v)+.08*Math.abs(rock);
+      pan.rotation.x=Math.PI*(1+3*u)+.42*Math.sin(v*Math.PI)+.24*rock;
+      pan.rotation.y=2*Math.PI*(u+v);
+      if(coverAt!==null){
+        const age=t-coverAt, f=Math.min(1,Math.max(0,(age-.42)/.89));
+        const sway=Math.sin(Math.PI*f);
+        pan.position.x=-2.2+.43*sway;
+        pan.position.y=.077+.85*sway+.17*f;
+        pan.rotation.x=f*Math.PI;pan.rotation.y=0;
+        pellet.position.set(-2.2,.019+.63*Math.max(0,1-age*2),2.6+.62*Math.max(0,1-age*2));
+        pellet.visible=true;
+      }else pan.position.x=-2.2;
       const a=Math.min(1,(t-started[2])/1.85);
-      can.position.z=-9-distance*(a<.72?a/.72:(1-a)/.28);
+      const along=distance*(a<.72?a/.72:(1-a)/.28);
+      can.position.z=-9-along;
+      can.position.x=1.55-.19*along;
       can.position.y=.22*wave(2,1.85)+Math.abs(Math.sin(a*Math.PI*3))*(1-a)*1.85;
       can.rotation.x=a*6*Math.PI;
       tree.rotation.z=wave(3,1.5)*Math.cos(t*18)*.09;
       birds.forEach((g,j)=>{
         const r=.6+wave(4,4)*(1.25+.12*j),b=j*1.57+.3*Math.sin(t+j);
         g.position.set(r*Math.sin(b),Math.abs(Math.sin(t*10+j))*(r-.55)*.1,r*Math.cos(b));
-        g.rotation.y=b;g.rotation.x=Math.sin(t*4+j)*.18;
+        g.rotation.y=b+.19*Math.sin(t*2+j);
+        const run=r>.65;
+        g.userData.neck.rotation.x=run?.23:1.04*Math.pow(Math.max(0,Math.sin(t*3+j)),4);
+        g.userData.neck.rotation.y=.38*Math.sin(t*2+j*4);
+        g.userData.legs.forEach((leg,k)=>leg.rotation.x=run?Math.sin(t*20+k*Math.PI)*.67:0);
       });
       pile.scale.y=1-wave(6,1.6)*.58;
       gong.rotation.z=wave(7,3)*Math.sin((t-started[7])*10)*.35;
@@ -168,7 +365,7 @@ function outingScene(w){
   };
 }
 
-function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,advance,wish}){
+function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,advance,wish,use}){
   const $=id=>document.getElementById(id),art=$("outingArt"),c=art.getContext("2d");
   const defaults={owned:[],found:[],scolds:[],jobs:[0,0,0],loot:[0,0,0,0,0,0,0],
     hidden:0,mom:0,received:s.earned||0,spent:0,lit:0,hats:0,trouble:0,record:0};
@@ -194,12 +391,88 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
     ["小卖铺股东",Math.min(v.spent,500),500],["浪漫制造机",+!!v.wish,1],
     ["年味收集者",v.found.length,8]
   ];
+  let focus=-1,pot=null,canAt=null,firstStep=!v.tutorial;
+  const guide=$("nyGuide"),pin=$("nyPin");
+  const clues=[
+    "碰一碰雪人，看帽子和鼻子飞起来","挑一响摔炮，看看铁锅能翻多高",
+    "瞄准金色区域出脚，挑战最远距离","摇动树枝，当心积雪落下来",
+    "轻轻招呼鸡群，留意戴红领巾的那只","敲一敲，看看脚下的冰纹",
+    "翻开积雪，每天有一次机会捡到零钱","敲钟点亮整条街的灯笼"
+  ];
+  function potMenu(){
+    const count=s.bag[0]*3+s.left;
+    menu("铁锅翻翻乐",hint("小虎：「你猜它能在空中翻几圈？」")+
+      hint("选好后会自动演出，背包还剩 "+count+" 响摔炮。")+
+      (count?button("cover","扣锅挑战 · 用 1 响摔炮","red"):make("item:0","去买摔炮","red"))+
+      button("knock","敲敲锅沿 · 免费")+
+      "<small>仅限游戏里的夸张特效，请勿在现实中模仿。</small>");
+  }
+  function potTick(){
+    const age=t-pot.start;
+    if(age>=2.35&&!pot.fired){
+      pot.fired=true;
+      village.flip(t);
+      fx.potBurst([-2.2,.09,2.6]);
+      v.lit++;v.potWins=(v.potWins||0)+1;
+      interact(1,true);
+      w.village.people.forEach(n=>{if(Math.hypot(n.x+2.2,n.z-2.6)<9)n.reactUntil=t+2;});
+    }
+    if(age>3.57&&!pot.clang){pot.clang=true;fx.play("",.48,.1,720,327);}
+    if(age>4.26){
+      pot=null;
+      toast("铁锅落地！去试试踢罐子吧");
+    }
+  }
+  function guideFrame(hidden){
+    guide.hidden=true;pin.hidden=true;
+    if(hidden||!w||busy())return;
+    function tell(message,key){
+      guide.hidden=false;
+      if(guide.textContent!==message)guide.textContent=message;
+      guide.disabled=!key;
+      if(key)guide.dataset.cmd="ny:"+key;else delete guide.dataset.cmd;
+    }
+    if(pot){
+      const age=t-pot.start;
+      tell(age<.45?"摔炮就位":age<1.32?"铁锅倒扣中":age<2.35?"小虎：快退开！":age<3.55?"翻起来啦！":"当啷！铁锅落地");
+      return;
+    }
+    if(canAt!==null||match){tell("光点进入金色区域时，点下方按钮");return;}
+    if(task>=0){
+      tell(["点下方「扫雪」，扫完三处积雪","点下方按钮，依次贴上联、下联和横批","左下摇杆往前走，靠近红领巾小鸡再抱回"][task]);
+      return;
+    }
+    if(item>=0||t<showUntil)return;
+    if(firstStep&&near<0&&t<24){
+      tell("怎么玩？  跟小虎去玩铁锅  ›","intro");return;
+    }
+    const p=w.pos;
+    let id=near,range=7.6;
+    if(id<0){
+      outingSpots.forEach(([,x,z],j)=>{
+        const dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz);
+        if(d<range&&(-dx*Math.sin(p.yaw)-dz*Math.cos(p.yaw))>.94*d){id=j;range=d;}
+      });
+    }
+    if(id<0)return;
+    const [label,x,z]=outingSpots[id],d=Math.hypot(x-p.x,z-p.z);
+    const q=w.projectPoint(x,w.groundY(x,z)+[2.2,.43,.57,1.65,.92,.34,.89,1.88][id],z);
+    if(q.visible&&q.x>.07&&q.x<.93&&q.y>.3&&q.y<.8&&id!==0&&t>noteAt){
+      pin.hidden=false;pin.style.left=Math.max(60,Math.min(innerWidth-60,q.x*innerWidth))+"px";
+      pin.style.top=Math.min(innerHeight-247,q.y*innerHeight-8)+"px";
+      pin.textContent=label+" · "+d.toFixed(1)+" 米";
+      pin.dataset.cmd=id===near?"ny:touch":"ny:spot:"+id;
+    }
+    if(t<noteAt)return;
+    if(id!==near)tell("前面有"+label+"　走近或点这里前往 ›","spot:"+id);
+    else if(focus===near||!v.found.includes(near))tell(clues[near]+"　↓");
+  }
   function main(){
     open("年味手册",'<div class="nyIntro">第 '+s.day+' 天 · '+phase()+'　压岁钱 '+fmt(s.money)+' 元</div>'+
       '<div class="nyList">'+["村里寻宝","小虎作伴","零食玩具","长辈心愿","除夕守岁","隐藏成就","童年成绩单","私房钱盒"].map((n,j)=>
         button(["spots","friend","goods","jobs","time","goals","card","bank"][j],n+
         "<small>"+[v.found.length+" / 8 处",v.friend?"同行中":"邀请小虎","小卖铺 · 7 样",v.jobs.filter(d=>d===s.day).length+" / 3 件","倒计时 · 烟花",goals().filter(g=>g[1]>=g[2]).length+" / 7 枚","生成纪念图片",fmt(v.hidden)+" 元"][j]+"</small>","nyTile")).join("")+"</div>"+
-      make("visit","去拜年领红包","red")+make("shop","买鞭炮","mini"));
+      button("intro","怎么玩？看引导","mini")+make("visit","去拜年领红包","red")+make("shop","买鞭炮","mini"));
   }
   function phase(){
     return clock<110?(v.morning?"初一清晨":"除夕下午"):clock<210?"下午":clock<240?"黄昏":clock<410?"除夕夜":clock<420?"守岁倒计时":clock<570?"新年夜":"天快亮了";
@@ -207,6 +480,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
   function visit(i){
     if(!w)return toast("请在支持 3D 的浏览器里进村");
     const [,x,z]=outingSpots[i];
+    focus=i;noteAt=0;firstStep=false;
     Object.assign(w.pos,{x,z:z+2.65,pitch:[-.16,-.44,-.44,-.03,-.39,-.47,-.36,-.08][i],yaw:0});
     close();
   }
@@ -220,16 +494,23 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
   }
   function interact(i,blast=false){
     const [,x,z]=outingSpots[i];
+    noteAt=t+2.5;focus=-1;
     add("found",i);
-    let msg=["帽子飞了，胡萝卜也掉了！","当啷！铁盆转了两圈","","树上的雪落下来啦","扑棱棱，小鸡跑了！","冰纹开花了","雪堆里只剩一枚松果","钟声响，全村亮灯"][i];
+    let msg=["帽子飞了，胡萝卜也掉了！",blast?"砰！铁锅腾空了！":"叮！铁锅晃了晃","","树上的雪落下来啦","扑棱棱，小鸡跑了！","冰纹开花了","雪堆里只剩一枚松果","钟声响，全村亮灯"][i];
     let d=0;
     if(i===0){v.hats++;if(blast)v.snowBlast=true;}
-    if(i===1||i===7){
+    if(blast&&village){
+      // One nearby secondary response without granting another discovery.
+      const linked={2:3,3:2}[i];
+      if(linked!==undefined&&Math.hypot(x-outingSpots[linked][1],z-outingSpots[linked][2])<5)
+        village.trigger(linked,t,1.3);
+    }
+    if((i===1&&!blast)||i===7){
       fx.play("",i===7?2.3:.65,.12,i===7?294:677,i===7?289:333);
       fx.play("",1.1,.06,i===7?587:902,i===7?579:490);
     }
     if(i===2){
-      d=round(1.2+Math.random()*2.8+(blast?1:0));
+      d=round(blast?4.5:1.2+3.1*(1-Math.abs(Math.sin((t-canAt)*3.4+1))));
       v.record=Math.max(v.record,d);msg="飞了 "+d+" 米 · 最远 "+v.record+" 米";
     }
 
@@ -238,9 +519,11 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
       fx.play("",.24,.075,310,126);
       fx.play("crack",.15,.024);
     }
-    if(i===6&&v.dug!==s.day){pay(2);v.dug=s.day;msg="捡到两块钱，快收好！";}
+    const coin=i===6&&v.dug!==s.day;
+    if(coin){pay(2);v.dug=s.day;msg="捡到两块钱，快收好！";}
     if(village)village.trigger(i,t,d);
-    effect(i,x,z,["#fffaf3","#ffdf84","#ffd35c","#ffffff","#ffe1ae","#96ebff","#ffcf63","#ff8245"][i]);
+    if(i===1&&blast&&pot===null)village.flip(t);
+    effect(i===6&&!coin?0:i,x,z,["#fffaf3","#ffdf84","#ffd35c","#ffffff","#ffe1ae","#96ebff","#ffcf63","#ff8245"][i]);
     toast(msg);commit();
   }
   function trouble(name){
@@ -333,16 +616,32 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
     const i=+arg;
     const sizes={buy:7,use:7,job:3,claim:3,bless:2,match:2,spot:8};
     if(sizes[action]&&(!Number.isInteger(i)||i<0||i>=sizes[action]))return;
+    if(pot)return;
     switch(action){
-      case "home":task=-1;match=null;item=-1;showUntil=0;return main();
-      case "spots":return menu("村里寻宝",hint("走近后点互动，附近的炮响也能触发。")+
-        '<div class="nyList">'+outingSpots.map(([name],j)=>button("spot:"+j,(v.found.includes(j)?"✓ ":"")+name,"nyTile")).join("")+"</div>"+
+      case "intro":
+        return menu("跟小虎逛村子",hint("① 左下摇杆走路，划动空白处转头。")+
+          hint("② 寻找金色标记，点它就能到活动旁边。")+
+          hint("③ 点下方红色按钮互动。年味手册里还能接任务、找小虎、去守岁。")+
+          button("spot:1","第一站 · 去玩铁锅","red")+button("skip","我先自己逛","mini"));
+      case "skip":firstStep=false;v.tutorial=true;commit();return close();
+      case "knock":if(near===1){close();interact(1);}return;
+      case "cover":
+        if(!village||near!==1||busy()||!use(0))return;
+        visit(1);pot={start:t};village.cover(t);v.tutorial=true;commit();return;
+      case "home":firstStep=false;canAt=null;task=-1;match=null;item=-1;showUntil=0;return main();
+      case "spots":return menu("村里寻宝",hint("点卡片前往，再点画面下方的红色按钮。附近炮响也会触发不同反应。")+
+        '<div class="nyList">'+outingSpots.map(([name],j)=>button("spot:"+j,(v.found.includes(j)?"✓ ":"")+name+"<small>"+outingSpots[j][3]+" ›</small>","nyTile")).join("")+"</div>"+
         hint("易拉罐最远 "+v.record+" 米"));
-      case "spot":task=-1;match=null;return visit(i);
+      case "spot":v.tutorial=true;save();canAt=null;task=-1;match=null;return visit(i);
       case "touch":
         if(match)return compete();
         if(task>=0)return work();
         if(item===3&&v.bites){v.bites--;itemAt=t;fx.play("crack",.1,.04);if(!v.bites)item=-1;return commit();}
+        if(near===1)return potMenu();
+        if(near===2){
+          if(canAt===null){canAt=t;return;}
+          interact(near);canAt=null;return;
+        }
         if(near>=0)return interact(near);
         return;
       case "goods":return shop();
@@ -407,7 +706,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
       case "goals":return menu("隐藏成就",goals().map(([n,a,b])=>'<div class="nyRow"><b>'+n+'</b><span>'+(a>=b?"已达成":a+" / "+b)+'</span></div>').join("")+
         hint("买齐十二种鞭炮，藏钱，听五位大人批评，互动并在雪人处放炮，小卖铺累计消费 500 元，写字放烟花，找齐八处年俗。"));
       case "card":return card();
-      case "cancel":task=-1;match=null;item=-1;showUntil=0;return;
+      case "cancel":canAt=null;task=-1;match=null;item=-1;showUntil=0;return;
     }
   }
   function reward(i){
@@ -441,6 +740,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
   function tick(now,dt){
     t=now;clock=s.clockT%600;
     const field=$("veil").hidden;
+    if(pot)potTick();
     if(village)village.frame(t,dt,v,clock,task,progress);
     const phaseName=phase();
     if(phaseName!==lastPhase){
@@ -453,7 +753,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
     const banner=$("nyClock");
     banner.hidden=!field||!(countdown||midnight);
     if(!banner.hidden)banner.textContent=countdown?"除夕 · "+Math.ceil(420-clock):"新年快乐 · 岁岁平安";
-    if(!field){art.hidden=true;return;}
+    if(!field){guide.hidden=pin.hidden=art.hidden=true;return;}
     art.hidden=false;
     if(v.friend&&!busy()&&t-lastHint>48){lastHint=t;toast("小虎：去"+outingSpots[(v.found.length+3)%8][0]+"那儿看看吧！");}
     near=-1;
@@ -469,10 +769,13 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
       const m=match;match=null;
       menu(m.me===m.other?"打成平手":m.me>m.other?"你赢啦！":"小虎赢啦！",hint("三局合计 · 你 "+m.me+"　小虎 "+m.other)+button("match:"+m.type,"再来一局"));return;
     }
-    const touch=$("nyTouch"),job=task>=0||!!match||item===3&&v.bites;
+    if(near!==2)canAt=null;
+    guideFrame(countdown||midnight);
+    $("game").classList.toggle("nearActivity",!pin.hidden||!!pot||(near>0&&t<noteAt));
+    const touch=$("nyTouch"),job=canAt!==null||task>=0||!!match||item===3&&v.bites;
     $("nyCancel").hidden=!job||busy();
-    touch.hidden=busy()||(!job&&near<0)||!!(match&&match.end);
-    if(!touch.hidden)touch.textContent=match?(match.type?"升空":"扔雪球")+" · "+(match.round+1)+"/3":
+    touch.hidden=!!pot||busy()||(!job&&near<0)||!!(match&&match.end);
+    if(!touch.hidden)touch.textContent=canAt!==null?"现在踢！":match?(match.type?"升空":"扔雪球")+" · "+(match.round+1)+"/3":
       task===0?"扫雪 · "+progress+"/3":task===1?["贴上联","贴下联","贴横批"][progress]:
       task===2?(w&&Math.hypot(w.pos.x-2,w.pos.z+16)>3.3?"往小鸡靠近":"抱回小鸡"):item===3&&v.bites?"吃一颗 · "+v.bites:outingSpots[near][3];
     if(w&&clock>=260&&clock<410&&t-burstAt>12&&t>=showUntil){
@@ -499,7 +802,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
     return [x,y];
   }
   function drawGrip(gear){
-    if(![0,2,3].includes(item))return;
+    if(pot||![0,2,3].includes(item))return;
     const [x,y]=gripPoint(),u=Math.min(innerWidth/390,innerHeight/720);
     gear.hand(x+15*u,y+(item===2?148:68)*u,false,u,0,item===2?7:1);
   }
@@ -507,7 +810,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
     const W=innerWidth,H=innerHeight;
     const age=t-itemAt;
     if(item>=0&&item!==3&&age>3.2)item=-1;
-    if(!fxList.length&&item<0&&task<0&&!match&&!(duet===1&&t<showUntil)){
+    if(!pot&&canAt===null&&!fxList.length&&item<0&&task<0&&!match&&!(duet===1&&t<showUntil)){
       if(activeFrame)c.clearRect(0,0,W,H);
       activeFrame=false;return;
     }
@@ -520,7 +823,17 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
       if(a>1.65)return false;
       const q=w.projectPoint(p.x+p.dx*a,p.y+Math.max(.04,.35+p.vy*a-3*a*a),p.z+p.dz*a);
       c.globalAlpha=Math.min(1,(1.65-a)*2);
-      if(q.visible)oval(q.x*W,q.y*H,4,2,p.color);
+      if(q.visible){
+        const x=q.x*W,y=q.y*H;
+        if(p.kind===4){
+          c.save();c.translate(x,y);c.rotate(p.angle+a*8);
+          oval(0,0,2,8,p.color);line(0,-6,0,9,1,"#fff5de");c.restore();
+        }else if(p.kind===6&&v.dug===s.day&&p.angle<5){
+          const r=3+Math.abs(Math.cos(a*11))*6;
+          oval(x,y,r,9,"#b7741f");oval(x,y-1,r*.85,7,"#ffda68");
+        }else if(p.kind===5)line(x,y,x+1,y+6,2,p.color);
+        else oval(x,y,4,2,p.color);
+      }
       if(p.kind===3)oval(W*(.5+.49*Math.sin(p.angle)),H*(a*.68+.13*Math.cos(p.angle)),17,13,"#fff9");
       c.globalAlpha=1;return true;
     });
@@ -556,10 +869,19 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
         c.fillStyle="#ffe189";if(progress>j)Array.from(j?"福到人间万事兴":"春回大地千家暖").forEach((ch,k)=>c.fillText(ch,x,H*.34+28+k*28));
       }
     }
-    if(match){
-      const y=H*.35;
+    if(pot&&!pot.fired&&t-pot.start>1.29){
+      const age=t-pot.start-1.29;
+      for(let j=0;j<24;j++){
+        const f=(age*1.54+j*.117)%1;
+        const q=w.projectPoint(-2.2+(j%2?1:-1)*(.4+f*.23),.06+f*.36,2.6+.13*Math.sin(j));
+        if(q.visible)oval(q.x*W,q.y*H,6+14*f,5+9*f,"rgba(224,219,208,"+(.22*(1-f))+")");
+      }
+    }
+    if(match||canAt!==null){
+      const y=H*.39;
       line(W*.19,y,W*.81,y,15,"#331c2ad9");line(W*.445,y,W*.555,y,15,"#ffbb36");
-      oval(W*(.5+.31*gauge()),y,7,12,"#fff");
+      oval(W*(.5+.31*(match?gauge():Math.sin((t-canAt)*3.4+1))),y,7,12,"#fff");
+      if(!match)return;
       const f=(t-match.at)/.86;
       if(match.round&&f<1&&!match.type)for(const side of [-1,1]){
         const err=(10-(side<0?match.score:match.rival))*.021;
@@ -595,7 +917,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
       line(0,0,0,77,5,"#ffe09d");c.rotate(age*28);line(-72,0,72,0,11,"#e95520");oval(0,0,8,8,"#ffe888");c.restore();
     }
   }
-  return {handle,tick,drawGrip,purchase,record,fire,trouble,hideHands:()=>item>=0&&item<5||!!match||task>=0||duet===1&&t<showUntil,
+  return {inPot:()=>!!pot,handle,tick,drawGrip,purchase,record,fire,trouble,hideHands:()=>!!pot||canAt!==null||item>=0&&item<5||!!match||task>=0||duet===1&&t<showUntil,
     dawn(){v.morning=true;v.pending=null;v.greeting=null;},snow(){interact(0,true);},
     shot(){v.lit++;save();}};
 }
