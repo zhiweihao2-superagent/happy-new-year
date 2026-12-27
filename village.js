@@ -230,6 +230,20 @@ function outingScene(w){
   }
   scraps.add(paper);
   // Revisit the doorway after the errand to see both strips and the lintel.
+  const drifts=[-2.13,-1.63,-1.13].map((x,j)=>{
+    const drift=group(root,x,0,.5+.11*Math.sin(j*2));
+    for(let k=-2;k<=2;k++){
+      part(drift,0,k%2?0xfffaff:0xe1ebfa,k*.071,.053,.1*Math.cos(k*4),.146,.108-.018*Math.abs(k),.185);
+    }
+    bake(drift);shadow(drift,0,0,.66);return drift;
+  });
+  const broom=group(root,0,0,0);
+  for(let k=-10;k<=10;k++){
+    part(broom,1,k%2?0xc68c47:0xdcb464,k*.013,.144,0,.014,.31,.025).rotation.z=k*.061;
+  }
+  part(broom,1,0x932a1f,0,.232,0,.106,.044,.058);
+  part(broom,1,0x935427,0,1,0,.031,1.51,.031);
+  bake(broom);
   const strips=group(root,-5.12,0,-13);
   ["春回大地千家暖","福到人间万事兴","新春大吉"].forEach((msg,j)=>{
     const pad=document.createElement("canvas");
@@ -276,6 +290,48 @@ function outingScene(w){
   pipe(tail,fur,.056,[[0,0,0],[0,.14,-.163],[0,.29,-.116],[0,.31,.057]]);
   part(tail,0,0xffe9c0,0,.299,.067,.056,.058,.085);
   bake(dog);bake(head);shadow(dog,0,0,1.21);
+  const cart=group(root,10,.32,-46);
+  cart.rotation.y=Math.PI/2;
+  for(const side of [-1,1]){
+    const x=.42*side;
+    pipe(cart,0x474851,.028,[[x,.032,-.84],[x,.032,.48],[x,.06,.83],[x,.22,.99],[x,.32,.87]]);
+    for(const z of [-.55,.55])part(cart,2,0x88472a,x,.18,z,.085,.3,.086);
+    pipe(cart,red,.033,[[x,.26,-.55],[x,.68,-.77],[x,1,-.95]]);
+    part(cart,2,0x964828,x,.27,0,.085,.11,1.68);
+  }
+  part(cart,2,0x64301b,0,1,-.95,.95,.079,.075);
+  for(let n=-5;n<=5;n++){
+    part(cart,2,n%2?0xc7854a:0xe1ac69,0,.35,n*.148,.99,.06,.14);
+    for(const x of [-.42,.42])part(cart,1,0x493326,x,.385,n*.148,.015,.01,.015);
+  }
+  part(cart,2,red,0,.412,-.28,.89,.06,.61);
+  bake(cart);shadow(cart,0,0,1.87);
+  let seated=false,scared=-90;
+  function push(t,riding){
+    const p=w.pos,a=p.yaw;
+    cart.visible=p.z< -30;
+    if(!riding){
+      if(seated){
+        kid.model.userData.hips.forEach(h=>h.rotation.x=0);
+        kid.g.children[1].visible=true;dog.scale.setScalar(1);
+        dog.position.set(-1.12,0,-14.9);seated=false;
+      }
+      return;
+    }
+    seated=true;cart.rotation.y=a+Math.PI;
+    const cx=p.x-1.81*Math.sin(a),cz=p.z-1.81*Math.cos(a);
+    cart.position.set(Math.max(7.4,cx),.32,Math.min(-41.92,cz));
+    function sit(g,x,y,z){
+      g.position.set(x,y,z).applyQuaternion(cart.quaternion).add(cart.position);
+      g.rotation.y=a;
+    }
+    sit(kid.g,-.19,.29,.04);kid.x=kid.g.position.x;kid.z=kid.g.position.z;
+    kid.model.userData.hips.forEach(h=>h.rotation.x=-1.34);
+    kid.g.children[1].visible=false;
+    sit(dog,.245,.42,-.07);dog.visible=true;dog.scale.set(.8,.75,.8);
+    dog.rotation.y=a+Math.sin(t*2)*.32;
+  }
+  const rescue=yardRescue(w,root,group,part,bake,pipe);
   const home=[kid.x,kid.z], started=items.map(()=>-99);
   // A small game prop tucked under the inverted pot. The lid pivots on its rim.
   const pellet=MODELS.snap();
@@ -286,19 +342,32 @@ function outingScene(w){
   let distance=0,flee=-99,coverAt=null,flight=-90,tiltAt=-99;
   const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
   return {
+    cart,
     trigger(i,t,d){if(i===1)tiltAt=t;started[i]=t;if(i===2)distance=d;if(i===5)w.crackIce(8,-44);},
     cover(t){coverAt=t;},
     flip(t){coverAt=null;flight=t;pellet.visible=false;},
 
+    rescue,
+    scare(t){scared=t;},
     flee(t){flee=t;},
-    frame(t,dt,state,clock,task,progress){
-      strips.children.forEach((m,j)=>m.visible=!!state.jobs[1]||state.pending===1||(task===1&&j<progress));
+    frame(t,dt,state,clock,task,progress,riding){
+      drifts.forEach((g,j)=>g.visible=task===0&&j>=progress);
+      broom.visible=task===0;
+      if(broom.visible){
+        broom.position.set(drifts[progress].position.x+.14*Math.sin(t*6),.096,.58);
+        broom.rotation.set(.98,-.21,-.42+.1*Math.cos(t*6));
+      }
+      strips.children.forEach((m,j)=>m.visible=task===1?j<progress:!!state.jobs[1]||state.pending===1||j<state.steps[1]);
       birds[0].visible=state.pending!==2;
       const active=clock>=245&&clock<445;
       w.village.people.forEach((n,j)=>{
         if(n!==kid&&active&&clock%36<1.8)n.talkUntil=t+.6;
       });
       const p=w.pos;
+      if(!riding){
+        const away=Math.max(0,Math.min(1,(t-scared)*1.4,(10-t+scared)/3));
+        dog.position.set(-1.12-away*2,0,-14.9-away*3);
+      }
       dog.visible=Math.hypot(p.x-dog.position.x,p.z-dog.position.z)<13;
       dog.rotation.y=Math.atan2(p.x-dog.position.x,p.z-dog.position.z);
       dog.position.y=t-started[4]<2?Math.abs(Math.sin(t*9))*.14:0;
@@ -333,7 +402,7 @@ function outingScene(w){
       can.rotation.x=a*6*Math.PI;
       tree.rotation.z=wave(3,1.5)*Math.cos(t*18)*.09;
       birds.forEach((g,j)=>{
-        const r=.6+wave(4,4)*(1.25+.12*j),b=j*1.57+.3*Math.sin(t+j);
+        const r=(state.scattered?1.17:.6)+wave(4,4)*(1.25+.12*j),b=j*1.57+.3*Math.sin(t+j);
         g.position.set(r*Math.sin(b),Math.abs(Math.sin(t*10+j))*(r-.55)*.1,r*Math.cos(b));
         g.rotation.y=b+.19*Math.sin(t*2+j);
         const run=r>.65;
@@ -351,15 +420,24 @@ function outingScene(w){
         lamp.target.position.set(p.x-6*Math.sin(p.yaw),lamp.position.y+6*Math.tan(p.pitch),p.z-6*Math.cos(p.yaw));
       }
       const running=t-flee<3,follow=state.friend||running;
-      const angle=p.yaw-.30;
+      const angle=p.yaw-.65-.18*Math.sin(t*.8);
       let x=follow?p.x-2.15*Math.sin(angle):home[0],z=follow?p.z-2.15*Math.cos(angle):home[1];
       if(running){x=p.x-1.9;z=p.z-6;}
+      else if(state.friend&&task>=0){
+        [x,z]=[[-.54,-.3],[-4.9,-11.66],[.94,-16]][task];
+        kid.talkUntil=t+.35;
+      }else if(state.friend&&t<state.watchUntil){
+        x=p.x-1.32*Math.cos(p.yaw);z=p.z+1.32*Math.sin(p.yaw);
+      }
       const k=Math.hypot(kid.x-x,kid.z-z)>8?1:1-Math.exp(-dt*3.2);
       kid.x+=(x-kid.x)*k;kid.z+=(z-kid.z)*k;
       const stride=Math.min(1,Math.hypot(x-kid.x,z-kid.z));
       kid.g.position.set(kid.x,w.groundY(kid.x,kid.z)+.054*stride*Math.abs(Math.sin(t*9)),kid.z);
       const look=running?Math.PI:Math.atan2(p.x-kid.x,p.z-kid.z);
       kid.g.rotation.y+=wrap(look-kid.g.rotation.y)*k;
+      kid.model.userData.hips.forEach((h,k)=>h.rotation.x=.38*stride*Math.sin(11*t+k*Math.PI));
+      kid.watching=state.friend?state.watchUntil:0;
+      push(t,riding);
       for(const obj of items)obj.visible=Math.hypot(obj.position.x-p.x,obj.position.z-p.z)<18;
     }
   };
@@ -367,10 +445,23 @@ function outingScene(w){
 
 function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,advance,wish,use}){
   const $=id=>document.getElementById(id),art=$("outingArt"),c=art.getContext("2d");
-  const defaults={owned:[],found:[],scolds:[],jobs:[0,0,0],loot:[0,0,0,0,0,0,0],
+  const defaults={steps:[0,0,0],upset:{},tips:[],owned:[],found:[],scolds:[],jobs:[0,0,0],loot:[0,0,0,0,0,0,0],
     hidden:0,mom:0,received:s.earned||0,spent:0,lit:0,hats:0,trouble:0,record:0};
   const v=s.outing=Object.assign(defaults,s.outing||{});
   const village=w&&w.village?outingScene(w):null;
+  const ui=w&&village?villageInteractions(w,s,v):null;
+  let context=null,riding=false,returnAt=0;
+  v.watchUntil=0;
+  function tip(id,msg){
+    if(v.tips.includes(id))return;
+    v.tips.push(id);save();toast(msg);
+  }
+  function arrive(i){
+    visit([0,7,4][i]);
+    if(i===0)w.pos.pitch=-.52;
+    if(i===1)Object.assign(w.pos,{x:-1.7,z:-13,yaw:Math.PI/2,pitch:0});
+  }
+  const skyline=village?skylineShow(w,fx):null;
   const button=(id,text,style)=>make("ny:"+id,text,style||"choice");
   const hint=msg=>"<p>"+msg+"</p>";
   const menu=(title,body)=>open(title,body+button("home","返回年味手册","mini"));
@@ -437,22 +528,59 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
       tell(age<.45?"摔炮就位":age<1.32?"铁锅倒扣中":age<2.35?"小虎：快退开！":age<3.55?"翻起来啦！":"当啷！铁锅落地");
       return;
     }
+    if(!ui)return;
+    const p=w.pos;
     if(canAt!==null||match){tell("光点进入金色区域时，点下方按钮");return;}
     if(task>=0){
-      tell(["点下方「扫雪」，扫完三处积雪","点下方按钮，依次贴上联、下联和横批","左下摇杆往前走，靠近红领巾小鸡再抱回"][task]);
+      const r=ui.route(task);
+      tell(errands[task]+" · "+progress+"/"+[3,3,1][task]+"\n"+
+        (r.far?r.text+"　推摇杆靠近，或点这里带路 ›":
+        ["点下方扫雪，还剩 "+(3-progress)+" 处","点下方「"+["贴上联","贴下联","贴横批"][progress]+"」","点下方「抱回小鸡」"][task]),r.far?"route":null);
       return;
     }
     if(item>=0||t<showUntil)return;
+    if(riding)return tell("推摇杆滑行 · 拖动画面转向\n小虎和小狗坐稳了！点这里停车 ›","ride");
+    if(w.onIce(p.x,p.z)&&Math.hypot(p.x-village.cart.position.x,p.z-village.cart.position.z)<3.2)
+      return tell("冰车 · 小虎和小狗等你呢\n点这里让他们上车，一起滑冰 ›","ride");
+    if(context&&context.kind!=="spot")return tell(...ui.describe(context));
+    if(near<0&&p.z< -41){
+      if(w.onIce(p.x,p.z))return tell("冰面有惯性 · 松开摇杆还能滑一段\n点这里去推冰车 ›","cart");
+      return tell("向右看，沿雪坡下到冰面\n点这里去找冰车 ›","cart");
+    }
+    if(near<0&&v.scattered&&v.jobs[2]!==s.day)return tell(...ui.job(2));
+    if(near<0&&v.pending!=null)return tell(...ui.job(v.pending));
+    if(near<0&&Object.keys(v.upset).length){
+      const j=+Object.keys(v.upset)[0];
+      return tell("刚才吓到"+ui.names[j]+"了，点这里去道歉 ›","find:"+j);
+    }
     if(firstStep&&near<0&&t<24){
       tell("怎么玩？  跟小虎去玩铁锅  ›","intro");return;
     }
-    const p=w.pos;
     let id=near,range=7.6;
     if(id<0){
       outingSpots.forEach(([,x,z],j)=>{
         const dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz);
         if(d<range&&(-dx*Math.sin(p.yaw)-dz*Math.cos(p.yaw))>.94*d){id=j;range=d;}
       });
+    }
+    if(near<0){
+      let candidate=-1;
+      w.village.people.forEach((n,j)=>{
+        if(ui.jobs[j]<0||v.jobs[ui.jobs[j]]===s.day)return;
+        const d=Math.hypot(n.x-p.x,n.z-p.z);
+        if(d<range&&((p.x-n.x)*Math.sin(p.yaw)+(p.z-n.z)*Math.cos(p.yaw))>.92*d){
+          candidate=j;range=d;
+        }
+      });
+      if(candidate>=0){
+        const n=w.village.people[candidate],q=w.projectPoint(n.x,1.95,n.z);
+        if(q.visible&&q.x>.08&&q.x<.92&&q.y>.31&&q.y<.73){
+          pin.hidden=false;pin.style.left=(q.x*innerWidth)+"px";pin.style.top=(q.y*innerHeight)+"px";
+          pin.textContent="！"+ui.names[candidate]+" · "+range.toFixed(1)+" 米";
+          pin.dataset.cmd="ny:approach:"+candidate;
+        }
+        return tell(ui.names[candidate]+"在招呼你，走近或点这里过去 ›","approach:"+candidate);
+      }
     }
     if(id<0)return;
     const [label,x,z]=outingSpots[id],d=Math.hypot(x-p.x,z-p.z);
@@ -463,9 +591,12 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
       pin.textContent=label+" · "+d.toFixed(1)+" 米";
       pin.dataset.cmd=id===near?"ny:touch":"ny:spot:"+id;
     }
-    if(t<noteAt)return;
+
     if(id!==near)tell("前面有"+label+"　走近或点这里前往 ›","spot:"+id);
-    else if(focus===near||!v.found.includes(near))tell(clues[near]+"　↓");
+    else if(near===4&&v.jobs[2]!==s.day)tell(...ui.job(2));
+    else if(near===0)tell("雪人 · 帮奶奶扫雪或选烟花 ›\n点下方「逗逗雪人」看帽子飞起来","snowChoices");
+    else if(near===6&&v.dug===s.day)tell("雪堆 · 今天已翻过，明天再来");
+    else tell(label+" · "+outingSpots[id][3]+" ›\n"+clues[id],"touch");
   }
   function main(){
     open("年味手册",'<div class="nyIntro">第 '+s.day+' 天 · '+phase()+'　压岁钱 '+fmt(s.money)+' 元</div>'+
@@ -475,12 +606,12 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
       button("intro","怎么玩？看引导","mini")+make("visit","去拜年领红包","red")+make("shop","买鞭炮","mini"));
   }
   function phase(){
-    return clock<110?(v.morning?"初一清晨":"除夕下午"):clock<210?"下午":clock<240?"黄昏":clock<410?"除夕夜":clock<420?"守岁倒计时":clock<570?"新年夜":"天快亮了";
+    return clock<80?(v.morning?"初一清晨":"除夕早上"):clock<130?"中午":clock<210?"下午":clock<240?"黄昏":clock<410?"除夕夜":clock<420?"守岁倒计时":clock<570?"新年夜":"天快亮了";
   }
   function visit(i){
     if(!w)return toast("请在支持 3D 的浏览器里进村");
     const [,x,z]=outingSpots[i];
-    focus=i;noteAt=0;firstStep=false;
+    riding=false;w.brake();focus=i;noteAt=0;firstStep=false;
     Object.assign(w.pos,{x,z:z+2.65,pitch:[-.16,-.44,-.44,-.03,-.39,-.47,-.36,-.08][i],yaw:0});
     close();
   }
@@ -498,7 +629,10 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
     add("found",i);
     let msg=["帽子飞了，胡萝卜也掉了！",blast?"砰！铁锅腾空了！":"叮！铁锅晃了晃","","树上的雪落下来啦","扑棱棱，小鸡跑了！","冰纹开花了","雪堆里只剩一枚松果","钟声响，全村亮灯"][i];
     let d=0;
-    if(i===0){v.hats++;if(blast)v.snowBlast=true;}
+    if(i===0){v.hats++;if(blast)v.snowBlast=true;if(v.friend)msg="小虎：哈哈，帽子飞得比你还高！";}
+    if(i===3&&w)w.village.people.forEach(n=>{
+      if(Math.hypot(n.x-x,n.z-z)<2.5)n.reactUntil=t+1.4;
+    });
     if(blast&&village){
       // One nearby secondary response without granting another discovery.
       const linked={2:3,3:2}[i];
@@ -515,6 +649,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
     }
 
     if(i===4){
+      if(blast){v.scattered=true;msg="二婶：自己惹的祸，帮我找回红领巾小鸡！";}
       for(let j=0;j<3;j++)fx.play("",.12,.035,480+j*160,260);
       fx.play("",.24,.075,310,126);
       fx.play("crack",.15,.024);
@@ -528,21 +663,31 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
   }
   function trouble(name){
     v.trouble++;add("scolds",name);
-    if(v.friend){v.friend=false;fleeAt=t;if(village)village.flee(t);toast("小虎一溜烟跑了，留下你挨批评！");}
+    if(v.friend){returnAt=t+12;v.friend=false;fleeAt=t;if(village)village.flee(t);toast("小虎一溜烟跑了，留下你挨批评！");}
     commit();
   }
   function fire(i,anchor,station){
     v.lit++;if(i===11)v.wish=true;
+    if(v.friend&&[3,7,10,11].includes(i))v.watchUntil=t+5;
     if(w&&i!==1){
       const a=anchor||[w.pos.x,0,w.pos.z];
       outingSpots.forEach(([,x,z],j)=>{
         if((j===0&&station==="snow")||Math.hypot(x-a[0],z-a[2])<1.8)interact(j,true);
       });
-      const elder=w.village.people.find(n=>n!==w.village.kid&&Math.hypot(a[0]-n.x,a[2]-n.z)<2.45);
-      if(elder){
-        elder.reactUntil=t+2.4;
-        trouble(elder.name);
-        toast(elder.name+"：离人远些，去空地上玩！"+(t-fleeAt<2?"小虎跑了":""));
+      if(Math.hypot(a[0]+1.12,a[2]+14.9)<3.2)village.scare(t);
+      let closeName="";
+      w.village.people.forEach((n,j)=>{
+        const d=Math.hypot(a[0]-n.x,a[2]-n.z);
+        if(d<10)n.talkUntil=t+1.7;
+        if(d<5)n.reactUntil=t+2.4;
+        if(d<2.45){n.backAt=t;n.away=Math.atan2(n.x-a[0],n.z-a[2]);}
+        if(d>=2.45||n===w.village.kid)return;
+        v.upset[j]=(v.upset[j]||0)+1;closeName=ui.names[j];
+        trouble(n.name);
+      });
+      if(closeName){
+        if(v.tips.includes("sorry"))toast(closeName+"：离人远些，去空地玩！");
+        else tip("sorry","吓到"+closeName+"了！走近点「道歉」。有人受伤要停下找大人。");
       }
     }
     if(v.friend&&i===1){duet=3;unlock();}
@@ -589,6 +734,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
   }
   function friends(){
     menu("邻居小虎",hint(v.friend?"「走，去树下找找，雪里可能藏着宝贝！」":"「叫我一声，我就来！」")+
+      (v.friend&&v.loot.slice(0,4).some(Boolean)?button("share","分一份零食给小虎"):"")+
       button("join",v.friend?"让小虎回家":"邀请小虎同行","red")+
       (v.friend?button("duo","一起放烟花")+button("spark","一起点仙女棒")+
       button("match:0","雪球投准赛")+button("match:1","比比谁的烟花高")+
@@ -618,6 +764,32 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
     if(sizes[action]&&(!Number.isInteger(i)||i<0||i>=sizes[action]))return;
     if(pot)return;
     switch(action){
+      case "snowChoices":{
+        const [line,key]=ui.job(0);
+        return open("院里的雪人",hint(line.split("\n")[0])+button(key,line.split("\n")[1]||"去拜年","red")+
+          make("snow","看看雪人能用的烟花")+make("close","回院子"));
+      }
+      case "go":return cmd(arg);
+      case "route":if(task>=0&&w)return arrive(task);return;
+      case "approach":case "find":{
+        if(!w||!w.village.people[i]||(action==="find"&&!v.upset[i]))return;
+        w.brake();
+        const n=w.village.people[i];
+        Object.assign(w.pos,{x:n.x,z:n.z+2,yaw:0,pitch:-.1});return;
+      }
+      case "sorry":
+        if(!v.upset[i]||!context||context.kind!=="person"||context.id!==i)return;
+        delete v.upset[i];commit();
+        return menu(ui.names[i]+"原谅你了",hint("「知道错了就好。去空地玩，离人和柴火远一点。」")+make("sky","去村口","red")+make("close","我记住了"));
+      case "bankSide":case "cart":
+        riding=false;cmd("river");
+        if(village){village.cart.position.set(10,.32,-46);village.cart.rotation.y=Math.PI/2;}
+        if(w)Object.assign(w.pos,{x:action==="cart"?7.7:2,z:-46,yaw:-Math.PI/2,pitch:-.32});
+        return;
+      case "ride":
+        if(!w||!w.onIce(w.pos.x,w.pos.z))return;
+        riding=!riding;w.brake();w.pos.pitch=-.35;
+        return toast(riding?"小虎：出发啦，慢点推！":"冰车停好了，小虎和小狗下车啦");
       case "intro":
         return menu("跟小虎逛村子",hint("① 左下摇杆走路，划动空白处转头。")+
           hint("② 寻找金色标记，点它就能到活动旁边。")+
@@ -628,7 +800,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
       case "cover":
         if(!village||near!==1||busy()||!use(0))return;
         visit(1);pot={start:t};village.cover(t);v.tutorial=true;commit();return;
-      case "home":firstStep=false;canAt=null;task=-1;match=null;item=-1;showUntil=0;return main();
+      case "home":riding=false;firstStep=false;canAt=null;task=-1;match=null;item=-1;showUntil=0;return main();
       case "spots":return menu("村里寻宝",hint("点卡片前往，再点画面下方的红色按钮。附近炮响也会触发不同反应。")+
         '<div class="nyList">'+outingSpots.map(([name],j)=>button("spot:"+j,(v.found.includes(j)?"✓ ":"")+name+"<small>"+outingSpots[j][3]+" ›</small>","nyTile")).join("")+"</div>"+
         hint("易拉罐最远 "+v.record+" 米"));
@@ -654,12 +826,15 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
       case "jobs":return jobs();
       case "job":
         item=-1;
-        if(v.pending!=null)return reward(v.pending);
+        if(v.pending!=null)return v.greeting==null?reward(v.pending):envelope(v.pending);
         if(v.jobs[i]===s.day)return toast("今天已经领过了，明天再来吧");
-        task=i;progress=0;match=null;visit([0,7,4][i]);
-        if(w&&i===1)Object.assign(w.pos,{x:-1.7,z:-13,yaw:Math.PI/2,pitch:0});
+        if(!w)return;
+        const npc=[2,5,3][i];
+        if(v.upset[npc]){close();return handle("find",npc);}
+        task=i;progress=v.steps[i];match=null;canAt=null;firstStep=false;arrive(i);
+
         if(w&&i===2)Object.assign(w.pos,{x:.35,z:-11.8,yaw:-.37,pitch:-.23});
-        return toast(["点扫帚，把三处积雪扫掉","按顺序贴上联、下联和横批","找戴红领巾的小鸡，靠近后抱起来"][i]);
+        return;
       case "bless":
         if(v.pending==null)return;
         v.greeting=i;v.hello=i;commit();return envelope(v.pending);
@@ -669,7 +844,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
         pay(amount);record(amount);s.earned=round(s.earned+amount);v.jobs[i]=s.day;
         v.pending=null;v.greeting=null;commit();fx.play("",.36,.08,550,1150);
         return menu("收到 "+amount+" 元红包",hint(["好孩子，过年好！","福气来啦，祝你快快长大！"][v.hello||0])+
-          hint("妈妈：「压岁钱先给妈妈保管？」")+button("bank","看看怎么保管")+button("jobs","接着帮忙"));
+          hint("小虎：走，去老周那儿买炮！")+make("stall","去鞭炮摊","red")+make("close","我再逛逛","mini")+hint("妈妈：「压岁钱先给妈妈保管？」")+button("bank","看看怎么保管")+button("jobs","接着帮忙"));
       }
       case "bank":return bank();
       case "hide":case "mom":{
@@ -677,6 +852,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
         const n=action==="hide"?Math.min(s.money,10):Math.ceil(s.money*5)/10;
         const k=action==="hide"?"hidden":"mom";
         pay(-n);v[k]=round(v[k]+n);if(k==="hidden")v.saved=true;
+        if(k==="mom")tip("mom","妈妈替你保管的钱，可以点「向妈妈取回」");
         commit();return bank();
       }
       case "take":case "back":{
@@ -684,7 +860,12 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
         pay(v[k]);v[k]=0;commit();return bank();
       }
       case "friend":return friends();
-      case "join":v.friend=!v.friend;lastHint=t;commit();close();return toast(v.friend?"小虎：走呀，我跟着你！":"小虎回村口了");
+      case "share":{
+        const k=v.loot.slice(0,4).findIndex(x=>x>0);
+        if(k<0||!v.friend)return;
+        v.loot[k]--;commit();close();return toast("小虎：谢谢你的"+goods[k]+"！走，我带你去找宝贝。");
+      }
+      case "join":returnAt=0;v.friend=!v.friend;lastHint=t;commit();close();return toast(v.friend?"小虎：走呀，我跟着你！":"小虎回村口了");
       case "tip":if(v.friend)return visit(6);return;
       case "duo":case "spark":case "heart":
         if(!v.friend||action==="heart"&&!v.duet)return;
@@ -710,7 +891,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
     }
   }
   function reward(i){
-    menu("给长辈拜个年",hint(errands[i]+" · 已完成")+button("bless:0","祝您身体健康，万事如意！")+button("bless:1","福星高照，岁岁平安！"));
+    menu("给长辈拜个年",hint(errands[i]+" · 已完成，选一句吉祥话，再点红包上的「拆」")+button("bless:0","祝您身体健康，万事如意！")+button("bless:1","福星高照，岁岁平安！"));
   }
   function work(){
     if(w){
@@ -718,9 +899,10 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
       if(Math.hypot(w.pos.x-x,w.pos.z-z)>(task===1?5:3.3))
         return toast(task===2?"沿街往鞭炮摊走，找戴红领巾的小鸡":"走回任务地点再帮忙吧");
     }
-    progress++;fx.play("crack",.12,.042);
+    progress++;v.steps[task]=progress;fx.play("crack",.12,.042);
     if(task===0)effect(0,-1.6,-.4,"#ffffff");
-    if(progress<[3,3,1][task])return;
+    if(progress<[3,3,1][task])return save();
+    v.steps[task]=0;if(task===2)v.scattered=false;
     v.pending=task;task=-1;commit();reward(v.pending);
   }
   const gauge=()=>Math.sin((t-match.at)*3.6+1.25);
@@ -740,10 +922,20 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
   function tick(now,dt){
     t=now;clock=s.clockT%600;
     const field=$("veil").hidden;
+    if(skyline)skyline(t,clock,!field);
     if(pot)potTick();
-    if(village)village.frame(t,dt,v,clock,task,progress);
+    if(riding&&!w.onIce(w.pos.x,w.pos.z))riding=false;
+    if(village){
+      w.meal(clock>=80&&clock<130);
+      village.frame(t,dt,v,clock,task,progress,riding);
+      village.rescue.frame(t,s.wood);
+    }
     const phaseName=phase();
     if(phaseName!==lastPhase){
+      if(lastPhase&&field&&!busy()&&task<0&&!riding){
+        const msg={"中午":"炊烟起来啦，妈妈喊你回家吃饺子","下午":"小虎：走，去河边滑冰！","黄昏":"家家户户点灯了，去村口看烟花吧","除夕夜":"远处响起了鞭炮声","天快亮了":"天快亮了，回家看看今天的收获吧"}[phaseName];
+        if(msg)toast(msg);
+      }
       lastPhase=phaseName;
       if(clock>=420&&clock<440&&v.celebrated!==Math.floor(s.clockT/600)){
         v.celebrated=Math.floor(s.clockT/600);commit();
@@ -753,9 +945,18 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
     const banner=$("nyClock");
     banner.hidden=!field||!(countdown||midnight);
     if(!banner.hidden)banner.textContent=countdown?"除夕 · "+Math.ceil(420-clock):"新年快乐 · 岁岁平安";
-    if(!field){guide.hidden=pin.hidden=art.hidden=true;return;}
+    if(!field){$("game").classList.remove("guided");guide.hidden=pin.hidden=art.hidden=true;return;}
     art.hidden=false;
-    if(v.friend&&!busy()&&t-lastHint>48){lastHint=t;toast("小虎：去"+outingSpots[(v.found.length+3)%8][0]+"那儿看看吧！");}
+    if(returnAt&&t>returnAt){returnAt=0;v.friend=true;commit();toast("小虎：嘿嘿，没事了吧？咱们接着玩！");}
+    if(!busy()&&ui&&t>4&&task<0&&!riding&&!match){
+      if(!s.money&&!v.tips.includes("money"))tip("money","压岁钱花光了？找长辈拜年或帮忙吧");
+      else if(clock>390&&clock<410)tip("eve","快到零点啦，留一份烟花给新年吧");
+      else if(w.onIce(w.pos.x,w.pos.z))tip("ice","松开摇杆还能滑一段，反方向推能减速");
+      else if(context&&context.kind==="person")tip("meet","点上方提示接任务，随时能回来继续");
+      else if(context&&context.kind==="dog")tip("dog","小狗怕响，离它远一点再玩");
+      else if(context&&context.kind==="door"&&context.id.kind==="cafe")tip("cafe","玩得太久，妈妈会来找你！");
+    }
+    if(v.friend&&!busy()&&task<0&&!riding&&t-lastHint>48){lastHint=t;toast(s.money===0?"小虎：去找长辈拜年吧！":"小虎：去"+outingSpots[(v.found.length+3)%8][0]+"那儿看看吧！");}
     near=-1;
     if(w){
       const p=w.pos;
@@ -769,30 +970,30 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
       const m=match;match=null;
       menu(m.me===m.other?"打成平手":m.me>m.other?"你赢啦！":"小虎赢啦！",hint("三局合计 · 你 "+m.me+"　小虎 "+m.other)+button("match:"+m.type,"再来一局"));return;
     }
+    if(focus!==near)focus=-1;
+    context=ui&&!busy()&&!pot&&!match&&task<0&&!riding&&item<0&&canAt===null?ui.choose(near,focus):null;
+    if(context)near=context.kind==="spot"?context.id:-1;
+    if(context&&context.kind==="person"){
+      const n=w.village.people[context.id];
+      n.faceUntil=t+.4;n.talkUntil=t+.45;
+    }
     if(near!==2)canAt=null;
     guideFrame(countdown||midnight);
+    $("game").classList.toggle("guided",!guide.hidden&&(!!context||task>=0||riding||!!match));
     $("game").classList.toggle("nearActivity",!pin.hidden||!!pot||(near>0&&t<noteAt));
     const touch=$("nyTouch"),job=canAt!==null||task>=0||!!match||item===3&&v.bites;
     $("nyCancel").hidden=!job||busy();
-    touch.hidden=!!pot||busy()||(!job&&near<0)||!!(match&&match.end);
+    touch.hidden=riding||!!pot||busy()||(!job&&near<0)||!!(match&&match.end);
     if(!touch.hidden)touch.textContent=canAt!==null?"现在踢！":match?(match.type?"升空":"扔雪球")+" · "+(match.round+1)+"/3":
       task===0?"扫雪 · "+progress+"/3":task===1?["贴上联","贴下联","贴横批"][progress]:
       task===2?(w&&Math.hypot(w.pos.x-2,w.pos.z+16)>3.3?"往小鸡靠近":"抱回小鸡"):item===3&&v.bites?"吃一颗 · "+v.bites:outingSpots[near][3];
-    if(w&&clock>=260&&clock<410&&t-burstAt>12&&t>=showUntil){
-      burstAt=t;duet=2;showUntil=t+1.6;
-    }
-    if(midnight||t<showUntil){
-      const delay=midnight ? .49 : .82;
-      if(t-burstAt>delay){
-        burstAt=t;
-        if(duet===2&&!midnight){
-          fx.festival(false,.28,.29);
-          fx.festival(false,.72,.22);
-        }else{
-        const special=duet===3&&!midnight;
-        fx.festival(special,Math.random()*.56+.22,.18+Math.random()*.24);
-        }
-      }
+    // Keep the foreground layer exclusively for player-triggered duets.
+    if(t<showUntil&&t-burstAt>.82){
+      burstAt=t;
+      if(duet===2){
+        fx.festival(false,.28,.29);
+        fx.festival(false,.72,.22);
+      }else fx.festival(duet===3,Math.random()*.56+.22,.18+Math.random()*.24);
     }
     paint();
   }
@@ -855,12 +1056,6 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
         c.fillText("咯咯哒！",q.x*W,q.y*H-3);
       }
     }
-    if(task===0){
-      for(let j=progress;j<3;j++)oval(W*(.25+.22*j),H*.61,43,14,"#f1faff");
-      let x=W*(.23+.22*progress)+Math.sin(t*6)*34;
-      line(x,H*.62,x+134,H*.94,8,"#af602f");
-      for(let j=-6;j<=6;j++)line(x,H*.62,x+j*5,H*.56,4,"#ffca71");
-    }
     if(task===1&&!w){
       c.textAlign="center";c.font="bold 18px serif";
       for(let j=0;j<2;j++){
@@ -917,7 +1112,130 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
       line(0,0,0,77,5,"#ffe09d");c.rotate(age*28);line(-72,0,72,0,11,"#e95520");oval(0,0,8,8,"#ffe888");c.restore();
     }
   }
-  return {inPot:()=>!!pot,handle,tick,drawGrip,purchase,record,fire,trouble,hideHands:()=>!!pot||canAt!==null||item>=0&&item<5||!!match||task>=0||duet===1&&t<showUntil,
-    dawn(){v.morning=true;v.pending=null;v.greeting=null;},snow(){interact(0,true);},
+  return {rescue(){if(village)village.rescue.begin(t);},talk(){
+      if(!context||context.kind!=="person"||task>=0)return false;
+      const [line,key]=ui.describe(context);
+      open(ui.names[context.id],hint(line.split("\n")[0])+button(key,line.split("\n")[1]||"好，我知道了","red")+make("close","再逛逛"));
+      return true;
+    },angry(name){return ui&&v.upset[ui.names.indexOf(name)]>=2;},
+    inPot:()=>!!pot,handle,tick,drawGrip,purchase,record,fire,trouble,hideHands:()=>riding||!!pot||canAt!==null||item>=0&&item<5||!!match||task>=0||duet===1&&t<showUntil,
+    dawn(){task=-1;v.steps=[0,0,0];v.upset={};v.scattered=false;v.morning=true;v.pending=null;v.greeting=null;},snow(){interact(0,true);},
     shot(){v.lit++;save();}};
+}
+
+// Neighbouring courtyards. No screen-space launches, camera kick or local flash.
+function skylineShow(w,fx){
+  const T=THREE,capacity=4800,geometry=new T.BufferGeometry();
+  const xyz=new T.BufferAttribute(new Float32Array(3*capacity),3);
+  const light=new T.BufferAttribute(new Float32Array(4*capacity),4);
+  geometry.setAttribute("position",xyz);
+  geometry.setAttribute("radiance",light);
+  const material=new T.ShaderMaterial({
+    transparent:true,depthWrite:false,depthTest:true,blending:T.AdditiveBlending,
+    uniforms:{scale:{value:1}},
+    vertexShader:`attribute vec4 radiance;uniform float scale;varying vec3 rgb;
+    void main(){
+      vec4 eye=modelViewMatrix*vec4(position,1.);
+      gl_Position=projectionMatrix*eye;
+      gl_PointSize=clamp(radiance.w*scale/max(1.,-eye.z),1.4,108.);
+      rgb=radiance.rgb;
+    }`,
+    fragmentShader:`varying vec3 rgb;
+    void main(){
+      vec2 p=gl_PointCoord-.5;
+      float r=dot(p,p);
+      gl_FragColor=vec4(rgb,(exp(-38.*r)+.16*exp(-12.*r))*(1.-smoothstep(.16,.25,r)));
+    }`
+  });
+  const sky=new T.Points(geometry,material);
+  sky.frustumCulled=false;sky.renderOrder=-2;sky.visible=false;
+  w.village.scene.add(sky);
+  const palette=[[1,.45,.095],[1,.12,.09],[1,.77,.32],[.32,.84,1],[1,.27,.53],[.26,1,.63]];
+  const shells=[],echoes=[],random=Math.random;
+  let count=0,next=0,phase=-1,crackle=0,brightness=1;
+  function dot(x,y,z,color,power,size){
+    if(count>=capacity||power<=0)return;
+    xyz.setXYZ(count,x,y,z);
+    const f=power*brightness;
+    light.setXYZW(count++,color[0]*f,color[1]*f,color[2]*f,size);
+  }
+  function launch(t,angle,range,height,kind,delay){
+    // Freeze each launch in world coordinates, even if the player turns away.
+    const p=w.pos,x=p.x-Math.sin(angle)*range,z=p.z-Math.cos(angle)*range;
+    const rise=1.04+random()*.61;
+    const stars=[],n=kind===2?42:56;
+    for(let j=0;j<n;j++){
+      const a=j*2.39996,dy=1-2*(j+.5)/n,r=Math.sqrt(1-dy*dy);
+      stars.push([r*Math.cos(a),dy,r*Math.sin(a),.78+random()*.22,.75+random()*.42]);
+    }
+    shells.push({x,z,top:height,kind,stars,rise,born:t+delay,
+      drift:random()*3-1.5,radius:3.6+random()*3.2,color:palette[Math.floor(random()*palette.length)]});
+    echoes.push([t+delay+rise+range/343,range]);
+  }
+  return function(t,clock,pause){
+    const mode=clock>=420&&clock<432?3:clock>=240&&clock<570?2:clock>=210&&clock<580?1:0;
+    if(pause||mode!==phase){
+      phase=mode;next=t+.28;crackle=t+2.1;
+      if(pause){shells.length=echoes.length=0;sky.visible=false;return;}
+    }
+    if(t>=next){
+      const busy=mode===3;
+      const angle=w.pos.yaw+(random()-.5)*(busy ? .83 : .63);
+      const range=76+random()*32,high=range*(.295+random()*.2);
+      const kind=Math.floor(random()*3);
+      launch(t,angle,range,high,kind,0);
+      if(busy||random()<.32)launch(t,angle+.09,range+3,high-4,(kind+1)%3,.34);
+      if(busy)launch(t,angle+(angle>w.pos.yaw?-.42:.42),range-9,high+3,2,.19);
+      next=t+[17,6,3.1,.88][mode]+random()*[16,4,3,.44][mode];
+    }
+    if(t>=crackle){
+      crackle=t+(mode===3?1.8:5+random()*11);
+      for(let k=0;k<5;k++)echoes.push([t+k*.14+random()*.08,0]);
+    }
+    for(let i=echoes.length-1;i>=0;i--){
+      const [due,d]=echoes[i];if(t<due)continue;
+      echoes.splice(i,1);
+      if(d){fx.play("distant",.82,3.5/d);fx.play("",.36,1.05/d,94,41);}
+      else fx.play("distantPop",.16,.018+random()*.017);
+    }
+    brightness=[.47,.74,.94,.96][mode];
+    count=0;
+    material.uniforms.scale.value=Math.min(innerHeight,1180)*Math.min(devicePixelRatio,1.45)*.58;
+    for(let i=shells.length-1;i>=0;i--){
+      const s=shells[i],age=t-s.born,burst=age-s.rise;
+      if(age<0)continue;
+      if(burst>2.65){shells.splice(i,1);continue;}
+      const gold=palette[2];
+      for(let j=0;j<22;j++){
+        const f=(age-j*.015)/s.rise;
+        if(f<0||f>1)continue;
+        const y=2+(s.top-2)*f*(1.57-.57*f);
+        dot(s.x+s.drift*(1-f)+Math.sin(j*8)*.038,y,s.z,gold,(1-j/22)*.82,j? .35:.72);
+      }
+      if(burst<0)continue;
+      dot(s.x,s.top,s.z,s.color,.36*Math.exp(-burst*4),13);
+      dot(s.x,s.top,s.z,gold,1.3*Math.exp(-burst*11),2.8);
+      const willow=s.kind===2;
+      for(let j=0;j<s.stars.length;j++){
+        const [dx,dy,dz,speed,life]=s.stars[j],shell=s.radius*speed;
+        const color=j%7===0?gold:s.color;
+        const duration=life*(willow?2.18:1.49);
+        if(burst>duration+.33)continue;
+        for(let k=0;k<(willow?8:4);k++){
+          const a=burst-k*(willow ? .048 : .025);
+          if(a<=0||a>duration)continue;
+          const r=shell*(1-Math.exp(-a*2.7));
+          const fall=(willow?2.8:1.6)*a*a;
+          const x=s.x+dx*r+.46*a,y=s.top+dy*r-fall,z=s.z+dz*r;
+          const fade=Math.min(1,(duration-a)*2)*Math.exp(-k*.42);
+          const twinkle=.79+.21*Math.cos(a*31+j);
+          dot(x,y,z,color,fade*twinkle,k ? .32 : .58);
+          if(!k&&j%3===0)dot(x,y,z,color,fade*.22,1.36);
+        }
+      }
+    }
+    sky.visible=count>0;
+    geometry.setDrawRange(0,count);
+    if(count){xyz.needsUpdate=true;light.needsUpdate=true;}
+  };
 }

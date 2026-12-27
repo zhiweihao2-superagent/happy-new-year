@@ -904,20 +904,60 @@ function buildVillage(host) {
   // ---- 黑网吧：村口东侧、自家这边小路过去（第九轮）----
   (function cafe() {
     const x = 8, z = -26;
-    house(x, z, -Math.PI / 2);
-    // 招牌：蓝底白字「网吧」+ 红灯笼
-    const signTex = canvas(512, (c, n) => {
-      c.fillStyle = "#123a7a"; c.fillRect(0, 0, n, n / 2);
-      c.strokeStyle = "#f4c95a"; c.lineWidth = 10;
-      c.strokeRect(14, 14, n - 28, n / 2 - 28);
-      c.fillStyle = "#fff"; c.textAlign = "center"; c.textBaseline = "middle";
-      c.font = "bold 150px serif"; c.fillText("网 吧", n / 2, n / 4 + 6);
-      c.fillStyle = "#0d2a5c"; c.fillRect(0, n / 2, n, n / 2);
+    // The houses at -21 and -31 leave a three-metre bay between their walls.
+    const face=-Math.PI/2;
+    box(x,1.5,z,4,3,2.98,white,0,0,0,wallMat);
+    block(x,z,4,2.98);
+    shade(5.9,z,3.4,3);
+    box(5.92,.09,z,.44,.18,2.48,0x655956);
+    box(5.92,1.36,z,.13,2.44,2.56,0x302326);
+    // Split plank doors, rubbed paint, iron straps and two ring pulls.
+    const boards=canvas(768,(c,n)=>{
+      let seed=26;
+      const random=()=>((seed=seed*16807%2147483647)/2147483647);
+      c.fillStyle="#291912";c.fillRect(0,0,n,n);
+      for(let i=0;i<12;i++){
+        const x=i*64;
+        const g=c.createLinearGradient(0,0,0,n);
+        g.addColorStop(0,"#39251e");g.addColorStop(.32,["#794634","#66392c","#71402f"][i%3]);
+        g.addColorStop(.82,"#593124");g.addColorStop(1,"#957057");
+        c.fillStyle=g;c.fillRect(x+2,0,60,n);
+        for(let j=0;j<220;j++){
+          c.fillStyle=j%3?"#27130926":"#ffcf9129";
+          c.fillRect(x+2+random()*58,random()*n,random()*2,random()*130);
+        }
+        c.fillStyle="#c790624d";c.fillRect(x+2,0,2,n);
+      }
+      for(const x of [192,576]){
+        c.save();c.translate(x,274);c.rotate(Math.PI/4+(random()-.5)*.14);
+        c.fillStyle="#ad2619";c.fillRect(-77,-77,154,154);c.rotate(-Math.PI/4);
+        c.font="bold 119px serif";c.textAlign="center";c.fillStyle="#321913";c.fillText("福",0,40);c.restore();
+      }
     });
-    put(plane, x - 2.12, 2.95, z, 3.4, 1.7, 1, white, 0, -Math.PI / 2, 0,
-      regTint(new T.MeshBasicMaterial({ map: signTex, vertexColors: true }), 0.9));
-    lantern(x - 2.5, 2.3, z - 1.6, 0.24);
-    lantern(x - 2.5, 2.3, z + 1.6, 0.24);
+    put(plane,5.84,1.35,z,2.29,2.29,1,white,0,face,0,
+      regTint(new T.MeshBasicMaterial({map:boards,vertexColors:true}),.91));
+    box(5.82,1.35,z,.06,2.31,.026,0x211919);
+    const ring=new T.TorusGeometry(.075,.013,6,20);
+    for(const side of [-1,1]){
+      box(5.81,1.35,z+side*1.16,.14,2.38,.103,0x452c22);
+      for(const y of [.52,2.12]){
+        box(5.8,y,z+side*.91,.06,.085,.49,0x302b29);
+        for(const d of [.72,.96,1.08])box(5.76,y,z+side*d,.026,.028,.028,0x917762);
+      }
+      box(5.795,1.22,z+side*.13,.09,.16,.108,0x322924);
+      put(ring,5.73,1.16,z+side*.13,1,1,1,0xbb9062,0,face,0);
+    }
+    box(5.81,2.5,z,.16,.128,2.48,0x492c20);
+    const plaque=canvas(512,(c,n)=>{
+      c.fillStyle="#d1bc91";c.fillRect(0,0,n,n);
+      c.strokeStyle="#563928";c.lineWidth=10;c.strokeRect(12,12,488,488);
+      c.scale(1,4);c.font="bold 94px serif";c.textAlign="center";
+      c.fillStyle="#422e25";c.fillText("电脑维修",256,96);
+    });
+    box(5.67,2.84,z,.78,.56,2.97,0x47342b);
+    box(5.61,3.15,z,.95,.105,3.07,white,0,0,0,snowMat);
+    put(plane,5.26,2.83,z,1.43,.36,1,white,0,face,0,
+      regTint(new T.MeshBasicMaterial({map:plaque,vertexColors:true}),.9));
     lightPool(x - 3.4, z, 3, 4);
     // 小路：从村街东侧踩实的雪路通到网吧门口，两侧雪堆+脚印
     for (let i = 0; i < 26; i++) {
@@ -943,18 +983,11 @@ function buildVillage(host) {
     // 现统一为一张高度场：坡道+坡顶雪原+河边空地同图同色温同密度，
     // 高差处（平台南缘、空地、冰面西/南缘）全部平滑斜坡过渡。
     {
-      const smooth = (t) => { t = Math.max(0, Math.min(1, t));
-        return t * t * (3 - 2 * t); };
-      const plateau = (x) => x < 3 ? 1.2
-        : x < 6 ? 1.2 - (x - 3) / 3 * 0.08
-        : x < 6.6 ? 1.12 - (x - 6) / 0.6 * 0.1 : 1.02;
-      const hAt = (x, z) => {
-        const ax = Math.abs(x);
-        const fall = smooth(1 - Math.max(0, ax - 2.2) / 5.3);
-        if (z >= -41) return gy(z) * fall;          // 坡道及两侧斜坡
-        // 坡顶：从坡道侧高平滑爬升到上层地坪（3.2m 斜坡衔接）
-        const edge = 1.2 * fall;
-        return edge + (plateau(x) - edge) * smooth((-41 - z) / 3.2);
+      const hAt = (x,z) => {
+        if(z<=-41)return groundY(x,z)-(x>=6.6?.055:0);
+        const u=Math.min(1,Math.max(0,(-z-37)/4));
+        const edge=groundY(x,-41);
+        return gy(z)*(1-u)+u*u*edge;
       };
       const X0 = -28, X1 = 16, Z0 = -64, Z1 = -35.2, NX = 110, NZ = 72;
       const posA = [], uvA = [], colA = [], idxA = [];
@@ -991,12 +1024,12 @@ function buildVillage(host) {
         regTint(new T.MeshBasicMaterial({
           map: realTex("river", 10, 6), side: T.DoubleSide }), 0.95));
       ice.rotation.x = -Math.PI / 2;
-      ice.position.set(26.3, 1.02, -52.45);
+      ice.position.set(26.3, .32, -52.45);
       scene.add(ice);
       const skirtPos = [], skirtUv = [], skirtIdx = [];
       for (let i = 0; i <= 24; i++) {
         const x = 6.6 + i * 0.85;
-        skirtPos.push(x, 1.02, -40.9, x, 0.0, -38.2);
+        skirtPos.push(x, .32, -40.9, x, 0.0, -38.2);
         skirtUv.push(x / 4, 0, x / 4, 0.7);
         if (i < 24) { const a = i * 2;
           skirtIdx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
@@ -1022,9 +1055,17 @@ function buildVillage(host) {
       lantern(sd * 2.3, 2.5, -40.6, 0.23);
       cyl(sd * 2.3, 1.95, -40.6, 0.05, 1.6, 0.05, white, 0, 0, 0, woodMat);
     }
+    // Irregular snow banks break up the straight edge of the ice plane.
+    for(let i=0;i<39;i++){
+      const x=6.8+i*.99;
+      for(const z of [-40.55,-63.8]){
+        ball(x,.31,z+.24*Math.cos(i*1.73),.98,.18+.12*Math.sin(i*2),.73,
+          i%3?0xd6e3f4:0xb3c6d8,0,i*.6,0,snowMat);
+      }
+    }
     // 冰面自然雪痕/冰裂细纹（无红黄线）
     for (let i = 0; i < 60; i++)
-      box(7 + rand() * 36, 1.028, -63 + rand() * 21,
+      box(7 + rand() * 36, .328, -63 + rand() * 21,
         0.8 + rand() * 2.6, 0.008, 0.03 + rand() * 0.05,
         i % 3 ? 0xe8f0fa : 0x9db4d4, 0, rand() * 3, 0, lit);
     for (let i = 0; i < 26; i++) // 平台脚印（静态雪痕）
@@ -1035,7 +1076,7 @@ function buildVillage(host) {
       ball(-6.2 + j * 1.05, 1.18, -40.85, 0.72, 0.24, 0.55,
         j % 2 ? 0xa7b8d2 : 0xc3cfe2, 0, j * 1.7, 0, snowMat);
     for (let j = 0; j < 10; j++)
-      ball(6.25, 1.1, -41.6 - j * 1.12, 0.5, 0.2, 0.62,
+      if(j<2||j>6)ball(6.25, .36, -41.6 - j * 1.12, 0.5, 0.2, 0.62,
         j % 2 ? 0xb4c2da : 0xa7b8d2, 0, j, 0, snowMat);
     // 路西侧封死：立体栅栏+雪堆，挂牌
     for (let fz of [-42.6, -45.1, -47.6, -50.1])
@@ -1047,11 +1088,13 @@ function buildVillage(host) {
       new T.MeshBasicMaterial({ map: sign("封路", 256), vertexColors: true }));
     // 河边空地道具：芦苇、雪橇、柴垛、灯笼杆
     for (let j = 0; j < 7; j++)
-      prop("reeds", 6.05, -42.2 - j * 1.55, 1.25, null, 1.05);
-    block(4.4, -43.2, 1.1, 0.7);
-    prop("sled", 4.4, -43.2, 0.72, null, 1.12);
+      if(j<2||j>4)prop("reeds", 6.05, -42.2 - j * 1.55, 1.25, null, .38);
+    for(let i=0;i<14;i++){
+      const x=2.5+.28*i;
+      ball(x,groundY(x,-46)+.02,-46+(i%2?.11:-.11),.16,.012,.08,0x9daec5);
+    }
     prop("wood", 3.6, -49.6, 1.05, null, 1.12);
-    for (const [lx, lz] of [[3.2, -42.2], [5.6, -47.5], [3.4, -51]]) {
+    for (const [lx, lz] of [[3.2, -42.2], [3.46, -47.5], [3.4, -51]]) {
       cyl(lx, 2.05, lz, 0.05, 1.9, 0.05, white, 0, 0, 0, woodMat);
       lantern(lx, 3.15, lz, 0.24);
     }
@@ -1204,7 +1247,7 @@ function buildVillage(host) {
     { id: "li", name: "李叔家", x: 5.7, z: -21, kind: "guest", host: "李叔" },
     { id: "sun", name: "孙爷爷家", x: -5.7, z: -31, kind: "guest", host: "孙爷爷" },
     { id: "zhou", name: "周婶家", x: 5.7, z: -31, kind: "guest", host: "周婶" },
-    { id: "cafe", name: "黑网吧", x: 5.7, z: -26, kind: "cafe" },
+    { id: "cafe", name: "黑网吧", x: 4.32, z: -26, kind: "cafe" },
     { id: "stall", name: "鞭炮摊", x: 2.55, z: -19.3, kind: "stall" },
   ];
   const pos = { x: 0, z: 5.8, yaw: 0, pitch: -0.045 },
@@ -1441,13 +1484,11 @@ function buildVillage(host) {
       const t = (-36.8 - z) / 4.2;
       return 1.2 * t * t * (3 - 2 * t);
     }
-    if (x < 3) return 1.2;
-    if (x < 6) return 1.2 - (x - 3) / 3 * 0.08; // 河边空地
-    if (x < 6.6) return 1.12 - (x - 6) / 0.6 * 0.1; // 下冰面
-    return 1.02;
+    const u=Math.max(0,Math.min(1,(x-3.6)/3));
+    return 1.2-.88*u*u*(3-2*u);
   }
   function onIce(x, z) {
-    return x > 6.3 && x < 15.2 && z < -40.9 && z > -52.2;
+    return x > 6.6 && x < 15.2 && z < -40.9 && z > -52.2;
   }
   function can(x, z) {
     const zone =
@@ -1465,7 +1506,8 @@ function buildVillage(host) {
     const m = Math.hypot(ix, iz), inv = m > 1 ? 1 / m : 1;
     ix *= inv; iz *= inv;
     const ice = onIce(pos.x, pos.z);
-    const k = ice ? 0.35 : 6, acc = ice ? 3.2 : 24;
+    const k = ice ? .65 : 6, acc = ice ? 3.2 : 24;
+    if(pos.x>3.6&&pos.x<6.6&&pos.z< -41&&ix>0)vel.x+=dt*4;
     const damp = Math.exp(-k * dt);
     vel.x = (vel.x + ix * acc * dt) * damp;
     vel.z = (vel.z + iz * acc * dt) * damp;
@@ -1827,6 +1869,7 @@ function buildVillage(host) {
     prev.kick = kick; prev.flash = flash.intensity; prev.time = time;
     return true;
   }
+  let mealTime=false;
   function render(time, bounce, seconds) {
     worldTime = time;
     if (!shouldRender(time, bounce)) return false;
@@ -1867,11 +1910,22 @@ function buildVillage(host) {
     hat.rotation.z=bounce*2.3;
     for (const npc of people) {
       const reacting = time < npc.reactUntil;
+      if(npc.backAt!=null&&npc!==people[1]){
+        const a=time-npc.backAt,d=.34*Math.min(1,a*5,Math.max(0,2.4-a));
+        npc.g.position.x=npc.x+d*Math.sin(npc.away);npc.g.position.z=npc.z+d*Math.cos(npc.away);
+        if(a>=2.4)npc.backAt=null;
+      }
       const dx=pos.x-npc.x,dz=pos.z-npc.z;
       npc.g.visible = dx*dx+dz*dz < 23*23 && dx*Math.sin(pos.yaw)+dz*Math.cos(pos.yaw)>-1;
       if (npc.g.visible) {
+        const turn=npc.faceUntil>time&&npc!==people[1];
+        if(turn){
+          const diff=Math.atan2(dx,dz)-npc.g.rotation.y;
+          npc.g.rotation.y+=Math.atan2(Math.sin(diff),Math.cos(diff))*Math.min(1,seconds*4);
+        }
         const angle=Math.atan2(dx,dz)-npc.g.rotation.y;
         npc.model.userData.sweep(time,Math.atan2(Math.sin(angle),Math.cos(angle)),time<npc.talkUntil,reacting);
+        if(npc.watching>time)npc.model.userData.head.rotation.x=-.5;
       }
     }
     for (const sp of smoke) {
@@ -1879,7 +1933,7 @@ function buildVillage(host) {
       sp.position.set(sp.userData.x + t * 1.5, 5.45 + t * 2.6, sp.userData.z + t * 0.5);
       const sc = 0.55 + t * 1.9;
       sp.scale.set(sc, sc, 1);
-      sp.material.opacity = 0.3 * (1 - t) * Math.min(1, t * 6);
+      sp.material.opacity = (mealTime?.58:.3) * (1 - t) * Math.min(1, t * 6);
     }
     for (const f of footPool) {
       if (!f || !f.visible) continue;
@@ -1923,7 +1977,7 @@ function buildVillage(host) {
     return "";
   }
   return {
-    village:{scene,people,kid:people[1],hat,nose:snowFigure.children[0].userData.nose},
+    village:{scene,people,fade,kid:people[1],hat,nose:snowFigure.children[0].userData.nose},
     pos,
     setNight(k) {
       const v = Math.max(0, Math.min(1, k));
@@ -1956,7 +2010,7 @@ function buildVillage(host) {
       return { x: pos.x, y: groundY(pos.x, pos.z) + 1.55, z: pos.z,
         yaw: pos.yaw, pitch: pos.pitch };
     },
-    groundY, onIce,
+    meal(on){mealTime=on;},groundY, onIce, brake(){vel.x=vel.z=0;},
     crackIce(x, z) {
       if (!onIce(x, z)) return false;
       const tex = canvas(256, (c, n) => {
@@ -1988,7 +2042,7 @@ function buildVillage(host) {
           depthWrite: false }));
       mesh.rotation.x = -Math.PI / 2;
       mesh.rotation.z = rand() * 6.28;
-      mesh.position.set(x, 1.045, z);
+      mesh.position.set(x, .345, z);
       scene.add(mesh);
       cracks.push(mesh);
       if (cracks.length > 14) scene.remove(cracks.shift());
@@ -2039,13 +2093,14 @@ function buildVillage(host) {
       best.talkUntil=worldTime+3;
       return best.name+"：「"+best.greeting+"」";
     },
-    react() {
+    react(source) {
       let best = null, bd = 10;
       for (const npc of people) {
-        const dist = Math.hypot(pos.x - npc.x, pos.z - npc.z);
+        const dist = Math.hypot((source||pos).x - npc.x, (source||pos).z - npc.z);
         if (dist < bd) { bd = dist; best = npc; }
       }
       if (!best) return null;
+      if(bd>5){best.talkUntil=worldTime+1.5;return null;}
       best.reactUntil = worldTime + 2.3;
       const line = best.lines[best.lineAt++ % best.lines.length];
       return { name: best.name, line };
