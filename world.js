@@ -39,7 +39,7 @@ function buildVillage(host) {
     }),
   );
   scene.add(sky);
-  let prev = null; // 纹理回调可能先于下方声明执行
+  let prev = null, worldTime = 0; // 纹理回调可能先于下方声明执行
   let seed = 33;
   function rand() {
     seed = (seed * 16807) % 2147483647;
@@ -727,6 +727,61 @@ function buildVillage(host) {
   function lightPool(x, z, w, d) {
     put(plane, x, 0.018, z, w, d, 1, white, -Math.PI / 2, 0, 0, pool);
   }
+  // 第十轮真实脚印：鞋底凹陷纹理（深坑+ tread 横纹+边缘雪堆高光），左右交替
+  const footTex = canvas(128, (c, n) => {
+    c.clearRect(0, 0, n, n);
+    const sole = (cx, cy, w, h) => {
+      const g = c.createRadialGradient(cx, cy, 2, cx, cy, w);
+      g.addColorStop(0, "rgba(52,58,78,0.92)");
+      g.addColorStop(0.62, "rgba(74,84,108,0.78)");
+      g.addColorStop(0.86, "rgba(170,182,205,0.5)");
+      g.addColorStop(1, "rgba(230,238,250,0)");
+      c.fillStyle = g;
+      c.beginPath(); c.ellipse(cx, cy, w, h, 0, 0, 6.29); c.fill();
+    };
+    sole(64, 42, 30, 40);   // 前掌
+    sole(64, 96, 24, 26);   // 后跟
+    c.strokeStyle = "rgba(38,44,64,0.8)"; c.lineWidth = 6;
+    for (let j = 0; j < 5; j++) { // 鞋底横纹
+      c.beginPath();
+      c.moveTo(42, 22 + j * 11); c.quadraticCurveTo(64, 28 + j * 11, 86, 22 + j * 11);
+      c.stroke();
+    }
+    for (let j = 0; j < 3; j++) {
+      c.beginPath();
+      c.moveTo(48, 86 + j * 10); c.quadraticCurveTo(64, 91 + j * 10, 80, 86 + j * 10);
+      c.stroke();
+    }
+    c.strokeStyle = "rgba(245,249,255,0.75)"; c.lineWidth = 3; // 坑边雪堆受光
+    c.beginPath(); c.ellipse(64, 42, 31, 41, 0, 3.4, 5.6); c.stroke();
+    c.beginPath(); c.ellipse(64, 96, 25, 27, 0, 3.4, 5.6); c.stroke();
+  });
+  const footGeo = new T.PlaneGeometry(0.15, 0.32);
+  footGeo.rotateX(-Math.PI / 2);
+  const footPool = [];
+  let footAt = 0, footSide = 1, footDist = 0, footLast = null, footCount = 0;
+  function addFootprint(x, z, hx, hz, side, alpha) {
+    let f = footPool[footAt];
+    if (!f) {
+      f = new T.Mesh(footGeo, new T.MeshBasicMaterial({ map: footTex,
+        transparent: true, depthWrite: false, opacity: 0,
+        polygonOffset: true, polygonOffsetFactor: -2 }));
+      f.renderOrder = 2;
+      scene.add(f);
+      footPool[footAt] = f;
+    }
+    footAt = (footAt + 1) % 110;
+    const px = -hz * side * 0.13, pz = hx * side * 0.13;
+    f.position.set(x + px, groundY(x + px, z + pz) + 0.014, z + pz);
+    f.rotation.y = Math.atan2(-hx, -hz) + side * 0.06;
+    f.material.opacity = alpha;
+    f.userData.born = worldTime;
+    f.userData.base = alpha;
+    f.visible = true;
+    footCount++;
+    prev = null;
+    return f;
+  }
   // 每栋房子门前一滩暖光、石阶和门垫
   for (let side of [-1, 1])
     for (let z of [4, -3, -13, -21, -31]) {
@@ -737,13 +792,57 @@ function buildVillage(host) {
       box(side * 8.7, 4.65, z - 1.1, 0.52, 1.25, 0.52, white, 0, 0, 0, wallMat);
       box(side * 8.7, 5.32, z - 1.1, 0.62, 0.12, 0.62, snow, 0, 0, 0, snowMat);
     }
-  // 年货摊（小卖铺对面，NPC 守摊）
+  // 第十轮鞭炮摊（小卖铺对面，老周守摊）：摊面摆 12 种鞭炮实物
   (function stall() {
     const x = 3.85, z = -19.3;
-    block(x, z, 1.5, 2.7);
-    shade(x, z, 3.2, 3.8);
-    lightPool(x - 1.15, z, 2.4, 3.6);
-    prop("stall", x, z, 2.35, -Math.PI / 2); // 写实年货摊（棚+货+柜台）
+    block(x + 0.25, z, 1.7, 2.9);
+    shade(x, z, 3.4, 4.0);
+    lightPool(x - 1.3, z, 2.8, 3.8);
+    // 摊台：木板台面 + 红布前帘 + 货箱
+    box(x, 0.88, z, 1.25, 0.09, 2.9, white, 0, 0, 0, woodMat);
+    box(x - 0.58, 0.44, z, 0.08, 0.82, 2.9, 0xa51f16);
+    box(x - 0.58, 0.82, z, 0.1, 0.07, 2.9, gold);
+    for (const dz of [-1.32, 1.32]) for (const dx of [-0.52, 0.52])
+      cyl(x + dx, 0.44, z + dz, 0.045, 0.88, 0.045, white, 0, 0, 0, woodMat);
+    for (const dz of [-1.05, 0, 1.05])
+      box(x + 0.78, 0.24, z + dz, 0.55, 0.48, 0.8, white, 0, dz * 0.1, 0, woodMat);
+    // 棚架：四柱 + 红条纹斜棚 + 雪顶
+    for (const dz of [-1.42, 1.42]) for (const dx of [-0.68, 0.68])
+      cyl(x + dx, 1.3, z + dz, 0.05, 2.6, 0.05, white, 0, 0, 0, woodMat);
+    box(x, 2.68, z, 1.85, 0.07, 3.3, 0xb3231b, 0, 0, 0.16);
+    box(x + 0.06, 2.76, z, 1.7, 0.06, 3.15, snow, 0, 0, 0.16, snowMat);
+    for (let j = 0; j < 6; j++)
+      box(x - 0.86, 2.5, z - 1.38 + j * 0.55, 0.05, 0.3, 0.42,
+        j % 2 ? 0xf3e3c2 : 0xc92217);
+    // 红纸招牌「鞭炮摊」
+    const signTex = canvas(512, (c, n) => {
+      c.fillStyle = "#a51f16"; c.fillRect(0, 0, n, n);
+      c.strokeStyle = "#fbbb44"; c.lineWidth = 14;
+      c.strokeRect(20, 130, n - 40, 252);
+      c.fillStyle = "#ffe9a8"; c.textAlign = "center"; c.textBaseline = "middle";
+      c.font = "bold 168px serif"; c.fillText("鞭炮摊", n / 2, 262);
+      c.font = "bold 52px serif"; c.fillStyle = "#ffd98a";
+      c.fillText("响 亮 · 热 闹", n / 2, 438);
+    });
+    signTex.flipY = false;
+    const signMesh = new T.Mesh(new T.PlaneGeometry(2.25, 1.0),
+      regTint(new T.MeshBasicMaterial({ map: signTex }), 0.82));
+    signMesh.position.set(x - 0.92, 2.28, z);
+    signMesh.rotation.set(0, -Math.PI / 2, Math.PI);
+    signMesh.scale.x = -1;
+    scene.add(signMesh);
+    // 摊面 12 种鞭炮：两排实物模型 + 小价签
+    if (window.MODELS) {
+      for (let i = 0; i < 12; i++) {
+        const row = i < 6 ? 0 : 1, col = i % 6;
+        const m = MODELS.buildItem(i);
+        m.scale.setScalar(0.34);
+        m.position.set(x - 0.34 + row * 0.62, 0.93, z - 1.22 + col * 0.49);
+        m.rotation.y = -Math.PI / 2 + (col % 2 ? 0.14 : -0.1);
+        scene.add(m);
+        box(x - 0.62, 0.96, z - 1.22 + col * 0.49, 0.03, 0.09, 0.2, 0xf6e7c8);
+      }
+    }
     lantern(x - 0.85, 1.95, z - 1.45, 0.2);
     lantern(x - 0.85, 1.95, z + 1.45, 0.2);
   })();
@@ -788,10 +887,11 @@ function buildVillage(host) {
   block(-4.72, -14.9, 0.5, 1.7);
   prop("bike", -4.72, -14.9, 1.18, Math.PI / 2);
   prop("clothes", 5.15, -7.5, 2.35, -Math.PI / 2); // 晾衣绳靠东墙
-  // 更多脚印与雪橇痕
-  for (let i = 0; i < 90; i++)
-    ball(((i % 2) - 0.5) * 0.3 + Math.sin(i * 0.31) * 1.7, 0.004,
-      4 - i * 0.42, 0.09, 0.006, 0.17, 0xaab6d4, 0, i % 2 ? 0.15 : -0.15);
+  // 村街脚印：左右交替、沿街向的鞋底凹陷
+  for (let i = 0; i < 64; i++) {
+    const fz = 4 - i * 0.62, fx = Math.sin(i * 0.31) * 1.55;
+    addFootprint(fx, fz, Math.cos(i * 0.31) * 0.3, -1, i % 2 ? 1 : -1, 0.42);
+  }
   // ---- 黑网吧：村口东侧、自家这边小路过去（第九轮）----
   (function cafe() {
     const x = 8, z = -26;
@@ -918,7 +1018,7 @@ function buildVillage(host) {
       box(7 + rand() * 36, 1.028, -63 + rand() * 21,
         0.8 + rand() * 2.6, 0.008, 0.03 + rand() * 0.05,
         i % 3 ? 0xe8f0fa : 0x9db4d4, 0, rand() * 3, 0, lit);
-    for (let i = 0; i < 26; i++) // 平台脚印
+    for (let i = 0; i < 26; i++) // 平台脚印（静态雪痕）
       ball(-1.5 + Math.sin(i * 0.4) * 1.6 + (i % 2 ? 0.18 : -0.18), 1.205,
         -41.2 - i * 0.42, 0.09, 0.006, 0.17, 0x8fa2c4, 0, i % 2 ? 0.15 : -0.15);
     // 平台南缘/冰面西缘雪堆封缝，消盒体硬边
@@ -985,7 +1085,6 @@ function buildVillage(host) {
 
   // ---- NPC：守摊、扫雪、玩仙女棒的孩子、桥边邻居 ----
   const people = [];
-  let worldTime = 0;
   // 写实 NPC：绿幕生图抠图立牌，始终朝向玩家
   const npcTex = {};
   function person(x, z, tex, height, name, lines) {
@@ -1031,9 +1130,9 @@ function buildVillage(host) {
     block(x, z, 0.62, 0.62);
     return npc;
   }
-  person(4.35, -19.3, "npc-a1", 1.74, "年货摊老周",
-    ["哎哟，吓我一跳！炮往空地上扔啊。", "这响儿脆！再来一盒不？",
-     "小心我的橘子，炸飞了你得买走。"]);
+  person(4.62, -19.3, "npc-a1", 1.74, "鞭炮摊老周",
+    ["哎哟，吓我一跳！炮往空地上扔啊。", "这响儿脆！摊上再挑一盒不？",
+     "小心我的摊子，炸飞了你得买走。"]);
   person(-2.75, -24.6, "npc-a2", 1.28, "邻居小虎",
     ["哇！再放一个，我给你数着！", "吓死我了，哈哈哈！",
      "这个比我家的响！"]);
@@ -1119,6 +1218,7 @@ function buildVillage(host) {
     { id: "sun", name: "孙爷爷家", x: -5.7, z: -31, kind: "guest", host: "孙爷爷" },
     { id: "zhou", name: "周婶家", x: 5.7, z: -31, kind: "guest", host: "周婶" },
     { id: "cafe", name: "黑网吧", x: 5.7, z: -26, kind: "cafe" },
+    { id: "stall", name: "鞭炮摊", x: 2.55, z: -19.3, kind: "stall" },
   ];
   const pos = { x: 0, z: 5.8, yaw: 0, pitch: -0.045 },
     spots = {
@@ -1135,7 +1235,9 @@ function buildVillage(host) {
       river: [0, 3.1, -40.5],
     };
   // 放在地上的鞭炮：与手上同一造型/配色/比例（grip.js prop 同规格），世界锚定
-  let placedMesh = null;
+  const placedMeshes = {}; // id -> group（可摆一排）
+  let placedHi = null;
+  const litSprites = {};
   const cracks = [];
   const ITEM_RED = 0xc92217, ITEM_GOLD = 0xfbbb44, ITEM_INK = 0x281626;
   const itemChars = ["", "", "蜂", "鼠", "★", "喜", "福", "泉", "羽", "炎", "春", "福"];
@@ -1171,8 +1273,9 @@ function buildVillage(host) {
     }
     return new T.Group();
   }
-  function placeItem(i, x, y, z) {
-    clearPlaced();
+  function placeItem(i, x, y, z, id) {
+    id = id == null ? "legacy" : id;
+    clearPlaced(id);
     const g = buildItemMesh(i);
     const sh = new T.Mesh(new T.PlaneGeometry(0.55, 0.3),
       new T.MeshBasicMaterial({ map: fade, transparent: true,
@@ -1182,9 +1285,71 @@ function buildVillage(host) {
     g.add(sh);
     g.position.set(x, y, z);
     g.rotation.y = Math.atan2(pos.x - x, pos.z - z);
+    g.userData.placedId = id;
+    g.userData.item = i;
     scene.add(g);
-    placedMesh = g;
+    placedMeshes[id] = g;
     prev = null;
+  }
+  function highlightPlaced(id) {
+    if (!placedHi) {
+      placedHi = new T.Mesh(new T.RingGeometry(0.34, 0.44, 36),
+        new T.MeshBasicMaterial({ color: 0xffc23e, transparent: true,
+          opacity: 0.95, depthWrite: false, side: T.DoubleSide }));
+      placedHi.rotation.x = -Math.PI / 2;
+      scene.add(placedHi);
+    }
+    const g = id != null && placedMeshes[id];
+    placedHi.visible = !!g;
+    if (g) placedHi.position.set(g.position.x,
+      groundY(g.position.x, g.position.z) + 0.035, g.position.z);
+    prev = null;
+  }
+  function setPlacedLit(id, on) {
+    if (!on) {
+      if (litSprites[id]) { scene.remove(litSprites[id]); delete litSprites[id]; }
+      return;
+    }
+    const g = placedMeshes[id];
+    if (!g || litSprites[id]) return;
+    const sp = new T.Sprite(new T.SpriteMaterial({ map: fade,
+      color: 0xffa02e, transparent: true, depthWrite: false,
+      blending: T.AdditiveBlending, opacity: 0.95 }));
+    sp.position.set(g.position.x, g.position.y + 0.42, g.position.z);
+    sp.scale.set(0.34, 0.34, 1);
+    scene.add(sp);
+    litSprites[id] = sp;
+    prev = null;
+  }
+  // 中心准星射线拾取地上鞭炮（自由视角对准即选中）
+  function pickPlaced() {
+    const ids = Object.keys(placedMeshes);
+    if (!ids.length) return null;
+    cam.position.set(pos.x, groundY(pos.x, pos.z) + 1.55, pos.z);
+    cam.rotation.set(pos.pitch, pos.yaw, 0, "YXZ");
+    cam.updateMatrixWorld();
+    const ray = new T.Raycaster();
+    ray.setFromCamera({ x: 0, y: 0 }, cam);
+    const groups = ids.map((id) => placedMeshes[id]);
+    const hits = ray.intersectObjects(groups, true);
+    for (const h of hits) {
+      if (h.distance > 7.5) continue;
+      let o = h.object;
+      while (o && o.userData.placedId == null) o = o.parent;
+      if (o) return o.userData.placedId;
+    }
+    // 小目标兜底：屏幕中心附近最近的一个
+    let best = null, bd = 0.11;
+    for (const id of ids) {
+      const g = placedMeshes[id];
+      const d = Math.hypot(g.position.x - pos.x, g.position.z - pos.z);
+      if (d > 7.5) continue;
+      v.set(g.position.x, g.position.y + 0.25, g.position.z).project(cam);
+      if (v.z > 1 || v.z < -1) continue;
+      const sd = Math.hypot(v.x, v.y * 1.6);
+      if (sd < bd) { bd = sd; best = id; }
+    }
+    return best;
   }
   // ---- 瞄准抛物线 + 落点圈 + 飞行中的鞭炮（全世界坐标） ----
   let aimDots = null, aimRing = null, flying = null;
@@ -1245,12 +1410,18 @@ function buildVillage(host) {
   function clearFlying() {
     if (flying) { scene.remove(flying.g); flying = null; prev = null; }
   }
-  function clearPlaced() {
-    if (placedMesh) {
-      scene.remove(placedMesh);
-      placedMesh = null;
+  function clearPlaced(id) {
+    if (id != null) {
+      if (placedMeshes[id]) {
+        scene.remove(placedMeshes[id]);
+        delete placedMeshes[id];
+      }
+      setPlacedLit(id, false);
+      if (placedHi) placedHi.visible = false;
       prev = null;
+      return;
     }
+    for (const k of Object.keys(placedMeshes)) clearPlaced(k);
   }
   let dark = false,
     nightOverride = 0.85,
@@ -1316,6 +1487,17 @@ function buildVillage(host) {
     const nx = pos.x + vel.x * dt, nz = pos.z + vel.z * dt;
     if (can(nx, pos.z)) pos.x = nx; else vel.x = 0;
     if (can(pos.x, nz)) pos.z = nz; else vel.z = 0;
+    // 玩家脚印：每走 0.62m 落一只脚，左右交替，方向随移动
+    if (footLast) {
+      footDist += Math.hypot(pos.x - footLast[0], pos.z - footLast[1]);
+      const sp = Math.hypot(vel.x, vel.z);
+      if (footDist >= 0.62 && sp > 0.25 && !onIce(pos.x, pos.z)) {
+        footDist = 0;
+        footSide = -footSide;
+        addFootprint(pos.x, pos.z, vel.x / sp, vel.z / sp, footSide, 0.72);
+      }
+    }
+    footLast = [pos.x, pos.z];
     if (dx || dz || Math.hypot(vel.x, vel.z) > 0.4) bob += dt * 10;
     return { speed: Math.hypot(vel.x, vel.z), ice };
   }
@@ -1716,6 +1898,21 @@ function buildVillage(host) {
       sp.scale.set(sc, sc, 1);
       sp.material.opacity = 0.3 * (1 - t) * Math.min(1, t * 6);
     }
+    for (const f of footPool) {
+      if (!f || !f.visible) continue;
+      const age = time - f.userData.born;
+      if (age > 50) { f.visible = false; continue; }
+      f.material.opacity = f.userData.base *
+        Math.max(0, 1 - Math.max(0, age - 34) / 16);
+    }
+    for (const id in litSprites) {
+      const sc = 0.3 + Math.abs(Math.sin(time * 17)) * 0.16;
+      litSprites[id].scale.set(sc, sc, 1);
+    }
+    if (placedHi && placedHi.visible) {
+      const pulse = 1 + Math.sin(time * 7) * 0.13;
+      placedHi.scale.set(pulse, pulse, 1);
+    }
     snowfall.position.y = -(time * 0.55 % 9);
     snowfall.position.x = Math.sin(time * 0.35) * 0.7;
     flash.intensity *= Math.exp(-seconds * 5);
@@ -1831,6 +2028,11 @@ function buildVillage(host) {
     },
     placeItem,
     clearPlaced,
+    highlightPlaced,
+    setPlacedLit,
+    pickPlaced,
+    footprints() { return footCount; },
+    placedCount() { return Object.keys(placedMeshes).length; },
     aimTrajectory,
     clearAim,
     flyItem,

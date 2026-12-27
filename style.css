@@ -766,3 +766,19 @@ nav button{min-height:44px}
 #buyBtn{position:absolute;right:5%;bottom:calc(112px + env(safe-area-inset-bottom));min-height:48px;padding:11px 18px;border-radius:26px;background:#b3231bee;color:#ffe9b0;border:2px solid #f6bb66;font-size:16px;font-weight:750;box-shadow:0 5px 18px #00000055;z-index:6;white-space:nowrap}
 #bagBtn{position:absolute;right:5%;bottom:calc(168px + env(safe-area-inset-bottom));min-height:44px;padding:9px 16px;border-radius:24px;background:#361b19e8;color:#ffdfa1;border:1px solid #d79353;font-size:14px;font-weight:650;z-index:6;white-space:nowrap}
 @media (max-height:660px){#buyBtn{bottom:calc(104px + env(safe-area-inset-bottom))}#bagBtn{bottom:calc(158px + env(safe-area-inset-bottom))}}
+
+/* 第十轮底部减负：常驻只留摇杆/说话/主操作，背包移顶部，买鞭炮收入口 */
+#buyBtn{display:none!important}
+#bagBtn{right:14px;top:calc(114px + env(safe-area-inset-top));bottom:auto;min-height:44px;padding:8px 14px;font-size:13px}
+#talk{bottom:calc(34px + env(safe-area-inset-bottom));min-height:44px;padding:8px 18px;font-size:15px}
+#tip{top:calc(162px + env(safe-area-inset-top));font-size:13px;padding:6px 12px}
+#setDown{bottom:calc(104px + env(safe-area-inset-bottom));min-height:44px;padding:10px 20px}
+#igniteBtn{position:absolute;right:5%;bottom:calc(158px + env(safe-area-inset-bottom));min-height:48px;padding:11px 20px;border-radius:26px;background:linear-gradient(#e8542a,#b3231b);color:#fff3d0;border:2px solid #ffc46a;font-size:16px;font-weight:750;box-shadow:0 5px 18px #00000066;z-index:7;white-space:nowrap}
+#crosshair{position:absolute;left:50%;top:50%;width:26px;height:26px;transform:translate(-50%,-50%);border:2px solid #ffffffaa;border-radius:50%;z-index:5;pointer-events:none;box-shadow:0 0 0 1px #00000044}
+#crosshair:before,#crosshair:after{content:"";position:absolute;background:#ffffffcc}
+#crosshair:before{left:50%;top:-7px;width:2px;height:7px;transform:translateX(-50%)}
+#crosshair:after{left:-7px;top:50%;width:7px;height:2px;transform:translateY(-50%)}
+#crosshair.on{border-color:#ffc23e;width:34px;height:34px;box-shadow:0 0 14px #ffb52e99}
+#door{bottom:calc(104px + env(safe-area-inset-bottom))}
+@media (max-width:340px){#talk{padding:8px 12px;font-size:14px}#bagBtn{font-size:12px;padding:8px 10px}}
+@media (max-height:660px){#setDown{bottom:calc(98px + env(safe-area-inset-bottom))}#igniteBtn{bottom:calc(148px + env(safe-area-inset-bottom))}#tip{top:calc(154px + env(safe-area-inset-top))}}

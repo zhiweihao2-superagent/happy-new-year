@@ -78,31 +78,46 @@ function winterGear(canvas) {
   const right = hand(false),
     left = hand(true),
     props = [];
-  // 第九轮：手持鞭炮=商店旧图同形状 3D 模型，红绳拎着垂在手下
+  // 第十轮：拎炮真实感——捏点=原点，绳子绷直受力，绳结压在炮身顶部
+  // 接触点用包围盒对齐（修 v15 绳与炮身的距离感），摆动走单摆物理
   function prop(i) {
     const g = group(scene);
-    const swing = group(g); // 摆动枢轴在捏绳处（原点）
-    // 红绳：从手指捏点垂到炮身顶部
-    const rope = new T.Mesh(
-      new T.CylinderGeometry(2.2, 2.2, 34, 6),
-      new T.MeshBasicMaterial({ color: 0xc22218 }));
-    rope.position.set(2, -17, 0);
+    const swing = group(g); // 摆动枢轴=手指捏绳处
+    const ropeMat = new T.MeshPhongMaterial({ color: 0xb51d14,
+      shininess: 18, specular: 0x662211 });
+    const ROPE = 30; // 绳长：捏点到炮顶
+    const rope = new T.Mesh(new T.CylinderGeometry(2.4, 2.4, ROPE, 7), ropeMat);
+    rope.position.set(0, -ROPE / 2, 0);
     swing.add(rope);
-    const knot = new T.Mesh(new T.SphereGeometry(5, 10, 8),
-      new T.MeshBasicMaterial({ color: 0xc22218 }));
-    knot.position.set(2, -34, 0);
+    // 绳子第二股：微微分叉到炮身两侧，像提绳
+    for (const sx of [-1, 1]) {
+      const strand = new T.Mesh(
+        new T.CylinderGeometry(1.5, 1.5, ROPE * 0.72, 6), ropeMat);
+      strand.position.set(sx * 5.5, -ROPE * 0.66, 0);
+      strand.rotation.z = sx * 0.3;
+      swing.add(strand);
+    }
+    const knot = new T.Mesh(new T.SphereGeometry(5.5, 10, 8), ropeMat);
+    knot.position.set(0, -ROPE, 0);
+    knot.scale.set(1.15, 0.8, 1.15);
     swing.add(knot);
     if (window.MODELS) {
       const m = MODELS.buildItem(i);
       const sc = [72, 80, 76, 76, 66, 76, 62, 72, 72, 72, 76, 76][i];
       m.scale.setScalar(sc);
-      m.position.set(2, -30 - sc * 0.62, 0); // 炮身垂在绳下，入镜可见
       m.rotation.y = -0.35;
       swing.add(m);
+      // 包围盒对齐：炮身顶部正好顶住绳结，水平中心对准捏点垂线
+      const bb = new T.Box3().setFromObject(m);
+      m.position.x -= (bb.min.x + bb.max.x) / 2;
+      m.position.y += -ROPE - bb.max.y + 3; // 绳结压进炮顶 3px，无悬空
+      m.position.z -= (bb.min.z + bb.max.z) / 2;
     }
     g.userData.swing = swing;
+    g.userData.pend = { a: 0, v: 0, ax: 0, vx: 0, last: 0 };
     return g;
   }
+  let motionSpeed = 0, motionTurn = 0, nightK = 0.85;
   let w,
     h,
     was = false;
@@ -135,16 +150,38 @@ function winterGear(canvas) {
         fire.intensity = 1.4;
       }
     },
+    setMotion(speed, turn) {
+      motionSpeed = speed || 0;
+      motionTurn = turn || 0;
+    },
+    setNight(k) {
+      nightK = Math.max(0, Math.min(1, k));
+      sun.intensity = 0.95 - 0.35 * nightK;
+      sun.color.setHex(nightK > 0.5 ? 0xffc9a0 : 0xffe3c2);
+    },
     item(i, x, y, u, spin) {
       const o = props[i] || (props[i] = prop(i));
       o.visible = true;
-      o.position.set(x, -y + 46 * u, 0); // 拎高入镜，不被底部按钮挡
-      o.scale.setScalar(u);
+      // 捏点对齐右手手指：手图拳心在原点右侧，绳垂线落在指缝
+      o.position.set(x + 20 * u, -y - 34 * u, 6);
+      o.scale.setScalar(u * 1.22);
       o.rotation.z = 0;
-      // 拎着轻摆：走路/呼吸摆动 + 投掷旋转
-      if (o.userData.swing)
-        o.userData.swing.rotation.z =
-          spin + Math.sin(performance.now() / 420 + i) * 0.07;
+      // 单摆：重力回复 + 阻尼，走路/转身给激励，重量感摆动
+      const pd = o.userData.pend, tNow = performance.now() / 1000;
+      const dt = Math.min(0.05, pd.last ? tNow - pd.last : 0.016);
+      pd.last = tNow;
+      const walkKick = Math.sin(tNow * 10) * motionSpeed * 1.9;
+      pd.v += (-26 * Math.sin(pd.a) - 2.6 * pd.v + walkKick +
+        motionTurn * 7) * dt;
+      pd.a += pd.v * dt;
+      pd.vx += (-30 * Math.sin(pd.ax) - 3.1 * pd.vx +
+        Math.cos(tNow * 10) * motionSpeed * 1.1) * dt;
+      pd.ax += pd.vx * dt;
+      if (o.userData.swing) {
+        o.userData.swing.rotation.z = spin + pd.a * 0.16 +
+          Math.sin(tNow * 2.1 + i) * 0.012;
+        o.userData.swing.rotation.x = pd.ax * 0.12;
+      }
     },
     draw() {
       const visible =
