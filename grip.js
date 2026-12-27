@@ -12,12 +12,9 @@ function winterGear(canvas) {
   scene.add(sun, fire);
   const sphere = new T.SphereGeometry(1, 20, 14),
     tube = new T.CylinderGeometry(1, 1, 1, 24),
-    cube = new T.BoxGeometry(),
     mats = new Map();
-  const red = 0xc92217,
-    gold = 0xfbbb44,
-    ink = 0x281626,
-    wool = 0x273351;
+  const gold = 0xfbbb44,
+    ink = 0x281626;
   function group(parent, x = 0, y = 0, z = 0) {
     const g = new T.Group();
     parent.add(g);
@@ -65,65 +62,121 @@ function winterGear(canvas) {
     // 左手捏香：原点=捏香处；右手握炮：原点=炮筒中心，炮道具叠在手前
     const W = left ? 205 : 252, H = left ? 299 : 237;
     const mesh = new T.Mesh(
-      new T.PlaneGeometry(W, H),
+      new T.PlaneGeometry(W, H, 32, 32),
       new T.MeshBasicMaterial({ map: handTex[name], alphaTest: 0.35,
         transparent: true }),
     );
     // 右手为空拳（无烘焙炮筒）：拳心对原点，z 在道具前，手指压住道具底部
     mesh.position.set(left ? -W * 0.13 : W * 0.3, left ? -H * 0.16 : -H * 0.3,
       left ? 6 : -9);
+    // Extend the outer cuff along the forearm. Keep every finger UV unchanged.
+    const pos=mesh.geometry.attributes.position;
+    const shading=[];
+    for(let j=0;j<pos.count;j++){
+      const x=pos.getX(j),y=pos.getY(j);
+      const along=left?-.64*(x+mesh.position.x):x+mesh.position.x;
+      const edge=Math.max(0,along-y-mesh.position.y-(left?185:211));
+      const extra=edge*edge*.045;
+      const shade=.38+.62*Math.exp(-extra/153);
+      shading.push(shade,shade,shade);
+      pos.setXY(j,x+(left?-.64:1)*extra,y-extra);
+    }
+    mesh.geometry.setAttribute("color",new T.Float32BufferAttribute(shading,3));
+    mesh.material.vertexColors=true;
     root.add(mesh);
-    return { root, mesh, fingers: [] };
+    if(!left){
+      // A second, depth-separated thumb surface lets the wrapper pass under it.
+      const pad=new T.Shape();
+      pad.moveTo(-30,31);
+      pad.bezierCurveTo(-27,43,-7,37,11,31);
+      pad.lineTo(51,3);
+      pad.lineTo(42,-32);
+      pad.bezierCurveTo(33,-3,-31,2,-30,31);
+      const geo=new T.ShapeGeometry(pad);
+      const {position,uv}=geo.attributes;
+      for(let j=0;j<position.count;j++)
+        uv.setXY(j,.5+(position.getX(j)-mesh.position.x)/W,.5+(position.getY(j)-mesh.position.y)/H);
+      geo.setAttribute("color",new T.Float32BufferAttribute(new Float32Array(position.count*3).fill(1),3));
+      const thumb=new T.Mesh(geo,mesh.material);
+      thumb.position.z=74;
+      root.add(thumb);
+    }
+    return { root, mesh };
   }
   const right = hand(false),
     left = hand(true),
     props = [];
-  // 第十轮：拎炮真实感——捏点=原点，绳子绷直受力，绳结压在炮身顶部
-  // 接触点用包围盒对齐（修 v15 绳与炮身的距离感），摆动走单摆物理
+  // The same anchor drives the wrist, the exposed prop and the flame.
+  // The back of the prop sits behind the thumb; its face clears the knuckles.
+  const tip = new T.Vector3();
+  function cord(g, points, radius, color) {
+    const path = new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)));
+    piece(g,new T.TubeGeometry(path,18,radius,8),color,0,0,0,1,1,1);
+  }
   function prop(i) {
-    const g = group(scene);
-    if(i===1){
-      rod(g,5,-16,-42,134,1.55,0x574937,-15);
-      rod(g,-17,55,-42,134,2.9,0x968767,-15);
-      piece(g,sphere,0xf6ca63,-42,134,-15,3,4,3);
+    const g=group(scene);
+    if(i===0){
+      const pellet=MODELS.snap();
+      pellet.scale.setScalar(42);
+      pellet.position.set(-23,27,0);
+      pellet.rotation.z=.33;
+      g.add(pellet);
       return g;
     }
-    const swing = group(g); // 摆动枢轴=手指捏绳处
-    const ropeMat = new T.MeshPhongMaterial({ color: 0xb51d14,
-      shininess: 18, specular: 0x662211 });
-    const ROPE = 30; // 绳长：捏点到炮顶
-    const rope = new T.Mesh(new T.CylinderGeometry(2.4, 2.4, ROPE, 7), ropeMat);
-    rope.position.set(0, -ROPE / 2, 0);
-    swing.add(rope);
-    // 绳子第二股：微微分叉到炮身两侧，像提绳
-    for (const sx of [-1, 1]) {
-      const strand = new T.Mesh(
-        new T.CylinderGeometry(1.5, 1.5, ROPE * 0.72, 6), ropeMat);
-      strand.position.set(sx * 5.5, -ROPE * 0.66, 0);
-      strand.rotation.z = sx * 0.3;
-      swing.add(strand);
+    if(i===1){
+      rod(g,-12,21,-42,134,1.65,0x51463b,-16);
+      rod(g,-21,56,-42,134,2.7,0x80796b,-16);
+      rod(g,-20,55,-22,63,2.8,gold,-16);
+      for(let j=0;j<14;j++){
+        const f=j/14;
+        piece(g,sphere,j%2?0x61584d:0xc4b089,-21-21*f+1.3*Math.sin(j*5),56+78*f,-13,1,1.6,.7);
+      }
+      piece(g,sphere,0xffcd76,-42,134,-15,2.6,3,3);
+      return g;
     }
-    const knot = new T.Mesh(new T.SphereGeometry(5.5, 10, 8), ropeMat);
-    knot.position.set(0, -ROPE, 0);
-    knot.scale.set(1.15, 0.8, 1.15);
-    swing.add(knot);
-    if (window.MODELS) {
-      const m = MODELS.buildItem(i);
-      const sc = [72, 80, 76, 76, 66, 76, 62, 72, 72, 72, 76, 76][i];
-      m.scale.setScalar(sc);
-      m.rotation.y = -0.35;
-      swing.add(m);
-      // 包围盒对齐：炮身顶部正好顶住绳结，水平中心对准捏点垂线
-      const bb = new T.Box3().setFromObject(m);
-      m.position.x -= (bb.min.x + bb.max.x) / 2;
-      m.position.y += -ROPE - bb.max.y + 3; // 绳结压进炮顶 3px，无悬空
-      m.position.z -= (bb.min.z + bb.max.z) / 2;
+    const pivot=group(g,-15,32,-12);
+    const m=MODELS.buildItem(i,true);
+    pivot.add(m);
+    const size=[0,0,99,94,107,112,96,122,124,144,132,120][i];
+    m.scale.setScalar(size);
+    m.rotation.y=-.25;
+    if(i===2||i===3){
+      m.rotation.y=Math.PI-.22;
+      m.position.set(-4,-15,0);
+    }else if(i===4){
+      m.rotation.z=-.21;
+      m.position.y=-9;
+    }else if(i===9){
+      pivot.rotation.z=.35;
+      g.userData.muzzle=new T.Vector3(0,123,0).applyEuler(pivot.rotation).add(pivot.position);
+      m.rotation.x=-.44;
+      m.position.y=2;
+      rod(pivot,0,-35,0,11,11,ink,-24);
+      rod(pivot,0,4,0,9,14,gold);
+    }else{
+      pivot.position.set(i===6?-17:-37,i===6?12:7,0);
+      m.rotation.x=.22;
+      if([5,7,11].includes(i))m.rotation.y=Math.PI+.23;
+      pivot.rotation.z=.09;
+      if(i===8)m.rotation.y=-.12;
     }
-    g.userData.swing = swing;
-    g.userData.pend = { a: 0, v: 0, ax: 0, vx: 0, last: 0 };
+    // Cotton wick and its singed end, in the same space as the live particles.
+    const wick={
+      2:[[-52,48],[-63,59],[-69,74]],
+      3:[[-66,88],[-78,99],[-82,113]],
+      4:[[-32,67],[-48,65],[-63,76]],
+      9:[[-44,57],[-61,60],[-72,75]]
+    }[i];
+    if(wick){
+      const pts=wick.map(([x,y])=>[x,y,0]);
+      cord(g,pts,2.1,0xffcc78);
+      const [x,y]=wick[2];
+      piece(g,sphere,ink,x,y,0,2.4,3,2.4);
+      g.userData.tip=new T.Vector3(x,y,0);
+    }
     return g;
   }
-  let motionSpeed = 0, motionTurn = 0, nightK = 0.85;
+  let nightK = 0.25;
   let w,
     h,
     was = false;
@@ -139,26 +192,30 @@ function winterGear(canvas) {
         eye.updateProjectionMatrix();
       }
       right.root.visible = left.root.visible = false;
+      this.tip=this.muzzle=null;
       fire.intensity = 0;
       props.forEach((o) => (o.visible = false));
     },
     hand(x, y, l, u, open, id) {
       const { root } = l ? left : right;
       root.visible = true;
-      const tray = [7,8,10,11].includes(id);
-      const wide = id===9 || id===6;
-      root.position.set(x+(tray?17:wide?10:0)*u,-y-(tray?39:wide?15:0)*u,l?70:tray?40*u:wide?18*u:0);
-      root.scale.set(u, u, u);
-      root.rotation.z = (l ? 0.04 : -0.05) + open * 0.38;
-      root.position.y -= open * 26 * u;
+      const heavy = [5,6,7,8,10,11].includes(id);
+      const pinch = id===0 || id===2 || id===3;
+      const angle = l ? -.026 : heavy ? -.33 : pinch ? -.15 : id===9 ? .16 : -.05;
+      const scale = l ? 1 : pinch ? .84 : heavy ? .94 : .91;
+      root.rotation.z=angle+open*.52;
+      root.scale.setScalar(u*scale);
+      // Pivot around the thumb pad, including during the throw follow-through.
+      const a=root.rotation.z;
+      const dx=l?0:-15+scale*(15*Math.cos(a)+29*Math.sin(a));
+      const dy=l?0:29+scale*(15*Math.sin(a)-29*Math.cos(a));
+      root.position.set(x+dx*u,-y+(dy-open*26)*u,l?95:0);
+      const skin=l?left.mesh.material:right.mesh.material;
+      skin.color.setRGB(1-.23*nightK, .97-.25*nightK, .94-.14*nightK);
       if (l) {
         fire.position.set(x + 40 * u, -y + 101 * u, 100); // 香头尖端
         fire.intensity = 1.4;
       }
-    },
-    setMotion(speed, turn) {
-      motionSpeed = speed || 0;
-      motionTurn = turn || 0;
     },
     setNight(k) {
       nightK = Math.max(0, Math.min(1, k));
@@ -168,31 +225,17 @@ function winterGear(canvas) {
     item(i, x, y, u, spin) {
       const o = props[i] || (props[i] = prop(i));
       o.visible = true;
-      if(i===1){
-        o.position.set(x,-y,0);
-        o.scale.setScalar(u);
-        return;
+      o.position.set(x,-y,0);
+      o.scale.setScalar(u);
+      o.rotation.z=spin;
+      if(o.userData.muzzle){
+        const end=o.userData.muzzle;
+        this.muzzle=[(x+end.x*u)/w,(y-end.y*u)/h];
       }
-      // 捏点对齐右手手指：手图拳心在原点右侧，绳垂线落在指缝
-      o.position.set(x + 20 * u, -y - 34 * u, 6);
-      o.scale.setScalar(u * 1.22);
-      o.rotation.z = 0;
-      // 单摆：重力回复 + 阻尼，走路/转身给激励，重量感摆动
-      const pd = o.userData.pend, tNow = performance.now() / 1000;
-      const dt = Math.min(0.05, pd.last ? tNow - pd.last : 0.016);
-      pd.last = tNow;
-      const walkKick = Math.sin(tNow * 10) * motionSpeed * 1.9;
-      pd.v += (-26 * Math.sin(pd.a) - 2.6 * pd.v + walkKick +
-        motionTurn * 7) * dt;
-      pd.a += pd.v * dt;
-      pd.vx += (-30 * Math.sin(pd.ax) - 3.1 * pd.vx +
-        Math.cos(tNow * 10) * motionSpeed * 1.1) * dt;
-      pd.ax += pd.vx * dt;
-      if (o.userData.swing) {
-        o.userData.swing.rotation.z = spin + pd.a * 0.16 +
-          Math.sin(tNow * 2.1 + i) * 0.012;
-        o.userData.swing.rotation.x = pd.ax * 0.12;
-      }
+      if(o.userData.tip) {
+        tip.copy(o.userData.tip).applyEuler(o.rotation).multiplyScalar(u).add(o.position);
+        this.tip=[tip.x,-tip.y];
+      } else this.tip=null;
     },
     draw() {
       const visible =

@@ -1251,7 +1251,7 @@ function buildVillage(host) {
   function buildItemMesh(i) {
     // 第九轮：地上/投掷与商店旧图同形状的真 3D 模型（models.js buildItem）
     if (window.MODELS) {
-      const g = MODELS.buildItem(i);
+      const g = i===0 ? MODELS.snap() : MODELS.buildItem(i);
       g.scale.setScalar([0.42, 0.62, 0.62, 0.62, 0.52, 0.62,
         0.5, 0.58, 0.58, 0.58, 0.62, 0.62][i]);
       const wrap = new T.Group();

@@ -386,7 +386,22 @@ header{top:2%}
     var tube = new T.TubeGeometry(new T.CatmullRomCurve3(pts), 8, 0.016, 6);
     mesh(g, tube, mat(0xc9a24e), 0, 0, 0);
   }
-  function buildItem(i) {
+  // A single folded-paper snap, separate from the shop carton.
+  function snap(){
+    geos();
+    const g=new T.Group();
+    const paper=mat(0xffebc5);
+    mesh(g,SPH,paper,0,.23,0,.226,.258,.215);
+    for(let j=0;j<8;j++){
+      const a=j*Math.PI/4;
+      mesh(g,SPH,mat(j%2?0xf7dbb9:0xffedd0),.15*Math.cos(a),.28,.15*Math.sin(a),.084,.198,.084);
+    }
+    mesh(g,CYL,mat(0xc0291b),0,.453,0,.107,.062,.107);
+    for(let j=-1;j<=1;j++)
+      mesh(g,BOX,paper,j*.054,.56,0,.075,.19,.086,0,j*.5,-j*.44);
+    return g;
+  }
+  function buildItem(i,held=false) {
     geos();
     var g = new T.Group();
     var gold = mat(0xd8a83c), red = mat(0xc22218);
@@ -441,7 +456,7 @@ header{top:2%}
         mesh(g, CYL, mat(0x2b2118), -0.05, 0.1, s * 0.12, 0.02, 0.16, 0.02,
           s * 0.4, 0, 0.2);
       }
-      fuse(g, 0.36, 0.3, 0, 0.16);
+      if(!held)fuse(g, 0.36, 0.3, 0, 0.16);
     } else if (i === 3) { // 地老鼠：紫鼠粉耳金花
       var mouseM = new T.MeshLambertMaterial({ map: canvasTex(256, 128, function (c, w, h) {
         c.fillStyle = "#7d3fae"; c.fillRect(0, 0, w, h);
@@ -488,6 +503,8 @@ header{top:2%}
         peony(c, 8, h / 2, 34, "#e8a83c", "#a85e14");
         peony(c, w - 8, h / 2, 34, "#e8a83c", "#a85e14");
       }) });
+      for(const y of [.024,.108,.588,.66])
+        mesh(g,CYL,gold,0,y,0,.304,.012,.304);
       mesh(g, CYL, drumM, 0, 0.34, 0, 0.3, 0.68, 0.3);
       mesh(g, CYL, mat(0xa81a12), 0, 0.685, 0, 0.3, 0.025, 0.3);
       fuse(g, 0, 0.69, 0, 0.2);
@@ -540,7 +557,7 @@ header{top:2%}
         }
       }), side: T.DoubleSide });
       var fan = mesh(g, new T.CylinderGeometry(0.52, 0.52, 0.72, 18, 1, true,
-        Math.PI / 2 - 1.05, 2.1), fanM, 0, 0.52, -0.18);
+        -1.05, 2.1), fanM, 0, 0.52, -0.52);
       mesh(g, SPH, mat(0x1468a8), 0, 0.34, 0.1, 0.13, 0.2, 0.12);
       mesh(g, CYL, mat(0x1468a8), 0, 0.56, 0.14, 0.045, 0.24, 0.045, 0.25, 0, 0);
       mesh(g, SPH, mat(0x1a86c8), 0, 0.7, 0.18, 0.07, 0.07, 0.07);
@@ -559,6 +576,8 @@ header{top:2%}
         mesh(g, CYL, gatM, p[0], 0.42, p[1], 0.105, 0.84, 0.105);
         mesh(g, CYL, mat(0x1c1410), p[0], 0.845, p[1], 0.088, 0.02, 0.088);
       });
+      for(const y of [.09,.13,.66,.785])
+        mesh(g,CYL,y===.66?mat(0x9b161c):gold,0,y,0,.348,y===.66?.116:.022,.348);
       mesh(g, new T.TorusGeometry(0.34, 0.035, 8, 24), red,
         0, 0.3, 0, 1, 1, 0.82, Math.PI / 2, 0, 0);
       mesh(g, SPH, red, 0, 0.3, 0.3, 0.07, 0.06, 0.05);
@@ -570,6 +589,10 @@ header{top:2%}
         c.fillStyle = hex ? "#b81f24" : "#6d2f96"; c.fillRect(0, 0, w, h);
         c.strokeStyle = "#d8a83c"; c.lineWidth = 7;
         c.strokeRect(14, 14, w - 28, h - 28);
+        for(let j=0;j<6;j++){
+          star(c,30+j*39,30,6,"#ffe395");
+          star(c,30+j*39,h-30,6,"#ffe395");
+        }
         if (hex) {
           c.strokeStyle = "#f2c14e"; c.lineWidth = 11;
           c.beginPath(); c.arc(w / 2, h / 2 - 12, 44, 0, 6.29); c.stroke();
@@ -580,6 +603,14 @@ header{top:2%}
           peony(c, w / 2, h / 2, 66, "#e88ac8", "#b84a96");
           peony(c, 42, 46, 26, "#d8a83c", "#a85e14");
           peony(c, w - 42, h - 46, 26, "#d8a83c", "#a85e14");
+        }
+        c.font="bold 66px serif";
+        c.textAlign="center";
+        c.fillStyle="#ffdd80";
+        c.strokeStyle="#972221";c.lineWidth=7;
+        const mark=hex?"\u798f":"\u6625";
+        for(const x of [w/2]){
+          c.strokeText(mark,x,145);c.fillText(mark,x,145);
         }
       }) });
       var topM = new T.MeshLambertMaterial({ map: labelTex(function (c, w, h) {
@@ -592,15 +623,21 @@ header{top:2%}
         }
       }) });
       var geo = hex ? new T.CylinderGeometry(0.42, 0.42, 0.62, 6) : BOX;
+      if(hex){
+        // One upright label per side, with a separate UV range per facet.
+        const uv=geo.attributes.uv;
+        for(let j=0;j<14;j++)uv.setX(j,j%7);
+        boxM.map.wrapS=T.RepeatWrapping;
+      }
       var bx = new T.Mesh(geo, hex ? boxM : [boxM, boxM, topM, boxM, boxM, boxM]);
       if (!hex) bx.scale.set(0.66, 0.62, 0.66);
       bx.position.y = 0.31;
-      if (hex) bx.rotation.y = Math.PI / 6;
+      if (hex) bx.rotation.y = 0;
       g.add(bx);
       if (hex) {
         var lid = mesh(g, CYL, topM, 0, 0.625, 0, 0.42, 0.02, 0.42);
         lid.geometry = new T.CylinderGeometry(0.42, 0.42, 0.02, 6);
-        lid.rotation.y = Math.PI / 6;
+        lid.rotation.y = 0;
       }
       fuse(g, 0.12, 0.63, 0.1, 0.14);
     }
@@ -1701,6 +1738,7 @@ scarfTailMat());
   }
   window.MODELS = {
     sweeper: sweeper, villager:sweeper, neighbors,
+    snap,
     buildNPC5: function (opt) { // v5: v4 身体 + 风格化脸（gen/code）
       opt = opt || {}; opt.faceMode = opt.faceMode || "gen";
       return buildNPC4(opt);
