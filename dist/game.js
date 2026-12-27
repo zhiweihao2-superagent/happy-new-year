@@ -301,7 +301,7 @@
     $("hud").style.visibility = roomId >= 0 || bg ? "hidden" : "";
     $("veil").hidden = false;
     $("nyTouch").hidden=$("nyCancel").hidden=$("nyClock").hidden=true;
-    $("nyBook").hidden=true;
+    $("nyGuide").hidden=$("nyPin").hidden=$("nyBook").hidden=true;
     for (const id of ["pad", "talk", "buyBtn", "bagBtn", "action", "setDown", "igniteBtn", "crosshair"])
       $(id).hidden = true; // 面板打开时底部入口不压面板
     $("sheet").innerHTML =
@@ -1661,6 +1661,7 @@
     }
   }
   function cmd(key) {
+    if (outing&&outing.inPot()&&key!=="sound")return;
     if (key === "sound") {
       s.sound = !s.sound;
       fx.sound(s.sound);
@@ -2221,7 +2222,7 @@
       fallbackWorld();
     }
     outing=winterOuting({s,w:world,open,close,make,save,refresh,toast,fx,fmt,cmd,
-      busy:()=>blocked||!!motion||!!charge||gun,advance:advanceClock,
+      use,busy:()=>blocked||!!motion||!!charge||gun,advance:advanceClock,
       wish:()=>quantity(11)&&!locked(11)?(s.sel=11,placed="",write()):item(11,true)});
     started = true;
     $("cover").hidden = true;
@@ -2260,7 +2261,10 @@
           low = true;
         }
       }
-      if (!blocked || burning) {
+      if (outing.inPot()){
+        const p=world.pos;
+        p.z=Math.min(5.79,p.z+dt*.34);p.pitch+=(-.24-p.pitch)*dt*2;
+      }else if (!blocked || burning) {
         let right = +!!buttons.KeyD - +!!buttons.KeyA,
           forward = +!!buttons.KeyS - +!!buttons.KeyW;
         const mv = world.step(walk[0] + right, walk[1] + forward,
@@ -2399,7 +2403,7 @@
     if(started && $("veil").hidden && !motion){
       const playing=outing.hideHands();
       $("game").classList.toggle("nyPlaying",playing);
-      $("nyBook").hidden=blocked||gun||!!charge;
+      $("nyBook").hidden=blocked||gun||!!charge||outing.inPot();
     }
     if (charge) showCharge();
     $("charge").dataset.charge = charge

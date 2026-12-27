@@ -34,6 +34,15 @@ with sync_playwright() as p:
         cmd('spot:'+str(i))
         page.wait_for_timeout(350)
         touch()
+        if i==1:
+            cmd('cover')
+            cmd('cover')
+            page.wait_for_function('()=>__ny.state().outing.potWins===1')
+            page.wait_for_selector('#nyBook:visible')
+            assert ev('__ny.state().left===2 && __ny.state().outing.lit===1')
+        if i==2:
+            touch()
+            assert ev('__ny.state().outing.record>0')
         if i in [1,4,7]:shot(str(i))
     print('spots',ev('__ny.state().outing.found'),flush=True)
     assert ev('__ny.state().outing.found.length')==8

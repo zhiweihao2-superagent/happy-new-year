@@ -803,3 +803,14 @@ nav button{min-height:44px}
 .nyCard{display:block;width:min(100%,36vh);margin:auto;user-select:auto;-webkit-touch-callout:default}
 .nySave{display:block;color:#992b18;font-weight:bold;padding:10px}
 #game.nyPlaying :is(#action,#setDown,#tip,#bagBtn,#tags,#talk,#door){display:none}
+#nyGuide,#nyPin{position:absolute;left:50%;transform:translateX(-50%);background:#4a201cf2;color:#ffe4a5;border:1px solid #ffc66f;border-radius:18px;padding:8px 14px;font-size:14px;max-width:90%;width:max-content;box-shadow:0 4px 15px #2510153d}
+#nyGuide{top:calc(154px + env(safe-area-inset-top))}
+#nyGuide:disabled{pointer-events:none;opacity:1}
+#nyPin{padding:6px 12px;transform:translate(-50%,-100%);background:#fff0c5;color:#642a1b;font-size:13px;font-weight:700}
+#nyPin:after{content:"";position:absolute;left:50%;bottom:-7px;border:4px solid transparent;border-top-color:#ffe19b}
+#game.notice #nyGuide,#game.speaking #nyGuide{display:none}
+
+#nyGuide:not([hidden])~#tip{visibility:hidden}
+#nyGuide:not(:disabled){background:linear-gradient(#a33a20,#752315);color:#fff2c9;min-height:42px}
+#nyTouch{border-color:#ffe49a;background:linear-gradient(#cb4b27,#9d2315);box-shadow:0 3px 9px #38131155}
+#game.nearActivity #tags{visibility:hidden}
