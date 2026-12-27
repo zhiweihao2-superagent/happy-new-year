@@ -78,33 +78,29 @@ function winterGear(canvas) {
   const right = hand(false),
     left = hand(true),
     props = [];
-  // 第八轮：手持鞭炮=小卖铺商品图同一张抠图，十字片给体积，换哪种手上就是哪种
-  const itemRatio = [0.453, 0.57, 0.747, 0.503, 0.297, 0.701,
-    0.563, 0.482, 0.802, 0.763, 0.75, 0.688];
-  const itemH = [100, 158, 128, 134, 156, 108, 146, 118, 118, 134, 124, 128];
-  const itemTex = {};
+  // 第九轮：手持鞭炮=商店旧图同形状 3D 模型，红绳拎着垂在手下
   function prop(i) {
     const g = group(scene);
-    if (!itemTex[i])
-      itemTex[i] = new T.TextureLoader().load(window.REAL_ASSETS["item-" + i]);
-    const h = itemH[i], w = h * itemRatio[i];
-    const cy = i === 1 ? 55 : h / 2 - 40; // 引线尖端约在 y=83~86，仙女棒尖 134
-    const front = new T.Mesh(
-      new T.PlaneGeometry(w, h),
-      new T.MeshBasicMaterial({ map: itemTex[i], alphaTest: 0.4,
-        transparent: true, side: T.DoubleSide }),
-    );
-    front.position.set(4, cy, 0);
-    front.rotation.y = -0.14;
-    g.add(front);
-    const side = new T.Mesh(
-      new T.PlaneGeometry(w * 0.6, h),
-      new T.MeshBasicMaterial({ map: itemTex[i], alphaTest: 0.4,
-        transparent: true, side: T.DoubleSide, color: 0x93a0b4 }),
-    );
-    side.position.set(4, cy, -3);
-    side.rotation.y = Math.PI / 2 - 0.14;
-    g.add(side);
+    const swing = group(g); // 摆动枢轴在捏绳处（原点）
+    // 红绳：从手指捏点垂到炮身顶部
+    const rope = new T.Mesh(
+      new T.CylinderGeometry(2.2, 2.2, 34, 6),
+      new T.MeshBasicMaterial({ color: 0xc22218 }));
+    rope.position.set(2, -17, 0);
+    swing.add(rope);
+    const knot = new T.Mesh(new T.SphereGeometry(5, 10, 8),
+      new T.MeshBasicMaterial({ color: 0xc22218 }));
+    knot.position.set(2, -34, 0);
+    swing.add(knot);
+    if (window.MODELS) {
+      const m = MODELS.buildItem(i);
+      const sc = [72, 80, 76, 76, 66, 76, 62, 72, 72, 72, 76, 76][i];
+      m.scale.setScalar(sc);
+      m.position.set(2, -30 - sc * 0.62, 0); // 炮身垂在绳下，入镜可见
+      m.rotation.y = -0.35;
+      swing.add(m);
+    }
+    g.userData.swing = swing;
     return g;
   }
   let w,
@@ -142,9 +138,13 @@ function winterGear(canvas) {
     item(i, x, y, u, spin) {
       const o = props[i] || (props[i] = prop(i));
       o.visible = true;
-      o.position.set(x, -y, 0);
+      o.position.set(x, -y + 46 * u, 0); // 拎高入镜，不被底部按钮挡
       o.scale.setScalar(u);
-      o.rotation.z = spin;
+      o.rotation.z = 0;
+      // 拎着轻摆：走路/呼吸摆动 + 投掷旋转
+      if (o.userData.swing)
+        o.userData.swing.rotation.z =
+          spin + Math.sin(performance.now() / 420 + i) * 0.07;
     },
     draw() {
       const visible =
