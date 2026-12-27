@@ -37,3 +37,6 @@
 - dist/grip.js 的拇指遮挡层与手腕共享坐标，手持引线和加特林出口分别用 gear.tip、gear.muzzle 对齐。编辑手部时同时检查伸臂后袖口边缘。
 - python tests/world_fx.py 以 60 Hz、20 Hz 时间步长模拟十二种燃放，检查特效有画面且正常结束。此项不代表真机性能测试。
 - scripts/fireworks.html 为独立图鉴，构建到 release/pages/fireworks.html，使用简化投影，不读写游戏存档。
+
+## 七组扩展玩法
+- 新玩法范围和验收流程见 [agent.md](agent.md)。
