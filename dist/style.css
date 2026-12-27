@@ -760,3 +760,9 @@ nav button{min-height:44px}
 #door{bottom:calc(150px + env(safe-area-inset-bottom))}
 #charge{bottom:calc(196px + env(safe-area-inset-bottom))}
 @media (max-height:660px){#door{bottom:calc(132px + env(safe-area-inset-bottom))}#charge{bottom:calc(176px + env(safe-area-inset-bottom))}#bar{bottom:calc(104px + env(safe-area-inset-bottom))}}
+
+/* 第六轮底部：去买鞭炮 + 背包入口，无常驻鞭炮排 */
+#bar{display:none!important}
+#buyBtn{position:absolute;right:5%;bottom:calc(112px + env(safe-area-inset-bottom));min-height:48px;padding:11px 18px;border-radius:26px;background:#b3231bee;color:#ffe9b0;border:2px solid #f6bb66;font-size:16px;font-weight:750;box-shadow:0 5px 18px #00000055;z-index:6;white-space:nowrap}
+#bagBtn{position:absolute;right:5%;bottom:calc(168px + env(safe-area-inset-bottom));min-height:44px;padding:9px 16px;border-radius:24px;background:#361b19e8;color:#ffdfa1;border:1px solid #d79353;font-size:14px;font-weight:650;z-index:6;white-space:nowrap}
+@media (max-height:660px){#buyBtn{bottom:calc(104px + env(safe-area-inset-bottom))}#bagBtn{bottom:calc(158px + env(safe-area-inset-bottom))}}

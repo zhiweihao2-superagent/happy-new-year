@@ -175,7 +175,7 @@ function winterGear(canvas) {
       root.rotation.z = (l ? 0.04 : -0.05) + open * 0.38;
       root.position.y -= open * 26 * u;
       if (l) {
-        fire.position.set(x + 14 * u, -y + 138 * u, 100);
+        fire.position.set(x + 40 * u, -y + 101 * u, 100); // 香头尖端
         fire.intensity = 1.4;
       }
     },

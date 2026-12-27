@@ -42,8 +42,9 @@ with sync_playwright() as p:
     page.wait_for_timeout(1800)
     # dialogue bottom: nav hidden, bar collapsed, talk+barToggle visible
     assert page.locator('#talk:visible').count() == 1
-    assert page.locator('#barToggle:visible').count() == 1
-    assert page.locator('#bar:visible').count() == 0, 'bar should be collapsed'
+    assert page.locator('#buyBtn:visible').count() == 1
+    assert page.locator('#bagBtn:visible').count() == 1
+    assert page.locator('#bar').count() == 0, 'no resident item row'
     assert page.locator('#nav:visible').count() == 0, 'nav should not pile at bottom'
     shot('dialogue-bottom')
     shot('hands-home')
@@ -108,8 +109,8 @@ with sync_playwright() as p:
     shot('ice-slide')
 
     # 一千响 on ice: place, strike, player can move while sounding, crack ice
-    page.tap('#barToggle'); page.wait_for_timeout(350)
-    page.locator('[data-cmd="bar:6"]:visible').last.tap()
+    page.tap('#bagBtn'); page.wait_for_timeout(400)
+    page.locator('[data-cmd="pick:6"]:visible').last.tap()
     page.wait_for_timeout(900)
     shot('hands-charge')
     page.tap('#action')  # 放地上

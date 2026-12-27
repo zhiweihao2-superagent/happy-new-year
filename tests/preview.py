@@ -17,8 +17,9 @@ with sync_playwright() as p:
  def tap(k):
   if not page.locator('[data-cmd="'+k+'"]:visible').count() and page.locator('#talk:visible').count():
    page.tap('#talk');page.wait_for_timeout(400)
-  if k.startswith('bar:') and not page.locator('#bar:visible').count():
-   page.tap('#barToggle');page.wait_for_timeout(350)
+  if k.startswith('bar:'):
+   page.tap('#bagBtn');page.wait_for_timeout(400)
+   k='pick:'+k.split(':')[1]
   page.locator('[data-cmd="'+k+'"]:visible').last.tap(timeout=30000)
  def state():return page.evaluate('JSON.parse(previewStore.read())')
  def close():tap('close')
