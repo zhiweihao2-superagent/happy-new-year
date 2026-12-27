@@ -549,6 +549,13 @@
     );
   }
   function talkSheet() {
+    const hello = world && !currentDoor && now >= speechUntil && world.greetNeighbor();
+    if (hello) {
+      $("speech").textContent = hello;
+      $("speech").hidden = false;
+      speechUntil = now + 3;
+      return;
+    }
     // 对话式：去哪、拜年、购物都从对话里选，底部不再堆栏
     const door = currentDoor;
     open(

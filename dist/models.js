@@ -1208,7 +1208,7 @@ scarfTailMat());
     var base = opt.base || "art-source/sample4-";
     var g = new T.Group();
     function pMat(file, tint, rx, ry) {
-      var t = new T.TextureLoader().load(base + file);
+      var t = opt.village ? (file==="pants.webp" ? coatTex("#383442","#292432") : coatTex("#842841","#601d38","#e69c82")) : new T.TextureLoader().load(base + file);
       t.wrapS = t.wrapT = T.MirroredRepeatWrapping;
       if (rx) t.repeat.set(rx, ry);
       t.anisotropy = 4;
@@ -1245,6 +1245,7 @@ scarfTailMat());
       shoe.position.set(i * 0.087, 0, fwd + 0.018);
       shoe.rotation.y = i * 0.09;
       g.add(shoe);
+      if(opt.village) mesh(shoe,CYL,shoeM,0,.089,-.014,.068,.108,.073);
       mesh(shoe, SPH, soleM, 0, 0.014, 0.035, 0.062, 0.016, 0.135);
       mesh(shoe, SPH, shoeM, 0, 0.042, 0.028, 0.058, 0.04, 0.122);
       mesh(shoe, SPH, shoeM, 0, 0.055, -0.055, 0.052, 0.045, 0.055);
@@ -1311,7 +1312,13 @@ scarfTailMat());
         sleeveM, i * 0.02, -0.552, bend + 0.024, 1, 1, 0.96, -0.18, 0, 0);
       mesh(arm, new T.TorusGeometry(0.055, 0.007, 8, 22), frogM,
         i * 0.02, -0.578, bend + 0.029, 1, 0.96, 1, Math.PI / 2 - 0.18, 0, 0);
-      var hand = buildHand4(i, skin, nail);
+      var hand = opt.village ? new T.Group() : buildHand4(i, skin, nail);
+      if(opt.village){
+        mesh(arm,SPH,sleeveM,i*.004,-.01,0,.079,.083,.076);
+        mesh(hand,SPH,scarfM,0,-.05,0,.047,.068,.044);
+        mesh(hand,SPH,scarfM,-i*.032,-.04,.026,.021,.039,.022,.37,0,-i*.46);
+        mesh(hand,CYL,frogM,0,-.004,0,.05,.032,.05);
+      }
       hand.position.set(i * 0.02, -0.578, bend + 0.03);
       hand.rotation.set(0.1, i * -0.25, i * 0.06);
       arm.add(hand);
@@ -1432,7 +1439,61 @@ scarfTailMat());
     return g;
   }
 
+  // 刘奶奶手掌与扫帚共用握点。扫帚根部贴地，脚不跟随摄像机。
+  function sweeper(height) {
+    var g = buildNPC4({h:height, faceMode:"code", village:true});
+    var rig = g.userData, head = rig.head, arm = rig.arms[1];
+    head.scale.setScalar(1.13);
+    var yarn = knitMat(), trim = mat(0xf1d3a4), frame = mat(0x58351b);
+    mesh(head,SPH,yarn,0,.109,-.024,.12,.082,.135);
+    mesh(head,new T.CylinderGeometry(.122,.119,.052,36),yarn,
+      0,.083,-.009,1,1,1.05);
+    mesh(head,new T.TorusGeometry(.119,.004,6,36),trim,
+      0,.073,-.009,1,1.05,1,Math.PI/2,0,0);
+    mesh(head,SPH,trim,0,.193,-.033,.031,.031,.031);
+    for (var side=-1;side<=1;side+=2) {
+      mesh(head,new T.TorusGeometry(.033,.0026,6,24),frame,
+        side*.039,.023,.104,1,.88,1,0,side*.26,0);
+      mesh(head,CYL,frame,side*.084,.023,.049,.002,.104,.002,1.57,side*-.28,0);
+    }
+    mesh(head,CYL,frame,0,.024,.113,.0025,.018,.0025,0,0,1.57);
+    mesh(head,SPH,mat(0xd19c78),0,-.014,.104,.012,.013,.011);
+    var broom = new T.Group();
+    g.add(broom);
+    mesh(broom,new T.CylinderGeometry(.017,.02,1,12),mat(0x90522b),
+      0,.71,0,1,1.02,1);
+    var straw = new T.CylinderGeometry(.032,.154,.29,16);
+    mesh(broom,straw,mat(0xae773a),0,.145,0,1,1,.36);
+    for(var i=-8;i<=8;i++){
+      mesh(broom,new T.CylinderGeometry(.006,.009,.29,5),mat(i%2?0xe7bc68:0xcd9645),
+        i*.011,.15,.026,1,1,1,0,0,i*.05);
+    }
+    for(var j=0;j<2;j++)
+      mesh(broom,new T.CylinderGeometry(.059+j*.018,.067+j*.018,.021,16),
+        mat(0xa72522),0,.232-j*.042,0,1,1,.65);
+    var hand = new T.Vector3(), up = new T.Vector3(0,1,0), axis = new T.Vector3();
+    var attention=0, last=0, phase=0;
+    rig.sweep=function(t,look,talk,startled){
+      var dt=Math.min(.1,t-last);last=t;
+      attention+=((talk||startled?1:0)-attention)*(1-Math.exp(-6*dt));
+      phase+=dt*2.8*(1-attention);
+      var swing=Math.sin(phase);
+      rig.tick(t);
+      head.rotation.x=.22*(1-attention)+attention*.064*Math.sin(t*6);
+      head.rotation.y=attention*Math.max(-.85,Math.min(.85,look))-.12*(1-attention);
+      rig.arms[0].rotation.x=-.13-(startled ? .77 : 0)*attention;
+      arm.rotation.x=-.52-.09*Math.cos(phase);
+      arm.rotation.z=.06+.19*swing;
+      arm.updateMatrix();
+      hand.set(.02,-.63,.09).applyMatrix4(arm.matrix);
+      broom.position.set(.26+.39*swing,.022,.56+.08*Math.cos(phase));
+      axis.subVectors(hand,broom.position);
+      broom.quaternion.setFromUnitVectors(up,axis.normalize());
+    };
+    return g;
+  }
   window.MODELS = {
+    sweeper: sweeper,
     buildNPC5: function (opt) { // v5: v4 身体 + 风格化脸（gen/code）
       opt = opt || {}; opt.faceMode = opt.faceMode || "gen";
       return buildNPC4(opt);

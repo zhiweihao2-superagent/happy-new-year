@@ -989,7 +989,8 @@ function buildVillage(host) {
   // 写实 NPC：绿幕生图抠图立牌，始终朝向玩家
   const npcTex = {};
   function person(x, z, tex, height, name, lines) {
-    if (!npcTex[tex])
+    const model = tex === "npc-a0" ? window.MODELS.sweeper(height) : null;
+    if (!model && !npcTex[tex])
       npcTex[tex] = new T.TextureLoader().load(window.REAL_ASSETS[tex], () => {
         prev = null;
       });
@@ -1012,9 +1013,14 @@ function buildVillage(host) {
       return mm;
     };
     // 第八轮体积感：背衬轮廓层 + 垂直交叉片 + 主片，绕看不薄、不诡异
-    layer(w * 1.06, height * 1.01, 0x66718a, 0.5, -0.09);
-    layer(w * 0.52, height, 0x8d99ad, 0.55, -0.02, Math.PI / 2);
-    const mesh = layer(w, height, 0xffffff, 0.62, 0);
+    if (model) {
+      body.add(model);
+      g.rotation.y = -0.97;
+    } else {
+      layer(w * 1.06, height * 1.01, 0x66718a, 0.5, -0.09);
+      layer(w * 0.52, height, 0x8d99ad, 0.55, -0.02, Math.PI / 2);
+      layer(w, height, 0xffffff, 0.62, 0);
+    }
     const sh = new T.Mesh(
       new T.PlaneGeometry(w * 1.3, w * 0.55),
       new T.MeshBasicMaterial({
@@ -1025,7 +1031,7 @@ function buildVillage(host) {
     sh.rotation.x = -Math.PI / 2;
     sh.position.y = 0.012;
     g.add(sh);
-    const npc = { g, mesh: body, x, z, name, lines, phase: rand() * 6,
+    const npc = { g, model, talkUntil: -1, mesh: body, x, z, name, lines, phase: rand() * 6,
       reactUntil: -9, lineAt: 0 };
     people.push(npc);
     block(x, z, 0.62, 0.62);
@@ -1700,6 +1706,16 @@ function buildVillage(host) {
     nose.rotation.x = 1.58 + bounce * 0.9;
     for (const npc of people) {
       const reacting = time < npc.reactUntil;
+      if (npc.model) {
+        const dx=pos.x-npc.x, dz=pos.z-npc.z;
+        npc.g.visible = dx*dx+dz*dz < 22*22;
+        if (npc.g.visible) {
+          const angle=Math.atan2(dx,dz)-npc.g.rotation.y;
+          npc.model.userData.sweep(time, Math.atan2(Math.sin(angle),Math.cos(angle)),
+            time<npc.talkUntil,reacting);
+        }
+        continue;
+      }
       npc.g.position.y = reacting
         ? Math.abs(Math.sin(time * 13 + npc.phase)) * 0.16
         : Math.sin(time * 1.7 + npc.phase) * 0.012;
@@ -1842,6 +1858,14 @@ function buildVillage(host) {
         if (dist < bd) { bd = dist; best = d; }
       }
       return best;
+    },
+    greetNeighbor() {
+      const n = people.find(p=>p.model);
+      if (!n) return null;
+      const dx=n.x-pos.x, dz=n.z-pos.z;
+      if (Math.hypot(dx,dz)>3.6 || -dx*Math.sin(pos.yaw)-dz*Math.cos(pos.yaw)<.55*Math.hypot(dx,dz)) return null;
+      n.talkUntil=worldTime+3;
+      return n.name+"：「新年好呀！刚扫出一条道，走这边，小心滑。」";
     },
     react() {
       let best = null, bd = 10;
