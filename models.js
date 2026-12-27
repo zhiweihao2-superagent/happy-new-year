@@ -236,13 +236,16 @@
     for (var k = 0; k < 3; k++)
       mesh(g, SPH, mat(0x1d1a20), 0, 1.3 - k * 0.17, 0.4 - k * 0.015,
         0.04, 0.04, 0.03);
+    for(let j=-2;j<=2;j++)mesh(g,SPH,mat(0x322827),.042*j,1.59+j*j*.009,.289,.013,.013,.013);
     // 围巾 + 帽子
     mesh(g, new T.TorusGeometry(0.27, 0.085, 10, 22), mat(0xb81f24),
       0, 1.47, 0, 1, 1, 0.95, Math.PI / 2.1, 0, 0);
     mesh(g, BOX, mat(0xb81f24), 0.16, 1.22, 0.34, 0.15, 0.42, 0.05, 0.1, 0, 0.08);
-    mesh(g, CYL, mat(0x2e3440), 0, 1.97, 0, 0.24, 0.26, 0.24);
-    mesh(g, CYL, mat(0x2e3440), 0, 1.85, 0, 0.36, 0.035, 0.36);
-    mesh(g, CYL, mat(0xb81f24), 0, 1.88, 0, 0.25, 0.07, 0.25);
+    const hat = new T.Group();g.add(hat);g.userData.hat=hat;
+    hat.position.y=1.85;
+    mesh(hat, CYL, mat(0x2e3440), 0, .12, 0, 0.24, 0.26, 0.24);
+    mesh(hat, CYL, mat(0x2e3440), 0, 0, 0, 0.36, 0.035, 0.36);
+    mesh(hat, CYL, mat(0xb81f24), 0, .03, 0, 0.25, 0.07, 0.25);
     return g;
   }
   function buildWoodpile(w, h, d) {
@@ -1007,7 +1010,7 @@ scarfTailMat());
       for (var j2 = 0; j2 < seg; j2++) {
         var a2 = rows[ri][j2], b2 = rows[ri][j2 + 1],
           c2 = rows[ri + 1][j2], d2 = rows[ri + 1][j2 + 1];
-        idx.push(a2, c2, b2, b2, c2, d2);
+        idx.push(a2, b2, c2, b2, d2, c2);
       }
     var geo = new T.BufferGeometry();
     geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
@@ -1119,7 +1122,7 @@ scarfTailMat());
     geo.computeVertexNormals();
     return new T.Mesh(geo, material);
   }
-  function faceCanvasTex5() {
+  function faceCanvasTex5(role) {
     // B 方案：代码手绘绘本脸（无照片），五官居中与脸贴片 UV 对齐
     return canvasTex(512, 512, function (c, w, h) {
       var gr = c.createLinearGradient(0, 0, 0, h);
@@ -1139,7 +1142,7 @@ scarfTailMat());
       });
       // 额头细纹
       c.strokeStyle = "rgba(160,105,70,.45)"; c.lineWidth = 3;
-      [118, 146].forEach(function (y, i) {
+      (role==="npc-a2"||role==="npc-b0"?[]:[118, 146]).forEach(function (y, i) {
         c.beginPath();
         c.moveTo(256 - 78 + i * 14, y);
         c.quadraticCurveTo(256, y - 12, 256 + 78 - i * 14, y);
@@ -1164,12 +1167,13 @@ scarfTailMat());
         c.fillStyle = "rgba(255,250,240,.9)";
         c.beginPath(); c.arc(ex + 4, 238, 3.4, 0, 7); c.fill();
         c.strokeStyle = "rgba(160,105,70,.5)"; c.lineWidth = 3;
-        for (var k = 0; k < 3; k++) {
+        if(role!=="npc-a2")for (var k = 0; k < 3; k++) {
           c.beginPath();
           c.moveTo(ex + s * 40, 244 + k * 7);
           c.lineTo(ex + s * (58 + k * 3), 240 + k * 10);
           c.stroke();
         }
+        if(role==="npc-a2"||role==="npc-b0")return;
         // 法令纹
         c.strokeStyle = "rgba(165,105,68,.55)"; c.lineWidth = 4;
         c.beginPath();
@@ -1208,7 +1212,7 @@ scarfTailMat());
     var base = opt.base || "art-source/sample4-";
     var g = new T.Group();
     function pMat(file, tint, rx, ry) {
-      var t = new T.TextureLoader().load(base + file);
+      var t = opt.village ? (file==="pants.webp" ? coatTex("#383442","#292432") : coatTex(opt.palette[1],opt.palette[2],opt.palette[3])) : new T.TextureLoader().load(base + file);
       t.wrapS = t.wrapT = T.MirroredRepeatWrapping;
       if (rx) t.repeat.set(rx, ry);
       t.anisotropy = 4;
@@ -1220,6 +1224,7 @@ scarfTailMat());
     var scarfM = knitMat(); scarfM.color = new T.Color(0xb4bccd);
     scarfM.side = T.DoubleSide;
     var faceMode = opt.faceMode || "photo"; // photo=v4 / gen=v5A生图脸 / code=v5B手绘脸
+    if(opt.village && opt.role!=="npc-a0")scarfM=new T.MeshLambertMaterial({color:opt.palette[5],side:T.DoubleSide});
     var skin = mat(faceMode === "photo" ? 0x8a684e : 0xc79a76),
       skinDark = mat(faceMode === "photo" ? 0x75563f : 0xa87e5e),
       nail = mat(0xb08a72), shoeM = mat(0x201b19), soleM = mat(0x241c16);
@@ -1245,6 +1250,7 @@ scarfTailMat());
       shoe.position.set(i * 0.087, 0, fwd + 0.018);
       shoe.rotation.y = i * 0.09;
       g.add(shoe);
+      if(opt.village) mesh(shoe,CYL,shoeM,0,.089,-.014,.068,.108,.073);
       mesh(shoe, SPH, soleM, 0, 0.014, 0.035, 0.062, 0.016, 0.135);
       mesh(shoe, SPH, shoeM, 0, 0.042, 0.028, 0.058, 0.04, 0.122);
       mesh(shoe, SPH, shoeM, 0, 0.055, -0.055, 0.052, 0.045, 0.055);
@@ -1311,7 +1317,13 @@ scarfTailMat());
         sleeveM, i * 0.02, -0.552, bend + 0.024, 1, 1, 0.96, -0.18, 0, 0);
       mesh(arm, new T.TorusGeometry(0.055, 0.007, 8, 22), frogM,
         i * 0.02, -0.578, bend + 0.029, 1, 0.96, 1, Math.PI / 2 - 0.18, 0, 0);
-      var hand = buildHand4(i, skin, nail);
+      var hand = opt.village ? new T.Group() : buildHand4(i, skin, nail);
+      if(opt.village){
+        mesh(arm,SPH,sleeveM,i*.004,-.01,0,.079,.083,.076);
+        mesh(hand,SPH,scarfM,0,-.05,0,.047,.068,.044);
+        mesh(hand,SPH,scarfM,-i*.032,-.04,.026,.021,.039,.022,.37,0,-i*.46);
+        mesh(hand,CYL,frogM,0,-.004,0,.05,.032,.05);
+      }
       hand.position.set(i * 0.02, -0.578, bend + 0.03);
       hand.rotation.set(0.1, i * -0.25, i * 0.06);
       arm.add(hand);
@@ -1360,7 +1372,7 @@ scarfTailMat());
       skin, 36, 0, 1);
     skull.scale.x = 0.9; head.add(skull);
     // 脸：羽化 alpha 贴片（v4 照片 / v5A 生图绘本脸 / v5B 代码手绘脸）
-    var faceTex = faceMode === "code" ? faceCanvasTex5()
+    var faceTex = faceMode === "code" ? faceCanvasTex5(opt.role)
       : new T.TextureLoader().load(faceMode === "gen"
         ? "art-source/sample5-face.png" : base + "face.png");
     // 脸贴片与颅形同 profile 外扩 4mm，避免球面贴片钻进颅内
@@ -1411,13 +1423,20 @@ scarfTailMat());
       for (i = -1; i <= 1; i += 2)
         mesh(head, SPH, hairM, i * 0.087, 0.05, -0.03, 0.02, 0.07, 0.05);
     }
+    if(opt.village && opt.role!=="npc-a0" && opt.role!=="npc-b0")hairM.color.set(opt.role==="npc-b1"?0xc8c5c1:0x413536);
+    if(!opt.village||opt.role==="npc-a0"||opt.role==="npc-b0"){
     var bun = mesh(head, SPH, hairM, 0, 0.112, -0.118, 0.058, 0.054, 0.052);
     mesh(head, new T.TorusGeometry(0.042, 0.014, 10, 22), hairM,
       0, 0.1, -0.118, 1, 1, 1, 0.5, 0.3, 0.4); // 发髻扭纹
     mesh(head, new T.CylinderGeometry(0.0035, 0.0035, 0.11, 8), mat(0x2c2622),
       0.01, 0.105, -0.125, 1, 1, 1, Math.PI / 2.3, 0, 1.25); // 发簪
+    }
     g.rotation.z = 0.01;
     g.scale.setScalar((opt.h || 1.62) / 1.62);
+    if(opt.village && opt.role!=="npc-a0"){
+      tail.position.set(.083,1.38,.162);tail.scale.y=.83;
+      tail2.position.set(-.072,1.38,.15);tail2.rotation.x=-.25;
+    }
     var t0 = Math.random() * 6;
     g.userData = { head: head, arms: arms, torso: torso,
       tick: function (t) {
@@ -1427,12 +1446,218 @@ scarfTailMat());
         head.position.y = 1.535 + b * 0.0022;
         arms[0].rotation.x = Math.sin(t * 0.9 + t0) * 0.02;
         arms[1].rotation.x = Math.sin(t * 0.9 + t0 + 0.7) * 0.02;
-        tail.rotation.x = 0.1 + Math.sin(t * 1.1 + t0) * 0.03;
+        tail.rotation.x = (opt.village && opt.role!=="npc-a0"?-.21:.1) + Math.sin(t * 1.1 + t0) * 0.03;
       } };
     return g;
   }
 
+  // 刘奶奶手掌与扫帚共用握点。扫帚根部贴地，脚不跟随摄像机。
+  const neighbors = {
+    "npc-a0": ["扫雪的刘奶奶","#842841","#601d38","#e69c82",0xb51d24,0x942533,"新年好呀！刚扫出一条道，走这边，小心滑。"],
+    "npc-a1": ["鞭炮摊老周","#344960","#182937",null,0x232937,0xa93c22,"过年好！摊上十二样，慢慢挑。"],
+    "npc-a2": ["邻居小虎","#d95522","#ac3217",null,0xf5ae32,0x278298,"看我拿仙女棒画个圈！你会写福字吗？"],
+    "npc-b0": ["二婶","#6b397e","#40224f","#e8acaa",0x31252a,0xe58549,"冻坏了吧？回屋吃口热饺子！"],
+    "npc-b1": ["孙爷爷","#5d6756","#37443a",null,0x483634,0x643027,"新年好，等雪停了，陪爷爷下盘棋？"],
+    "npc-b2": ["桥边李叔","#365d66","#173543",null,0x375066,0xc08a37,"桥上结霜了，从这边慢慢走。"]
+  };
+  function dressNeighbor(head,role,rig) {
+    const cap=mat(neighbors[role][4]), gold=mat(0xffce72);
+    const child=role==="npc-a2", aunt=role==="npc-b0", elder=role==="npc-b1";
+    head.scale.setScalar(child?1.38:1.09);
+    if (aunt) {
+      for(let s of [-1,1]){
+        mesh(head,SPH,cap,s*.091,.027,-.04,.033,.092,.083);
+        mesh(head,SPH,gold,s*.108,-.044,0,.008,.011,.008);
+      }
+      mesh(head,SPH,mat(0xe33435),.062,.115,.035,.023,.022,.022);
+    } else {
+      mesh(head,SPH,cap,0,.105,-.019,.125,.094,.144);
+      mesh(head,CYL,cap,0,.083,-.006,.125,.05,.131);
+      if(child){
+        for(let s of [-1,1]){
+          mesh(head,SPH,cap,s*.087,.17,-.012,.04,.043,.027);
+          mesh(head,SPH,mat(0x713523),s*.087,.174,.007,.024,.028,.012);
+          mesh(head,SPH,cap,s*.111,.013,-.007,.029,.063,.069);
+        }
+        mesh(head,SPH,mat(0xfff0cf),0,.113,.116,.036,.03,.013);
+        mesh(head,SPH,mat(0x332321),0,.118,.129,.012,.008,.005);
+      } else if(role==="npc-b2"){
+        for(let s of [-1,1])mesh(head,SPH,cap,s*.108,.01,-.018,.026,.09,.08);
+        mesh(head,CYL,gold,0,.072,-.006,.127,.008,.133);
+      } else {
+        mesh(head,SPH,cap,0,.063,.101,.113,.012,.079);
+      }
+    }
+    if(elder||role==="npc-a1"){
+      for(let s of [-1,1])mesh(head,SPH,mat(elder?0xbfb7ac:0x422a23),s*.021,-.036,.106,.027,.008,.008,0,0,-s*.28);
+      if(elder){
+        mesh(head,SPH,mat(0xc6bdb3),0,-.088,.075,.06,.045,.024);
+        for(let s of [-1,1])mesh(head,new T.TorusGeometry(.031,.0025,6,24),mat(0x382924),s*.039,.019,.113,1,.8,1,0,s*.28,0);
+        mesh(head,BOX,mat(0x382924),0,.02,.12,.02,.004,.004);
+      }
+    }
+    const hand=rig.arms[1];
+    if(child){
+      const wand=new T.Group();hand.add(wand);wand.position.set(.021,-.63,.084);
+      mesh(wand,CYL,mat(0x575047),0,-.195,0,.004,.39,.004);
+      const sparks=new T.Group();wand.add(sparks);sparks.position.y=-.39;
+      const shine=new T.MeshBasicMaterial({color:0xffe190});
+      mesh(sparks,SPH,shine,0,0,0,.02,.02,.02);
+      for(let j=0;j<11;j++){
+        const a=2.4*j;
+        mesh(sparks,CYL,shine,.061*Math.sin(a),.061*Math.cos(a),0,.002,.04+j*.004,.002,0,0,-a);
+      }
+      rig.spark=sparks;
+    }
+    if(aunt){
+      const bag=new T.Group();hand.add(bag);bag.position.set(.02,-.65,.09);
+      mesh(bag,new T.TorusGeometry(.08,.007,6,20),gold,0,-.08,0,1,1,1);
+      mesh(bag,BOX,mat(0xbf2718),0,-.255,0,.25,.282,.12);
+      mesh(bag,BOX,gold,0,-.255,.061,.101,.101,.005,0,0,.785);
+      rig.bag=bag;
+    }
+  }
+
+  function sweeper(height,role="npc-a0") {
+    const granny=role==="npc-a0", palette=neighbors[role];
+    var g = buildNPC4({h:height, faceMode:"code", village:true,role,palette});
+    var rig = g.userData, head = rig.head, arm = rig.arms[1];
+    g.userData.role=role;
+    if(!granny)dressNeighbor(head,role,rig);
+    else {
+    head.scale.setScalar(1.13);
+    var yarn = knitMat(), trim = mat(0xf1d3a4), frame = mat(0x58351b);
+    mesh(head,SPH,yarn,0,.109,-.024,.12,.082,.135);
+    mesh(head,new T.CylinderGeometry(.122,.119,.052,36),yarn,
+      0,.083,-.009,1,1,1.05);
+    mesh(head,new T.TorusGeometry(.119,.004,6,36),trim,
+      0,.073,-.009,1,1.05,1,Math.PI/2,0,0);
+    mesh(head,SPH,trim,0,.193,-.033,.031,.031,.031);
+    for (var side=-1;side<=1;side+=2) {
+      mesh(head,new T.TorusGeometry(.033,.0026,6,24),frame,
+        side*.039,.023,.104,1,.88,1,0,side*.26,0);
+      mesh(head,CYL,frame,side*.084,.023,.049,.002,.104,.002,1.57,side*-.28,0);
+    }
+    mesh(head,CYL,frame,0,.024,.113,.0025,.018,.0025,0,0,1.57);
+    mesh(head,SPH,mat(0xd19c78),0,-.014,.104,.012,.013,.011);
+    }
+    var broom = new T.Group();
+    if(granny){
+    g.add(broom);
+    mesh(broom,new T.CylinderGeometry(.017,.02,1,12),mat(0x90522b),
+      0,.71,0,1,1.02,1);
+    var straw = new T.CylinderGeometry(.032,.154,.29,16);
+    mesh(broom,straw,mat(0xae773a),0,.145,0,1,1,.36);
+    for(var i=-8;i<=8;i++){
+      mesh(broom,new T.CylinderGeometry(.006,.009,.29,5),mat(i%2?0xe7bc68:0xcd9645),
+        i*.011,.15,.026,1,1,1,0,0,i*.05);
+    }
+    for(var j=0;j<2;j++)
+      mesh(broom,new T.CylinderGeometry(.059+j*.018,.067+j*.018,.021,16),
+        mat(0xa72522),0,.232-j*.042,0,1,1,.65);
+    }
+    var hand = new T.Vector3(), up = new T.Vector3(0,1,0), axis = new T.Vector3();
+    // Sweep and reaction use the same mittens. During the flinch solve each
+    // elbow from its shoulder and a moving wrist target in body coordinates.
+    const parked = new T.Quaternion().setFromEuler(new T.Euler(-.29,0,.14));
+    let cover = 0;
+    const V = T.Vector3;
+    const sleeves = rig.arms.slice(0,granny?2:1).map((rest,index)=>{
+      const side = index ? 1 : -1;
+      const fabric = rest.children[0].material;
+      const raised = new T.Group();
+      g.add(raised);
+      const upper = mesh(raised,new T.CylinderGeometry(.078,.069,1,24),fabric,0,0,0,1,1,1);
+      const lower = mesh(raised,new T.CylinderGeometry(.069,.055,1,24),fabric,0,0,0,1,1,1);
+      const joint = mesh(raised,SPH,fabric,0,0,0,.072,.072,.072);
+      mesh(raised,SPH,fabric,side*.18,1.3,0,.08,.08,.08);
+      const glove = rest.children[rest.children.length-1].clone();
+      raised.add(glove);
+      const wrist=new V(), elbow=new V(), dir=new V(), bend=new V(), target=new V();
+      function segment(part,a,b){
+        part.position.lerpVectors(a,b,.5);
+        part.scale.y=a.distanceTo(b);
+        part.quaternion.setFromUnitVectors(up,dir.subVectors(a,b).normalize());
+      }
+      return function(p,wave){
+        raised.visible=p>0;
+        rest.visible=!raised.visible;
+        if(!raised.visible)return;
+        rest.updateMatrix();
+        const shoulder=rest.position;
+        wrist.set(.02*side,-.578,index ? .085 : .06).applyMatrix4(rest.matrix);
+        if(!granny)target.set(-.34+.09*wave,1.43,.31);
+        else target.set(side*.154,1.425,-.008);
+        wrist.lerp(target,p);
+        const arc=Math.sin(p*Math.PI);
+        wrist.z+=(granny?.39:.21)*arc;
+        wrist.x+=side*.095*arc;
+        dir.subVectors(wrist,shoulder);
+        const d=dir.length();
+        dir.normalize();
+        if(!granny)bend.set(-.8,-1,0);
+        else bend.set(side*.54,-.75,.68);
+        bend.addScaledVector(dir,-bend.dot(dir)).normalize();
+        elbow.lerpVectors(shoulder,wrist,.5).addScaledVector(bend,Math.sqrt(Math.max(0,.29*.29-d*d*.25)));
+        joint.position.copy(elbow);
+        segment(upper,shoulder,elbow);
+        segment(lower,elbow,wrist);
+        glove.position.copy(wrist);
+        glove.rotation.set(-.25-p*2.74,0,-side*.28*p);
+      };
+    });
+    var greeting=0, attention=0, last=0, phase=0;
+    rig.sweep=function(t,look,talk,startled){
+      var dt=Math.min(.1,t-last);last=t;
+      attention+=((talk||startled?1:0)-attention)*(1-Math.exp(-6*dt));
+      cover=Math.max(0,Math.min(1,cover+dt*(startled ? 3.4 : -1.85)));
+      const pose=cover*cover*(3-2*cover);
+      if(!granny)cover=0;
+      phase+=dt*2.8*(1-attention)*(1-pose);
+      var swing=Math.sin(phase);
+      rig.tick(t);
+      head.rotation.x=.22*(1-attention)+attention*.064*Math.sin(t*6);
+      head.rotation.y=attention*Math.max(-.85,Math.min(.85,look))-.12*(1-attention);
+      head.rotation.y*=1-pose;
+      head.rotation.x+=pose*.25;
+      head.position.y-=pose*.025;
+      rig.arms[0].rotation.x=-.13;
+      arm.rotation.x=-.52-.09*Math.cos(phase);
+      arm.rotation.z=.06+.19*swing;
+      if(!granny){
+        const wave=Math.sin(t*5),alarm=startled?attention:0;
+        greeting=Math.max(0,Math.min(1,greeting+dt*(talk&&!startled?3.7:-3)));
+        head.rotation.x=.055*Math.sin(t*2)+alarm*.22;
+        rig.arms[0].rotation.x=-.15-alarm*1.24;
+        rig.arms[0].rotation.z=-.12;
+        sleeves[0](greeting,wave);
+        arm.rotation.x=-.19-alarm*.87;
+        arm.rotation.z=.14;
+        if(role==="npc-a1")arm.rotation.x-=.89+.19*Math.sin(t*2);
+        if(role==="npc-b1")arm.rotation.x-=.52+.1*wave;
+        if(role==="npc-b2")arm.rotation.x-=.43+.39*Math.sin(t*1.42);
+        if(rig.spark){
+          arm.rotation.x=-1.82-.33*wave;
+          arm.rotation.z=.35+.31*Math.cos(t*5);
+          rig.spark.rotation.z=t*13;rig.spark.scale.setScalar(.83+.29*Math.sin(t*27));
+        }
+        if(rig.bag){arm.rotation.z=.42;rig.bag.rotation.x=-arm.rotation.x;rig.bag.rotation.z=-.42+.08*Math.sin(t*3)}
+        return;
+      }
+      arm.updateMatrix();
+      hand.set(.02,-.63,.09).applyMatrix4(arm.matrix);
+      broom.position.set(.26+.39*swing,.022,.56+.08*Math.cos(phase));
+      axis.subVectors(hand,broom.position);
+      broom.quaternion.setFromUnitVectors(up,axis.normalize());
+      const park=Math.min(1,pose*1.9);
+      broom.position.x+=(.47-broom.position.x)*park;
+      broom.quaternion.slerp(parked,park);
+      sleeves.forEach(move=>move(pose));
+    };
+    return g;
+  }
   window.MODELS = {
+    sweeper: sweeper, villager:sweeper, neighbors,
     buildNPC5: function (opt) { // v5: v4 身体 + 风格化脸（gen/code）
       opt = opt || {}; opt.faceMode = opt.faceMode || "gen";
       return buildNPC4(opt);

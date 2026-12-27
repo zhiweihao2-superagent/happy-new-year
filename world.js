@@ -16,7 +16,9 @@ function buildVillage(host) {
   const flash = new T.PointLight(0xff8833, 0, 14),
     lamp = new T.PointLight(0xff6d18, 1.7, 5);
   lamp.position.set(0, 2, -5);
-  scene.add(fill, sun, flash, lamp);
+  const stallLight=new T.PointLight(0xffbe7b,.82,4.6);
+  stallLight.position.set(3.21,2.1,-19.3);
+  scene.add(fill, sun, flash, lamp,stallLight);
   scene.fog = new T.FogExp2(0xa8989c, 0.022);
   const sky = new T.Mesh(
     new T.SphereGeometry(60, 32, 18),
@@ -349,13 +351,91 @@ function buildVillage(host) {
     s.scale.set(r, r, 1);
     scene.add(s);
   }
-  // 写实道具立牌（绿幕生图抠图，夜晚调色）：固定朝向或始终朝向玩家
-  const propRatio = {
-    snowman: 0.767, wood: 1.24, jar: 0.92, bench: 1.484, bike: 0.607,
-    plum: 1.041, reeds: 0.725, sled: 1.166, oranges: 1.047, clothes: 1.141,
-    lantern: 0.535, stall: 1.557, fence: 1.318, sign: 0.824,
-  };
-  const propTex = {}, propBillboards = [];
+  // Batch small stationary props into the village geometry, in local metres.
+  const rim = new T.TorusGeometry(.32,.025,7,28);
+  function streetProp(name,x,z,h,yaw,base){
+    const angle=yaw||0, c=Math.cos(angle),s=Math.sin(angle);
+    function part(geo,u,y,v,w,height,d,color,roll=0,pitch=0,material=solid){
+      put(geo,x+u*c+v*s,base+y,z+v*c-u*s,w,height,d,color,pitch,angle,roll,material);
+    }
+    const stick=(a,b,u,y,r,color,v=0)=>part(cylinder,(a+u)/2,(b+y)/2,v,r,
+      Math.hypot(a-u,b-y),r,color,-Math.atan2(u-a,y-b));
+    if(name==="fence"){
+      for(const y of [.29,.79])part(cube,0,y,-.042,2.25,.13,.09,brown);
+      for(let j=-5;j<=5;j++){
+        let y=h*(.87+.09*Math.cos(j*4));
+        part(cube,j*.202,y/2,0,.159,y,.076,j%2?0x7c4936:0x633522);
+        part(orb,j*.202,y,.005,.092,.045,.061,snow);
+      }
+    }else if(name==="sign"){
+      part(cube,0,.64,0,.112,1.28,.105,brown);
+      part(cube,0,1.31,0,.97,.37,.13,0x784531);
+      part(cube,0,1.52,0,1,.058,.17,snow);
+      for(const d of [-1,1])part(orb,d*.436,1.31,.067,.022,.022,.012,gold);
+    }else if(name==="bike"){
+      const dark=0x25202b,steel=0x9f9b94,paint=0x235950;
+      for(const a of [-.55,.55]){
+        part(rim,a,.35,0,1,1,1,dark);
+        part(rim,a,.35,0,.914,.914,.39,steel);
+        for(let k=0;k<9;k++)part(cylinder,a,.35,0,.004,.59,.004,steel,k*.349);
+      }
+      for(const [a,b,u,y] of [[-.55,.35,-.19,.85],[-.55,.35,0,.31],[0,.31,-.24,.97],[0,.31,.38,.82],[-.19,.85,.38,.82],[.55,.35,.305,1.06]])stick(a,b,u,y,.023,paint);
+      part(orb,-.24,.966,0,.15,.049,.099,dark);
+      part(cube,.31,1.064,0,.045,.048,.48,steel);
+      part(cube,-.57,.747,0,.46,.038,.24,steel);
+      part(cylinder,0,.31,.037,.111,.05,.111,dark,0,1.57);
+      stick(.02,.32,.18,.03,.012,dark,.051);
+      part(cube,.55,.938,0,.303,.215,.29,0x795238);
+      for(let j=0;j<4;j++)part(cube,.55,.87+j*.045,0,.31,.012,.307,0xc49361);
+    }else if(name==="clothes"){
+      for(const d of [-1,1])part(cylinder,1.51*d,h/2,0,.047,h,.047,brown);
+      part(cube,0,h-.1,0,3.05,.02,.02,brown);
+      for(const d of [-1,0,1]){
+        let color=[0x314360,0xb42924,0xcd9861][d+1];
+        part(cube,d,h-.52,0,.54,.85,.095,color);
+        part(cube,d,h-.53,.052,.017,.81,.009,gold);
+        for(let k of [-1,1]){
+          part(cube,d+k*.33,h-.395,0,.184,.53,.114,color,k*.26);
+          part(cube,d+k*.2,h-.1,0,.044,.146,.119,0xc38e4d);
+        }
+      }
+    }else if(name==="sled"){
+      for(const d of [-1,1]){
+        part(cube,0,.054,d*.28,1.24,.06,.057,0x515363);
+        part(cube,.71,.135,d*.28,.28,.058,.055,0x515363,.69);
+        for(let k of [-1,1])part(cube,k*.43,.17,d*.28,.074,.255,.076,red);
+        part(cube,-.54,.47,d*.28,.061,.45,.06,brown);
+      }
+      for(let k=-2;k<=2;k++)part(cube,0,.317,k*.142,1.18,.06,.133,k%2?0xb03626:0xd3974c);
+      part(cube,-.54,.628,0,.065,.124,.68,red);
+    }else if(name==="oranges"){
+      part(cylinder,0,.115,0,.31,.228,.31,0x975328);
+      for(let j=0;j<5;j++)part(cylinder,0,.038+j*.042,0,.32,.017,.32,0xdaa15b);
+      for(let j=0;j<13;j++){
+        let u=Math.cos(j*2.4)*(j<9?.226:.105),v=Math.sin(j*2.4)*(j<9?.226:.105),y=j<9?.267:.379;
+        part(orb,u,y,v,.086,.082,.086,j%2?0xf37b10:0xffad20);
+        part(orb,u+.02,y+.08,v,.042,.012,.024,0x527431,.4);
+      }
+    }else if(name==="reeds"){
+      for(let j=-3;j<=3;j++){
+        const y=h*(.67+.21*Math.sin(j*7+z)),a=j*.16;
+        stick(j*.08,0,a,y,.009,0xac8e56,j*.076);
+        part(orb,a,y,j*.076,.035,.132,.034,0x8b5731,-j*.09);
+      }
+    }else if(name==="plum"){
+      stick(0,0,.14,1.87,.102,brown);
+      for(let j=0;j<10;j++){
+        const d=j%2?1:-1,u=d*(.59+.48*Math.cos(j*7)),y=1.83+j*.119,v=.41*Math.sin(j*5);
+        part(cylinder,.1,1.28+j*.052,v/2,.044,Math.hypot(.58+j*.1,v),.044,brown,0,Math.atan2(v,.58+j*.1));
+        stick(.1,1.57+j*.1,u,y,.035,brown,v);
+        for(let k=0;k<4;k++){
+          let a=u+.24*Math.cos(k*2+j),b=y+.23*Math.sin(k*4+j);
+          stick(u,y,a,b,.012,brown,v);
+          for(let l=0;l<4;l++)part(orb,a+.07*Math.sin(l*5),b+.06*Math.cos(l*5),v+.04*Math.sin(l),.05,.042,.045,l%2?0xff9688:0xe33243);
+        }
+      }
+    }
+  }
   function prop(name, x, z, height, yaw, baseY = 0) {
     // 第九轮：雪人/柴垛/水缸/长椅换真 3D 模型（models.js），不再薄片
     if (window.MODELS && ["snowman", "wood", "jar", "bench"].includes(name)) {
@@ -377,69 +457,20 @@ function buildVillage(host) {
       scene.add(g3);
       return g3;
     }
-    if (!propTex[name])
-      propTex[name] = new T.TextureLoader().load(
-        window.REAL_ASSETS["prop-" + name], () => { prev = null; });
-    const g = new T.Group();
-    g.position.set(x, baseY, z);
-    if (yaw != null) g.rotation.y = yaw;
-    scene.add(g);
-    const w = height * propRatio[name];
-    const mesh = new T.Mesh(
-      new T.PlaneGeometry(w, height),
-      regTint(new T.MeshBasicMaterial({
-        map: propTex[name], alphaTest: 0.42, side: T.DoubleSide,
-      }), 0.62),
-    );
-    mesh.position.y = height / 2;
-    g.add(mesh);
-    // 第八轮体积感：垂直交叉片（暗一档）+ 背衬层，侧面看不再薄薄一层
-    if (!["clothes", "fence", "sign"].includes(name)) {
-      const side = new T.Mesh(
-        new T.PlaneGeometry(w * 0.58, height),
-        regTint(new T.MeshBasicMaterial({
-          map: propTex[name], alphaTest: 0.42, side: T.DoubleSide,
-          color: 0x8d99ad,
-        }), 0.55),
-      );
-      side.position.y = height / 2;
-      side.rotation.y = Math.PI / 2;
-      g.add(side);
-      const back = new T.Mesh(
-        new T.PlaneGeometry(w * 1.03, height * 1.01),
-        regTint(new T.MeshBasicMaterial({
-          map: propTex[name], alphaTest: 0.42, side: T.DoubleSide,
-          color: 0x707c92,
-        }), 0.5),
-      );
-      back.position.set(0, height / 2, -0.07);
-      g.add(back);
-    }
-    const sh = new T.Mesh(
-      new T.PlaneGeometry(w * 1.12, w * 0.42),
-      new T.MeshBasicMaterial({
-        map: fade, transparent: true, depthWrite: false,
-        color: 0x1d1029, opacity: 0.6,
-      }),
-    );
-    sh.rotation.x = -Math.PI / 2;
-    sh.position.y = 0.015;
-    g.add(sh);
-    if (yaw == null) propBillboards.push({ g, x, z });
-    return g;
+    streetProp(name,x,z,height,yaw,baseY);
   }
-  function lantern(x, y, z, r) {
-    cyl(x, y + r * 2.05, z, 0.012, r * 1.1, 0.012, brown);
-    if (!propTex.lantern)
-      propTex.lantern = new T.TextureLoader().load(
-        window.REAL_ASSETS["prop-lantern"], () => { prev = null; });
-    const sp = new T.Sprite(regTint(new T.SpriteMaterial({
-      map: propTex.lantern, transparent: true, depthWrite: false,
-    }), 0.85));
-    sp.position.set(x, y - r * 0.55, z);
-    sp.scale.set(r * 2.35, r * 4.4, 1);
-    scene.add(sp);
-    light(x, y, z + 0.04, 4.6 * r);
+  function lantern(x,y,z,r){
+    cyl(x,y+r*1.95,z,.012,r*1.36,.012,brown);
+    ball(x,y,z,r,r*1.18,r,0xf5340c,0,0,0,lit);
+    for(let k=-3;k<=3;k++){
+      const radius=r*Math.sqrt(1-(k*.25)**2);
+      cyl(x,y+r*k*.295,z,radius*1.016,r*.025,radius*1.016,0xbd300f);
+    }
+    for(const d of [-1,1])cyl(x,y+d*r*1.17,z,r*.45,r*.2,r*.45,gold);
+    cyl(x,y-1.76*r,z,.115*r,r,.115*r,red);
+    ball(x,y-1.48*r,z,r*.173,r*.153,r*.173,gold);
+    light(x,y,z+.04,5.4*r);
+    for(let j=0;j<3;j++)cyl(x+(j-1)*r*.16,y-1.94*r,z,.039*r,r*.89,.039*r,gold,0,0,(j-1)*.08);
   }
   const colliders = [];
   function block(x, z, w, d) {
@@ -548,7 +579,7 @@ function buildVillage(host) {
   }
   roof(0, 3.24, -6, 4.6, 1.8, 0);
   house(0, 9.6, Math.PI);
-  // 村街尽头栅栏：写实栅栏立牌，中间留门洞上坡去河边
+  // 村街尽头栅栏：立体栅栏，中间留门洞上坡去河边
   for (let sd of [-1, 1])
     for (let fx of [3.4, 5.6, 7.8]) prop("fence", sd * fx, -36.8, 1.15, 0);
   for (let sd of [-1, 1]) {
@@ -610,6 +641,7 @@ function buildVillage(host) {
     else {
       // 墙边雪堆：多瓣不规则堆叠，雪面纹理+蓝灰阴影+脏雪层次，与地面衔接
       const px = Math.sign(x) * (4.35 + rand() * 1.15);
+      if((px<0 && [-28.4,-24.6,-15.6].some(road=>Math.abs(z-road)<1.85)) || (px>0 && Math.abs(z+19.3)<2.25))continue;
       for (let j = 0; j < 4; j++)
         ball(px + (rand() - 0.5) * 0.85, 0.02 + j * 0.045,
           z + (rand() - 0.5) * 1.15,
@@ -624,19 +656,7 @@ function buildVillage(host) {
           0, rand() * 3, 0, snowMat);
     }
   }
-  for (let i = 0; i < 76; i++)
-    ball(
-      ((i % 2) - 0.5) * 0.28 + 0.2 * Math.sin(i * 0.28),
-      0.004,
-      6 - i * 0.52,
-      0.092,
-      0.006,
-      0.17,
-      0xb1bad2,
-      0,
-      i % 2 ? 0.16 : -0.16,
-    );
-  // 写实梅树立牌
+  // 梅树
   function plum(x, z) {
     block(x, z, 0.58, 0.58);
     shade(x, z, 1.7, 1.2);
@@ -673,32 +693,8 @@ function buildVillage(host) {
     sz = -0.4;
   block(sx, sz, 1.23, 1.23);
   shade(sx, sz, 2.7, 2.5);
-  prop("snowman", sx, sz, 2.05, null); // 写实雪人立牌
-  const hat = new T.Group(),
-    nose = new T.Mesh(
-      new T.ConeGeometry(0.07, 0.39, 10),
-      new T.MeshLambertMaterial({ color: 0xff6210 }),
-    );
-  nose.position.set(sx, 1.52, sz + 0.62);
-  nose.rotation.x = 1.56;
-  nose.visible = false; scene.add(nose);
-  for (let i = 0; i < 3; i++) {
-    let piece = new T.Mesh(
-      i === 2
-        ? orb
-        : new T.CylinderGeometry(
-            i ? 0.38 : 0.51,
-            i ? 0.43 : 0.51,
-            i ? 0.31 : 0.13,
-            22,
-          ),
-      new T.MeshLambertMaterial({ color: i === 1 ? 0xb21f27 : snow }),
-    );
-    piece.position.y = i * 0.186;
-    if (i === 2) piece.scale.setScalar(0.109);
-    hat.add(piece);
-  }
-  hat.visible = false; scene.add(hat);
+  const snowFigure=prop("snowman",sx,sz,2.05,null);
+  const hat=snowFigure.children[0].userData.hat;
   block(2.9, -1, 1.92, 1.3);
   shade(2.9, -1, 3.4, 2.4);
   prop("wood", 2.9, -1, 1.3, null); // 写实柴垛
@@ -812,8 +808,15 @@ function buildVillage(host) {
     box(x, 2.68, z, 1.85, 0.07, 3.3, 0xb3231b, 0, 0, 0.16);
     box(x + 0.06, 2.76, z, 1.7, 0.06, 3.15, snow, 0, 0, 0.16, snowMat);
     for (let j = 0; j < 6; j++)
-      box(x - 0.86, 2.5, z - 1.38 + j * 0.55, 0.05, 0.3, 0.42,
+      box(x - 0.86, 2.5, z - 1.38 + j * 0.55, 0.05, 0.21, 0.42,
         j % 2 ? 0xf3e3c2 : 0xc92217);
+    for(let j=-5;j<=5;j++){
+      box(x-.635,.45,z+j*.255,.035,.69,.045,0x821c17);
+    }
+    for(let j=-1;j<=1;j++){
+      put(plane,x-.659,.44,z+j*.74,.39,.39,1,white,0,-Math.PI/2,0,
+        new T.MeshBasicMaterial({map:sign(["迎","新","春"][j+1]),vertexColors:true}));
+    }
     // 红纸招牌「鞭炮摊」
     const signTex = canvas(512, (c, n) => {
       c.fillStyle = "#a51f16"; c.fillRect(0, 0, n, n);
@@ -825,9 +828,9 @@ function buildVillage(host) {
       c.fillText("响 亮 · 热 闹", n / 2, 438);
     });
     signTex.flipY = false;
-    const signMesh = new T.Mesh(new T.PlaneGeometry(2.25, 1.0),
+    const signMesh = new T.Mesh(new T.PlaneGeometry(1.49, .58),
       regTint(new T.MeshBasicMaterial({ map: signTex }), 0.82));
-    signMesh.position.set(x - 0.92, 2.28, z);
+    signMesh.position.set(x - 1.025, 2.34, z);
     signMesh.rotation.set(0, -Math.PI / 2, Math.PI);
     signMesh.scale.x = -1;
     scene.add(signMesh);
@@ -837,10 +840,16 @@ function buildVillage(host) {
         const row = i < 6 ? 0 : 1, col = i % 6;
         const m = MODELS.buildItem(i);
         m.scale.setScalar(0.34);
-        m.position.set(x - 0.34 + row * 0.62, 0.93, z - 1.22 + col * 0.49);
+        if(row)box(x+.28,1.011,z-1.22+col*.49,.51,.18,.48,0x8d3523);
+        m.position.set(x - 0.34 + row * 0.62, 0.93+row*.18, z - 1.22 + col * 0.49);
         m.rotation.y = -Math.PI / 2 + (col % 2 ? 0.14 : -0.1);
         scene.add(m);
-        box(x - 0.62, 0.96, z - 1.22 + col * 0.49, 0.03, 0.09, 0.2, 0xf6e7c8);
+        const price=canvas(128,(c,n)=>{
+          c.fillStyle="#fff0ba";c.fillRect(0,0,n,n);c.fillStyle="#9d210e";
+          c.font="bold 53px sans-serif";c.textAlign="center";c.fillText("¥"+[1,2,3,3,5,6,10,15,30,50,88,168][i],64,81);
+        });
+        put(plane,x-.64+row*.647,.966+row*.18,z-1.22+col*.49,.195,.13,1,white,-.19,-Math.PI/2,0,
+          new T.MeshBasicMaterial({map:price,vertexColors:true}));
       }
     }
     lantern(x - 0.85, 1.95, z - 1.45, 0.2);
@@ -873,7 +882,7 @@ function buildVillage(host) {
     lantern(1.45, 1.65, -34.05, 0.21);
     lightPool(0, -31.2, 3.4, 1.6);
   })();
-  // 沿街生活道具：全部写实立牌（柴垛/水缸/长椅/自行车/晾衣绳）
+  // 沿街生活道具：立体模型（柴垛/水缸/长椅/自行车/晾衣绳）
   for (let [x, z] of [[-4.9, -8.6], [4.9, -16.2], [-4.9, -25.8]]) {
     block(x, z, 0.9, 1.5);
     prop("wood", x, z, 1.15, null);
@@ -1028,7 +1037,7 @@ function buildVillage(host) {
     for (let j = 0; j < 10; j++)
       ball(6.25, 1.1, -41.6 - j * 1.12, 0.5, 0.2, 0.62,
         j % 2 ? 0xb4c2da : 0xa7b8d2, 0, j, 0, snowMat);
-    // 路西侧封死：写实栅栏立牌+雪堆，挂牌
+    // 路西侧封死：立体栅栏+雪堆，挂牌
     for (let fz of [-42.6, -45.1, -47.6, -50.1])
       prop("fence", -6.6, fz, 1.15, Math.PI / 2, 1.2);
     for (let j = 0; j < 9; j++)
@@ -1036,7 +1045,7 @@ function buildVillage(host) {
         j % 2 ? 0xa7b8d2 : 0xbcc9de, 0, j * 1.3, 0, snowMat);
     put(plane, -6.45, 2.1, -44.5, 1.15, 0.5, 1, white, 0, Math.PI / 2, 0,
       new T.MeshBasicMaterial({ map: sign("封路", 256), vertexColors: true }));
-    // 河边空地道具：芦苇立牌、雪橇、柴垛、灯笼杆
+    // 河边空地道具：芦苇、雪橇、柴垛、灯笼杆
     for (let j = 0; j < 7; j++)
       prop("reeds", 6.05, -42.2 - j * 1.55, 1.25, null, 1.05);
     block(4.4, -43.2, 1.1, 0.7);
@@ -1085,35 +1094,13 @@ function buildVillage(host) {
 
   // ---- NPC：守摊、扫雪、玩仙女棒的孩子、桥边邻居 ----
   const people = [];
-  // 写实 NPC：绿幕生图抠图立牌，始终朝向玩家
-  const npcTex = {};
-  function person(x, z, tex, height, name, lines) {
-    if (!npcTex[tex])
-      npcTex[tex] = new T.TextureLoader().load(window.REAL_ASSETS[tex], () => {
-        prev = null;
-      });
-    const g = new T.Group();
-    g.position.set(x, 0, z);
+  function person(x,z,tex,height,name,lines){
+    const model=MODELS.villager(height,tex);
+    const g=new T.Group(),w=height*.42;
+    g.position.set(x,0,z);
+    g.rotation.y=tex==="npc-a1"?-Math.PI/2:(x>0?-.97:1.11);
+    g.add(model);
     scene.add(g);
-    const w = height * 0.42;
-    const body = new T.Group();
-    g.add(body);
-    const layer = (ww, hh, color, night, z, ry) => {
-      const mm = new T.Mesh(
-        new T.PlaneGeometry(ww, hh),
-        regTint(new T.MeshBasicMaterial({
-          map: npcTex[tex], alphaTest: 0.45, side: T.DoubleSide, color,
-        }), night),
-      );
-      mm.position.set(0, height / 2, z);
-      if (ry) mm.rotation.y = ry;
-      body.add(mm);
-      return mm;
-    };
-    // 第八轮体积感：背衬轮廓层 + 垂直交叉片 + 主片，绕看不薄、不诡异
-    layer(w * 1.06, height * 1.01, 0x66718a, 0.5, -0.09);
-    layer(w * 0.52, height, 0x8d99ad, 0.55, -0.02, Math.PI / 2);
-    const mesh = layer(w, height, 0xffffff, 0.62, 0);
     const sh = new T.Mesh(
       new T.PlaneGeometry(w * 1.3, w * 0.55),
       new T.MeshBasicMaterial({
@@ -1124,7 +1111,7 @@ function buildVillage(host) {
     sh.rotation.x = -Math.PI / 2;
     sh.position.y = 0.012;
     g.add(sh);
-    const npc = { g, mesh: body, x, z, name, lines, phase: rand() * 6,
+    const npc = { g, model, talkUntil: -1, greeting:MODELS.neighbors[tex][6], x, z, name, lines,
       reactUntil: -9, lineAt: 0 };
     people.push(npc);
     block(x, z, 0.62, 0.62);
@@ -1845,6 +1832,7 @@ function buildVillage(host) {
     if (!shouldRender(time, bounce)) return false;
     let nightFactor = nightOverride; // 第九轮昼夜轮动由 game.js 驱动
     dark = nightFactor > 0.5;
+    stallLight.intensity=.64+nightFactor*1.38;
     sky.material.uniforms.night.value = nightFactor;
     scene.fog.color.lerpColors(FOG_DAY, FOG_NIGHT, nightFactor);
     fill.intensity = 0.82 + (0.62 - 0.82) * nightFactor;
@@ -1856,8 +1844,6 @@ function buildVillage(host) {
     }
     for (const tr of treeBillboards)
       tr.g.rotation.y = Math.atan2(pos.x - tr.x, pos.z - tr.z);
-    for (const pr of propBillboards)
-      pr.g.rotation.y = Math.atan2(pos.x - pr.x, pos.z - pr.z);
     if (aimRing && aimRing.visible) {
       const pulse = 1 + Math.sin(time * 7) * 0.14;
       aimRing.scale.set(pulse, pulse, 1);
@@ -1877,19 +1863,16 @@ function buildVillage(host) {
     cam.rotation.set(pos.pitch + kick, pos.yaw, 0, "YXZ");
     kick *= 0.72;
     sky.position.copy(cam.position);
-    hat.position.set(sx, 1.89 + bounce, sz);
-    hat.rotation.z = 0.12 + bounce * 3;
-    nose.rotation.x = 1.58 + bounce * 0.9;
+    hat.position.y=1.85+bounce;
+    hat.rotation.z=bounce*2.3;
     for (const npc of people) {
       const reacting = time < npc.reactUntil;
-      npc.g.position.y = reacting
-        ? Math.abs(Math.sin(time * 13 + npc.phase)) * 0.16
-        : Math.sin(time * 1.7 + npc.phase) * 0.012;
-      // 立牌始终朝向玩家
-      npc.g.rotation.y = Math.atan2(pos.x - npc.x, pos.z - npc.z);
-      npc.mesh.rotation.z = reacting
-        ? Math.sin(time * 16 + npc.phase) * 0.09
-        : Math.sin(time * 1.3 + npc.phase) * 0.012;
+      const dx=pos.x-npc.x,dz=pos.z-npc.z;
+      npc.g.visible = dx*dx+dz*dz < 23*23 && dx*Math.sin(pos.yaw)+dz*Math.cos(pos.yaw)>-1;
+      if (npc.g.visible) {
+        const angle=Math.atan2(dx,dz)-npc.g.rotation.y;
+        npc.model.userData.sweep(time,Math.atan2(Math.sin(angle),Math.cos(angle)),time<npc.talkUntil,reacting);
+      }
     }
     for (const sp of smoke) {
       const t = (time * 0.07 + sp.userData.off) % 1;
@@ -2044,6 +2027,16 @@ function buildVillage(host) {
         if (dist < bd) { bd = dist; best = d; }
       }
       return best;
+    },
+    greetNeighbor() {
+      let best=null,range=4;
+      for(const npc of people){
+        const dx=npc.x-pos.x,dz=npc.z-pos.z,d=Math.hypot(dx,dz);
+        if(d<range&&-dx*Math.sin(pos.yaw)-dz*Math.cos(pos.yaw)>.55*d){best=npc;range=d}
+      }
+      if(!best)return null;
+      best.talkUntil=worldTime+3;
+      return best.name+"：「"+best.greeting+"」";
     },
     react() {
       let best = null, bd = 10;

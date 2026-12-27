@@ -136,10 +136,11 @@
   let saves = Promise.resolve(),
     saveWarn = false;
   function toast(msg) {
+    $("game").classList.add("notice");
     $("toast").textContent = msg;
     $("toast").className = "show";
     clearTimeout(toast.timer);
-    toast.timer = setTimeout(() => ($("toast").className = ""), 2400);
+    toast.timer = setTimeout(() => { $("toast").className = ""; $("game").classList.remove("notice"); }, 2400);
   }
   function save() {
     const data = JSON.stringify(s);
@@ -560,6 +561,13 @@
     );
   }
   function talkSheet() {
+    const hello = world && !currentDoor && now >= speechUntil && world.greetNeighbor();
+    if (hello) {
+      $("speech").textContent = hello;
+      $("speech").hidden = false;
+      speechUntil = now + 3;
+      return;
+    }
     // 对话式：去哪、拜年、购物都从对话里选，底部不再堆栏
     const door = currentDoor;
     open(
@@ -2310,6 +2318,7 @@
       } else if (pending.spark) prepare();
       else startCharge(pending.id, pending.at);
     }
+    $("game").classList.toggle("speaking",speechUntil>now);
     if (speechUntil && now > speechUntil) {
       speechUntil = 0;
       $("speech").hidden = true;

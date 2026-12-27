@@ -82,6 +82,12 @@ function winterGear(canvas) {
   // 接触点用包围盒对齐（修 v15 绳与炮身的距离感），摆动走单摆物理
   function prop(i) {
     const g = group(scene);
+    if(i===1){
+      rod(g,5,-16,-42,134,1.55,0x574937,-15);
+      rod(g,-17,55,-42,134,2.9,0x968767,-15);
+      piece(g,sphere,0xf6ca63,-42,134,-15,3,4,3);
+      return g;
+    }
     const swing = group(g); // 摆动枢轴=手指捏绳处
     const ropeMat = new T.MeshPhongMaterial({ color: 0xb51d14,
       shininess: 18, specular: 0x662211 });
@@ -162,6 +168,11 @@ function winterGear(canvas) {
     item(i, x, y, u, spin) {
       const o = props[i] || (props[i] = prop(i));
       o.visible = true;
+      if(i===1){
+        o.position.set(x,-y,0);
+        o.scale.setScalar(u);
+        return;
+      }
       // 捏点对齐右手手指：手图拳心在原点右侧，绳垂线落在指缝
       o.position.set(x + 20 * u, -y - 34 * u, 6);
       o.scale.setScalar(u * 1.22);
