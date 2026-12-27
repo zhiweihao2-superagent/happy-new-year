@@ -60,6 +60,8 @@
     ["柴垛惊魂", "加特林火星碰到柴火垛"],
     ["蓄力远投", "长按蓄满力再投出去"],
     ["仙女棒画光", "点燃一支仙女棒"],
+    ["冰面滑行", "在冻河上滑起来"],
+    ["炸冰听脆响", "在冰面上放一回鞭炮"],
   ];
   const labels = {
     snow: "雪人",
@@ -72,6 +74,7 @@
     store: "小卖铺",
     square: "去村口",
     stand: "砖台",
+    river: "去河边",
   };
   const make = (key, txt, cls = "choice") =>
     '<button class="' + cls + '" data-cmd="' + key + '">' + txt + "</button>";
@@ -99,9 +102,10 @@
     fired: 0,
     sel: 1,
     sound: true,
-    stamps: [false,false,false,false,false,false,false,false,false,false,false,false],
+    stamps: [false,false,false,false,false,false,false,false,false,false,false,false,false,false],
     commentUnlocked: [false,false,false,false,false,false,false,false,false,false,false,false],
     followUnlocked: false,
+    favor: {}, visitCount: {}, chatCount: {}, kicked: {},
   };
   let scene = "home",
     world,
@@ -119,6 +123,7 @@
     stick = null,
     placed = "",
     sparkler = false,
+    burning = false,
     warning = 0;
   let replay = null,
     strokes = [],
@@ -176,7 +181,7 @@
     if (!s.stamps[n]) {
       s.stamps[n] = true;
       save();
-      toast("盖个章 · " + stampDefs[n][0] + "（" + stampCount() + "/12）");
+      toast("盖个章 · " + stampDefs[n][0] + "（" + stampCount() + "/" + stampDefs.length + "）");
       if (started) refresh();
     }
   }
@@ -191,6 +196,50 @@
     return s.day < 11
       ? "初" + "一二三四五六七八九十"[s.day - 1]
       : "第" + s.day + "天";
+  }
+  const fmt = (n) => (Math.round(n * 10) / 10).toString().replace(/\.0$/, "");
+  // 拜年/好感度：每户独立。压岁钱=基础×0.5^已拜次数×(1+0.8×好感/100)
+  // （DeepSeek 数值片段审查适配）；聊天+好感，拜太多不耐烦，<0.5元赶人
+  const hosts = {
+    "爷爷奶奶": { base: 68, bg: "in-family0", fam: 0 },
+    "姥姥姥爷": { base: 100, bg: "in-family1", fam: 1 },
+    "王奶奶": { base: 30, bg: "in-wang" }, "二婶": { base: 36, bg: "in-er" },
+    "赵叔": { base: 28, bg: "in-zhao" }, "刘奶奶": { base: 26, bg: "in-liu" },
+    "李叔": { base: 32, bg: "in-li" }, "孙爷爷": { base: 34, bg: "in-sun" },
+    "周婶": { base: 38, bg: "in-zhou" },
+  };
+  const favorOf = (h) => s.favor[h] || 0;
+  const visitsOf = (h) => s.visitCount[h] || 0;
+  function visitReward(h) {
+    const raw = hosts[h].base * Math.pow(0.5, visitsOf(h)) *
+      (1 + 0.8 * favorOf(h) / 100);
+    return Math.round(raw * 10) / 10;
+  }
+  const chatLines = {
+    "爷爷奶奶": ["「你小时候啊，炮仗都是一根一根拆开玩的。」", "「奶奶给你留了冻梨，在窗台上呢。」", "「明年长高一头，棉袄又得改。」"],
+    "姥姥姥爷": ["「开春姥爷带你去河边放风筝。」", "「橘子多吃几个，姥姥这儿管够。」", "「你妈小时候比你还皮呢。」"],
+    "王奶奶": ["「这毛衣是给你织的，袖口特意留长了，明年还能穿。」", "「收音机里这出戏，我听了四十年了。」", "「瓜子揣一把，路上慢慢嗑。」"],
+    "二婶": ["「丸子多吃几个，出了门可别说我小气。」", "「这红布给你做个新书包面儿。」", "「你二叔去镇上赶集，天黑才回来。」"],
+    "赵叔": ["「这车铃铛修好了，明儿骑着去赶集。」", "「相声听完这段再走，逗着呢。」", "「工具别乱动，剪子快着呢。」"],
+    "刘奶奶": ["「猫都让你吵醒了，喝完水再去放炮。」", "「雪天路滑，河边冰上更得小心。」", "「这热水里放了红糖，甜吧？」"],
+    "李叔": ["「这灯笼挂门口，晚上你来看看亮不亮。」", "「竹篾得先泡水，不然一折就断。」", "「明儿帮我把灯笼挂上房檐。」"],
+    "孙爷爷": ["「炮仗我年轻时也爱放，就是别往柴垛边扔。」", "「这盘棋你陪我下完，输了吃糖。」", "「河冻得结实，小时候我们在上头抽冰尜。」"],
+    "周婶": ["「馒头揣两个，路上饿了垫垫。」", "「橘子甜得很，拿两个揣兜里。」", "「蒸笼别掀太勤，热气都跑了。」"],
+  };
+  function hostSheet(h, line) {
+    const kickedToday = s.kicked[h] === s.day;
+    open(
+      h + "家",
+      note(line || "「来啦，快进屋暖暖手。」") +
+        small("好感度 ♥ " + favorOf(h) + " · 今天已拜 " + visitsOf(h) +
+          " 次" + (kickedToday ? " · 今天被赶出来过，明天再来" :
+          " · 再拜压岁钱约 " + fmt(visitReward(h)) + " 元")) +
+        (kickedToday ? "" : make("greetHost:" + h, "拜年 · 祝您新年好", "red")) +
+        make("chatHost:" + h, "聊聊小时候（好感+）") +
+        make("close", "出门", "mini"),
+      3,
+      hosts[h].bg,
+    );
   }
   function resetMove() {
     buttons = {};
@@ -230,12 +279,12 @@
   }
   function refresh() {
     $("sound").innerHTML = icon(s.sound ? "sound" : "mute");
-    $("money").innerHTML = icon("visit") + s.money + " 元";
+    $("money").innerHTML = icon("visit") + fmt(s.money) + " 元";
     $("where").innerHTML =
       icon("map") +
       day() +
       " · " +
-      { home: "小院", street: "村街", night: "村口" }[scene];
+      { home: "小院", street: "村街", night: "村口", river: "河边" }[scene];
     $("arm").hidden =
       !started || (!gun && !sparkler && (!quantity(s.sel) || blocked));
     $("handItem").innerHTML = sprite(s.sel);
@@ -255,12 +304,15 @@
         : "挑鞭炮";
     $("setDown").hidden = blocked || !throwable(s.sel) || !quantity(s.sel);
     $("action").hidden = blocked;
-    $("pad").hidden = blocked || !world;
-    $("nav").hidden = blocked;
-    $("bar").hidden = blocked;
+    $("pad").hidden = !world;
+    $("nav").hidden = true;
+    $("bar").hidden = blocked || !barOpen;
+    $("talk").hidden = blocked;
+    $("barToggle").hidden = blocked;
+    $("barToggle").textContent = barOpen ? "收起鞭炮 ▾" : "🎒 鞭炮 · " + names[s.sel];
     $("pause").hidden = blocked;
     $("stamps").hidden = blocked;
-    $("stamps").textContent = "❄ 年味簿 " + stampCount() + "/12";
+    $("stamps").textContent = "❄ 年味簿 " + stampCount() + "/" + stampDefs.length;
     renderBar();
     $("tags").hidden = blocked || gun;
     $("tip").hidden = blocked;
@@ -292,8 +344,10 @@
       scene === "home"
         ? ["street", "snow", "wood", "brick"]
         : scene === "night"
-          ? ["stand"]
-          : ["home", "first", "second", "store", "square"];
+          ? ["stand", "river"]
+          : scene === "river"
+            ? ["square"]
+            : ["home", "first", "second", "store", "square"];
     $("tags").innerHTML = list.map((k) => make(k, labels[k], "tag")).join("");
     tags();
   }
@@ -338,7 +392,7 @@
   }
   function stampsPanel() {
     open(
-      "年味簿 " + stampCount() + "/12",
+      "年味簿 " + stampCount() + "/" + stampDefs.length,
       '<div class="stampGrid">' +
         stampDefs
           .map(function (d, i) {
@@ -376,7 +430,7 @@
     save();
     if (
       scene === "street" ||
-      (scene !== "night" &&
+      (scene !== "night" && scene !== "river" &&
         ([2, 4, 5, 7, 8, 10, 11].indexOf(i) >= 0 || (i === 9 && s.wood)))
     )
       go("night");
@@ -396,6 +450,7 @@
     second: [0.76, 0.34],
     store: [0.5, 0.46],
     square: [0.5, 0.23],
+    river: [0.5, 0.3],
   };
   function locate(k) {
     if (world) return world.project(k);
@@ -435,13 +490,15 @@
     if (world)
       Object.assign(world.pos, {
         x: 0,
-        z: place === "home" ? 5.8 : place === "street" ? -8 : -23.4,
+        z: place === "home" ? 5.8 : place === "street" ? -8
+          : place === "river" ? -35.6 : -23.4,
         yaw: 0,
         pitch: place === "night" ? 0.26 : -0.042,
       });
     $("illustration").className = place === "night" ? "dark" : "";
     close();
   }
+  let barOpen = false;
   let currentDoor = null,
     speechUntil = 0;
   function enterHouse(d) {
@@ -477,14 +534,26 @@
         "周婶掀开蒸笼，白胖的馒头冒着热气，旁边是一筐橘子。"],
     };
     const home = homes[d.host] || ["home", "「快进屋暖暖手。」", ""];
+    hostSheet(d.host, home[1] + "</p><p>" + home[2]);
+  }
+  function talkSheet() {
+    // 对话式：去哪、拜年、购物都从对话里选，底部不再堆栏
+    const door = currentDoor;
     open(
-      d.name,
-      note(home[1]) +
-        note(home[2]) +
-        make("chat:" + d.host, "聊聊小时候") +
-        make("close", "出门回村街", "red"),
+      door ? door.name + "门口" : "想去哪儿？",
+      note(door ? "「谁呀？进来坐坐吧。」" :
+        scene === "river" ? "河冻得结实，能滑冰，鞭炮还能炸冰面。西边封路了。" :
+        "村街尽头上坡就是河边，冻河上能滑冰。") +
+        (door ? make("enter", "推门进屋", "red") : "") +
+        make("visit", "串门拜年") +
+        make("shop", "去小卖铺") +
+        make("bag", "翻翻背包") +
+        make("home", "回自家院子") +
+        make("street", "逛村街") +
+        make("sky", "去村口放烟花") +
+        make("river", "去河边滑冰") +
+        make("close", "先玩着", "mini"),
       3,
-      home[0],
     );
   }
   function map() {
@@ -507,38 +576,22 @@
   function visits() {
     open(
       "串门拜年",
-      [0, 1]
-        .map((i) =>
-          make(
-            "family:" + i,
-            (i ? "姥姥姥爷家" : "爷爷奶奶家") +
-              "　" +
-              (s.visits[i] > 0
-                ? "已拜年"
-                : s.visits[i] < 0
-                  ? "拆红包"
-                  : "去拜年 →"),
-          ),
-        )
-        .join("") +
-        (s.visits.every((v) => v > 0)
-          ? make("bill", "回家吃饺子", "red")
-          : "") +
-        make("street", "逛逛村街", "mini"),
+      small("先聊天涨好感，压岁钱给得更多；一家拜太多回，钱越给越少，还会被赶出来") +
+        Object.keys(hosts)
+          .map((h) =>
+            make("host:" + h,
+              h + "家　♥" + favorOf(h) + "　今天已拜 " + visitsOf(h) +
+              " 次" + (s.kicked[h] === s.day ? "（被赶过）" : "")))
+          .join("") +
+        make("street", "逛逛村街", "mini") +
+        make("bill", "回家吃饺子", "red"),
       3,
     );
   }
   function family(i) {
     if (s.visits[i] > 0)
-      return open(
-        "新年快乐",
-        note("屋里暖烘烘的，炕桌上摆着橘子和瓜子。") +
-          note("今天已经来过啦，明天再来吃糖！") +
-          make("visit", "继续串门", "red") +
-          make("close", "出门回村街", "mini"),
-        i,
-        "in-family" + i,
-      );
+      return hostSheet(i ? "姥姥姥爷" : "爷爷奶奶",
+        i ? "「又来啦？橘子还多着呢。」" : "「又来啦？炕上暖和，再坐会儿。」");
     if (s.visits[i] < 0) return unwrap(i);
     open(
       i ? "姥姥姥爷家" : "爷爷奶奶家",
@@ -576,13 +629,12 @@
   function bill() {
     open(
       "今日收获",
-      note("拜年压岁钱　＋" + s.earned + " 元") +
+      note("拜年压岁钱　＋" + fmt(s.earned) + " 元") +
         note("买鞭炮　−" + s.spent + " 元") +
         note("闯祸扣款　−" + s.fine + " 元") +
-        note("燃放 " + s.fired + " 次　·　还剩 " + s.money + " 元") +
-        (s.visits.every((v) => v > 0)
-          ? make("tomorrow", "吃饺子，过一天", "red")
-          : make("visit", "继续拜年", "red")) +
+        note("燃放 " + s.fired + " 次　·　还剩 " + fmt(s.money) + " 元") +
+        make("tomorrow", "吃饺子，过一天", "red") +
+        make("visit", "继续拜年", "mini") +
         make("close", "继续玩", "mini"),
     );
   }
@@ -815,11 +867,9 @@
   function anchorAhead(dist) {
     if (!world) return null;
     const f = forwardVec();
-    return {
-      x: clip(world.pos.x + f[0] * dist, -5.2, 5.2),
-      y: 0,
-      z: clip(world.pos.z + f[1] * dist, -34.6, 6.6),
-    };
+    const ax = clip(world.pos.x + f[0] * dist, -6, 14.8),
+      az = clip(world.pos.z + f[1] * dist, -51.8, 6.6);
+    return { x: ax, y: world.groundY(ax, az), z: az };
   }
   // 抛物线参数：蓄力力度决定落点距离（2–10 米，与距离预估一致）
   const GRAV = 9.8;
@@ -829,17 +879,18 @@
     const f = forwardVec();
     const range = 2 + power * 8;
     const land = {
-      x: clip(eye.x + f[0] * range, -5.2, 5.2),
+      x: clip(eye.x + f[0] * range, -6, 14.8),
       y: 0,
-      z: clip(eye.z + f[1] * range, -34.6, 6.6),
+      z: clip(eye.z + f[1] * range, -51.8, 6.6),
     };
+    land.y = world.groundY(land.x, land.z);
     const from = [eye.x + f[0] * 0.35, eye.y - 0.22, eye.z + f[1] * 0.35];
     const dist = Math.hypot(land.x - from[0], land.z - from[2]);
     const T = 0.8 + power * 0.5;
     const vh = dist / T;
     const vel = [
       ((land.x - from[0]) / (dist || 1)) * vh,
-      (0.5 * GRAV * T * T - from[1]) / T,
+      (land.y + 0.5 * GRAV * T * T - from[1]) / T,
       ((land.z - from[2]) / (dist || 1)) * vh,
     ];
     return { from, vel, T, land, range };
@@ -1096,8 +1147,8 @@
       glove(lx, ly, true, () =>
         line(0, 0, -52, -47, 4, "#ffd895"),
       );
-      const ex = lx + 52 * U,
-        ey = ly - 47 * U,
+      const ex = lx + 14 * U,
+        ey = ly - 138 * U,
         r = 13 * U,
         g = c.createRadialGradient(ex, ey, 1, ex, ey, r * 2);
       g.addColorStop(0, "#ffdf6bcc");
@@ -1310,6 +1361,15 @@
       }
     }
   }
+  function anchorIceCheck(i) {
+    if (!world || i === 1 || !floorItem || !floorItem.anchor) return false;
+    if (world.crackIce(floorItem.anchor.x, floorItem.anchor.z)) {
+      awardStamp(13);
+      toast("冰面炸裂啦，听个脆响！");
+      return true;
+    }
+    return false;
+  }
   function burn(i, points, free = false) {
     if (blocked || (!free && !use(i))) return;
     let origin = placed ? locate(placed) : null,
@@ -1340,7 +1400,9 @@
       };
     }
     blocked = true;
+    burning = true; // 响的时候人可以走动，炮钉在原地不动
     close();
+    if (anchorIceCheck(i)) {}
     if (world && world.react && i !== 1) {
       const npc = world.react();
       if (npc) {
@@ -1392,6 +1454,7 @@
       points,
       () => {
         blocked = false;
+        burning = false;
         floorItem = null;
         if (world) world.clearPlaced();
         reach = null;
@@ -1504,13 +1567,59 @@
       close();
       return;
     }
+    if (name === "talk") return talkSheet();
+    if (name === "barToggle") { barOpen = !barOpen; return refresh(); }
     if (
       name === "home" ||
       name === "street" ||
       name === "sky" ||
-      name === "square"
+      name === "square" ||
+      name === "river"
     )
       return go(name === "sky" || name === "square" ? "night" : name);
+    if (name === "host") {
+      const fam = hosts[arg] && hosts[arg].fam;
+      if (fam != null && s.visits[fam] <= 0) return family(fam);
+      return hostSheet(arg);
+    }
+    if (name === "chatHost") {
+      const n = s.chatCount[arg] || 0;
+      const gain = Math.max(1, 6 - n);
+      s.chatCount[arg] = n + 1;
+      s.favor[arg] = Math.min(100, favorOf(arg) + gain);
+      save();
+      const lines = chatLines[arg] || ["「小时候啊……」"];
+      return hostSheet(arg, lines[n % lines.length] +
+        "</p><p>好感度 ♥+" + gain + "（现在 " + favorOf(arg) + "）");
+    }
+    if (name === "greetHost") {
+      const amount = visitReward(arg);
+      const count = visitsOf(arg);
+      s.visitCount[arg] = count + 1;
+      if (amount < 0.5) { // 拜太多次：赶人
+        s.kicked[arg] = s.day;
+        s.favor[arg] = Math.max(0, favorOf(arg) - 25);
+        save();
+        return open(
+          "被赶出来啦",
+          note("「你这孩子，今天都来几趟了！红包早发完啦，快去别家吧！」") +
+            small(arg + "好感度 -25 · 明天再来，先聊天再拜年") +
+            make("visit", "去别家串门", "red") +
+            make("close", "出门", "mini"),
+          3, hosts[arg].bg,
+        );
+      }
+      s.money = Math.round((s.money + amount) * 10) / 10;
+      s.earned = Math.round((s.earned + amount) * 10) / 10;
+      save(); refresh();
+      fx.play("", 0.38, 0.09, 510, 1080);
+      const mood = count === 0 ? "「好孩子，快上炕暖暖手！」"
+        : count <= 2 ? "「又来拜年啦？嘴真甜。」"
+        : count <= 4 ? "「……你咋又来了，橘子在桌上自己拿。」"
+        : "「哎哟，我这红包都快见底了。」";
+      return hostSheet(arg, mood + "</p><p>收到压岁钱 " + fmt(amount) +
+        " 元（第 " + (count + 1) + " 次，越拜越少）");
+    }
     if (name === "map") return map();
     if (name === "bar") return selectBar(i);
     if (name === "stamps") return stampsPanel();
@@ -1540,27 +1649,16 @@
       return item(i, !quantity(i));
     }
     if (name === "enter") return enterHouse(currentDoor);
-    if (name === "chat") {
-      const chats = {
-        "王奶奶": "「这毛衣是给你织的，袖口特意留长了，明年还能穿。」",
-        "二婶": "「丸子多吃几个，出了门可别说我小气。」",
-        "赵叔": "「这车铃铛修好了，明儿骑着去赶集。」",
-        "刘奶奶": "「猫都让你吵醒了，喝完水再去放炮。」",
-        "李叔": "「这灯笼挂门口，晚上你来看看亮不亮。」",
-        "孙爷爷": "「炮仗我年轻时也爱放，就是别往柴垛边扔。」",
-        "周婶": "「馒头揣两个，路上饿了垫垫。」",
-      };
-      return toast(arg + "说：" + (chats[arg] || "「小时候啊，炮仗都是一根一根拆开玩的。」"));
-    }
+    if (name === "chat") return cmd("chatHost:" + arg);
     if (name === "visit") return visits();
     if (name === "first" || name === "second" || name === "family")
       return family(name === "family" ? i : Number(name === "second"));
     if (name === "bill") return bill();
     if (name === "greet" && !s.visits[i]) {
-      s.visits[i] = -(
-        (i ? 100 : 68) +
-        (i ? [0, 20, 38] : [0, 20, 40])[Math.floor(Math.random() * 3)]
-      );
+      const h = i ? "姥姥姥爷" : "爷爷奶奶";
+      s.visits[i] = -(visitReward(h) +
+        (i ? [0, 20, 38] : [0, 20, 40])[Math.floor(Math.random() * 3)]);
+      s.visitCount[h] = visitsOf(h) + 1;
       s["g" + i] = +extra;
       save();
       unwrap(i);
@@ -1576,7 +1674,7 @@
       fx.play("", 0.38, 0.09, 510, 1080);
       open(
         "新年快乐",
-        note("收到 " + amount + " 元压岁钱") +
+        note("收到 " + fmt(amount) + " 元压岁钱") +
           make(
             s.visits.every((a) => a > 0) ? "shop" : "visit",
             s.visits.every((a) => a > 0) ? "去小卖铺" : "继续串门",
@@ -1586,9 +1684,11 @@
         i,
       );
     }
-    if (name === "tomorrow" && s.visits.every((a) => a > 0)) {
+    if (name === "tomorrow") {
       s.day++;
       s.visits = [0, 0];
+      s.visitCount = {}; s.chatCount = {}; s.kicked = {};
+      for (const h in s.favor) s.favor[h] = Math.max(0, s.favor[h] - 10);
       s.wood = false;
       s.earned = s.spent = s.fine = s.fired = 0;
       save();
@@ -1871,8 +1971,8 @@
     }
     if (motion && motion.stage === "ready" && e.code === "Space" && !e.repeat)
       return strike();
+    buttons[e.code] = true; // 燃放中也能走动（burning 时 step 放行）
     if (!started || !$("veil").hidden || blocked) return;
-    buttons[e.code] = true;
     if (e.code === "Space" && !e.repeat) {
       if (gun) {
         holding = true;
@@ -1953,10 +2053,12 @@
           low = true;
         }
       }
-      if (!blocked) {
+      if (!blocked || burning) {
         let right = +!!buttons.KeyD - +!!buttons.KeyA,
           forward = +!!buttons.KeyS - +!!buttons.KeyW;
-        world.step(walk[0] + right, walk[1] + forward, Math.min(0.075, dt));
+        const mv = world.step(walk[0] + right, walk[1] + forward,
+          Math.min(0.075, dt));
+        if (mv && mv.ice && mv.speed > 1.5) awardStamp(12);
         world.pos.yaw +=
           ((buttons.ArrowLeft ? 1 : 0) - (buttons.ArrowRight ? 1 : 0)) *
           dt *
@@ -1968,7 +2070,8 @@
           1.15,
         );
         let zone =
-          world.pos.z < -22 ? "night" : world.pos.z < -6 ? "street" : "home";
+          world.pos.z < -36.8 ? "river"
+          : world.pos.z < -22 ? "night" : world.pos.z < -6 ? "street" : "home";
         if (zone !== scene) {
           scene = zone;
           gun = false;
@@ -1979,6 +2082,7 @@
               home: "回到小院",
               night: "到了村口",
               street: "沿街走走，去拜个年",
+              river: "到了河边，冰上能滑",
             }[scene],
           );
         }
@@ -2058,6 +2162,9 @@
       doorBtn.dataset.cmd = "enter";
     }
     if (charge) showCharge();
+    $("charge").dataset.fx = JSON.stringify(fx.stats());
+    $("charge").dataset.pos = world
+      ? world.pos.x.toFixed(2) + "," + world.pos.z.toFixed(2) : "";
     // 蓄力瞄准：世界坐标抛物线虚线 + 落点圈，力度/方向实时更新
     if (charge && world && (charge.item === 0 || throwable(charge.item))) {
       const fp = flightParams(chargePower());
@@ -2123,14 +2230,17 @@
           old.sel < 12
         )
           s = Object.assign(s, old);
-        if (!Array.isArray(s.stamps) || s.stamps.length !== 12)
+        if (!Array.isArray(s.stamps))
           s.stamps = stampDefs.map(() => false);
+        while (s.stamps.length < stampDefs.length) s.stamps.push(false);
         if (
           !Array.isArray(s.commentUnlocked) ||
           s.commentUnlocked.length !== 12
         )
           s.commentUnlocked = names.map(() => false);
         s.followUnlocked = !!s.followUnlocked;
+        for (const k of ["favor", "visitCount", "chatCount", "kicked"])
+          if (!s[k] || typeof s[k] !== "object") s[k] = {};
         // 老玩家已拥有的评论款不回锁
         commentLocked.forEach((i) => {
           if (quantity(i) > 0) s.commentUnlocked[i] = true;

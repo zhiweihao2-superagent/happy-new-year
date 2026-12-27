@@ -15,6 +15,10 @@ with sync_playwright() as p:
   page.wait_for_timeout(330)
   page.screenshot(path='/tmp/'+name+'.png',timeout=60000)
  def tap(k):
+  if not page.locator('[data-cmd="'+k+'"]:visible').count() and page.locator('#talk:visible').count():
+   page.tap('#talk');page.wait_for_timeout(400)
+  if k.startswith('bar:') and not page.locator('#bar:visible').count():
+   page.tap('#barToggle');page.wait_for_timeout(350)
   page.locator('[data-cmd="'+k+'"]:visible').last.tap(timeout=30000)
  def state():return page.evaluate('JSON.parse(previewStore.read())')
  def close():tap('close')

@@ -29,6 +29,8 @@ with sync_playwright() as p:
         page.screenshot(path=shots + '/batch4-' + name + '.png', timeout=60000)
 
     def tap(k):
+        if not page.locator('[data-cmd="' + k + '"]:visible').count() and page.locator('#talk:visible').count():
+            page.tap('#talk'); page.wait_for_timeout(400)
         page.locator('[data-cmd="' + k + '"]:visible').last.tap()
 
     def drag(x1, y1, x2, y2):
@@ -132,7 +134,7 @@ with sync_playwright() as p:
     page.set_viewport_size({'width': 390, 'height': 844})
     tap('sky')
     page.wait_for_timeout(1000)
-    page.locator('[data-cmd="bar:2"]:visible').last.tap()  # 小蜜蜂
+    page.tap('#barToggle'); page.wait_for_timeout(300); page.locator('[data-cmd="bar:2"]:visible').last.tap()  # 小蜜蜂
     page.wait_for_timeout(900)
     page.mouse.move(195, 400)
     page.mouse.down()

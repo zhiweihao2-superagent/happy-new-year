@@ -30,6 +30,8 @@ with sync_playwright() as p:
         page.screenshot(path=shots + '/batch2-' + name + '.png', timeout=60000)
 
     def tap(k):
+        if not page.locator('[data-cmd="' + k + '"]:visible').count() and page.locator('#talk:visible').count():
+            page.tap('#talk'); page.wait_for_timeout(400)
         page.locator('[data-cmd="' + k + '"]:visible').last.tap()
 
     def state():

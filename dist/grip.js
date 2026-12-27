@@ -55,63 +55,23 @@ function winterGear(canvas) {
       -Math.atan2(a - x, b - y),
     );
   }
+  // 写实手部：生图绿幕抠图立体手（手指关节/指甲/棉袄袖口，夜晚调色）
+  const handTex = {};
   function hand(left) {
-    const root = group(scene),
-      arm = group(root, 7, -7, -12);
-    arm.rotation.z = 0.61;
-    for (let j = 0; j < 10; j++) {
-      const w = Math.min(54, 38 + j * 4);
-      piece(
-        arm,
-        sphere,
-        j % 2 ? 0x991521 : 0xad1b23,
-        0,
-        -75 - j * 39,
-        0,
-        w,
-        58,
-        w,
-      );
-      piece(arm, tube, 0x821921, 0, -95 - j * 39, 0, w * 0.96, 2, w * 0.96);
-    }
-    piece(arm, tube, 0x941a21, 0, -680, 0, 52, 510, 52);
-    for (let j = 0; j < 10; j++)
-      piece(
-        arm,
-        tube,
-        j === 6 ? gold : ink,
-        0,
-        -19 - j * 3,
-        0,
-        28 + j * 0.59,
-        3.4,
-        28 + j * 0.59,
-      );
-    piece(root, sphere, wool, 10, 0, -8, 28, 34, 19, 0.32);
-    const fingers = [];
-    for (let j = 0; j < 4; j++) {
-      const joint = group(root, -16 + j * 1.7, 19 - j * 12, 2);
-      fingers.push(joint);
-      piece(joint, sphere, wool, -3, 0, 4, 10, 7.7, 14);
-      piece(joint, sphere, 0x344363, 5, -1, 15, 15 - j, 7.1, 8, -0.1);
-      for (let a = 0; a < 4; a++)
-        piece(
-          joint,
-          sphere,
-          0x516587,
-          1 + a * 3,
-          -0.7,
-          22,
-          0.47,
-          4,
-          0.65,
-          -0.25,
-        );
-    }
-    piece(root, sphere, 0x354262, 15, 10, 27, 11, 23, 11, 0.72);
-    piece(root, sphere, 0x414e68, 5, 22, 29, 10, 12, 10, 0.75);
-    if (left) rod(root, 0, 0, -52, 47, 1.9, 0xffcc76, 1);
-    return { root, fingers };
+    const root = group(scene);
+    const name = left ? "hand-left" : "hand-right";
+    if (!handTex[name])
+      handTex[name] = new T.TextureLoader().load(window.REAL_ASSETS[name]);
+    // 左手捏香：原点=捏香处；右手握炮：原点=炮筒中心，炮道具叠在手前
+    const W = left ? 205 : 225, H = left ? 299 : 283;
+    const mesh = new T.Mesh(
+      new T.PlaneGeometry(W, H),
+      new T.MeshBasicMaterial({ map: handTex[name], alphaTest: 0.35,
+        transparent: true }),
+    );
+    mesh.position.set(left ? -W * 0.13 : W * 0.16, -H * 0.16, left ? 6 : -14);
+    root.add(mesh);
+    return { root, mesh, fingers: [] };
   }
   const right = hand(false),
     left = hand(true),
@@ -206,15 +166,16 @@ function winterGear(canvas) {
       props.forEach((o) => (o.visible = false));
     },
     hand(x, y, l, u, open, id) {
-      const { root, fingers } = l ? left : right;
+      const { root } = l ? left : right;
       root.visible = true;
       const tray = [7,8,10,11].includes(id);
       const wide = id===9 || id===6;
       root.position.set(x+(tray?17:wide?10:0)*u,-y-(tray?39:wide?15:0)*u,l?70:tray?40*u:wide?18*u:0);
-      root.scale.set(l ? -u : u, u, u);
-      fingers.forEach((f, j) => (f.rotation.y = open * (1.3 - j * 0.12)));
+      root.scale.set(u, u, u);
+      root.rotation.z = (l ? 0.04 : -0.05) + open * 0.38;
+      root.position.y -= open * 26 * u;
       if (l) {
-        fire.position.set(x + 52 * u, -y + 47 * u, 100);
+        fire.position.set(x + 14 * u, -y + 138 * u, 100);
         fire.intensity = 1.4;
       }
     },

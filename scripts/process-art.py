@@ -135,5 +135,26 @@ if __name__ == "__main__":
     compress("facade.webp", "facade.webp", 1400, 76, sat=0.82, bright=0.92)
     # 第四轮景物贴图：雪地路面 / 冰河 / 冬树（绿幕抠图后同样夜晚调色）
     compress("ground-snow.webp", "ground.webp", 768, 68)
+    # 第五轮：河边远景 + 写实手部（绿幕左右两半切分，夜晚调色）
+    compress("river-backdrop.webp", "river-far.webp", 1400, 70, sat=0.85, bright=0.94)
+    im = Image.open(src / "hands-sheet.webp").convert("RGB")
+    w, h = im.size
+    for name, box in [("hand-left", (0, 0, w // 2, h)), ("hand-right", (w // 2, 0, w, h))]:
+        crop = im.crop(box).convert("RGBA")
+        cp = crop.load(); cw, ch = crop.size
+        for y in range(ch):
+            for x in range(cw):
+                r, g, bl, _ = cp[x, y]
+                d = g - max(r, bl)
+                alpha = max(0, min(255, int(255 * (1 - (d - 12) / 90)))) if g > 70 and d > 12 else 255
+                if alpha < 255:
+                    g = min(g, max(r, bl) + 8)
+                cp[x, y] = (r, g, bl, alpha)
+        crop.putalpha(crop.split()[3].filter(ImageFilter.GaussianBlur(0.7)))
+        crop = crop.crop(crop.split()[3].getbbox())
+        crop = grade(crop, sat=0.72, bright=0.9, contrast=0.96)
+        crop = crop.resize((round(crop.width * 640 / crop.height), 640), Image.LANCZOS)
+        dst = out / f"{name}.webp"; crop.save(dst, quality=84, method=6)
+        print(dst.name, crop.size, dst.stat().st_size)
     compress("river-ice.webp", "river.webp", 768, 68)
     key_sheet("trees-sheet.webp", "tree-")

@@ -15,6 +15,10 @@ with sync_playwright() as p:
   page.wait_for_timeout(330)
   page.screenshot(path='/tmp/'+name+'.png',timeout=60000)
  def tap(k):
+  if not page.locator('[data-cmd="'+k+'"]:visible').count() and page.locator('#talk:visible').count():
+   page.tap('#talk');page.wait_for_timeout(400)
+  if k.startswith('bar:') and not page.locator('#bar:visible').count():
+   page.tap('#barToggle');page.wait_for_timeout(350)
   page.locator('[data-cmd="'+k+'"]:visible').last.tap(timeout=30000)
  def state():return page.evaluate('JSON.parse(previewStore.read())')
  def close():tap('close')
@@ -31,7 +35,7 @@ with sync_playwright() as p:
  shot('walk')
  tap('home')
  tap('visit')
- tap('family:0')
+ tap('host:爷爷奶奶')
  shot('greet')
  tap('greet:0:2')
  assert state()['money']==0
@@ -39,11 +43,11 @@ with sync_playwright() as p:
  page.reload()
  start()
  tap('visit')
- tap('family:0')
+ tap('host:爷爷奶奶')
  tap('claim:0')
  assert state()['money']==-pending
  tap('visit')
- tap('family:1')
+ tap('host:姥姥姥爷')
  tap('greet:1:1')
  tap('claim:1')
  m=state()['money']
@@ -71,7 +75,7 @@ with sync_playwright() as p:
  tap('bill')
  tap('tomorrow')
  tap('visit')
- tap('family:0')
+ tap('host:爷爷奶奶')
  tap('greet:0:0')
  tap('claim:0')
  close()
