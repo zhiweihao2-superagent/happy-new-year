@@ -240,7 +240,7 @@ header{top:2%}
     mesh(g, SPH, snowM, 0, 0.52, 0, 0.58, 0.54, 0.56);
     mesh(g, SPH, snowM, 0, 1.18, 0, 0.42, 0.4, 0.4);
     mesh(g, SPH, snowM, 0, 1.68, 0, 0.3, 0.29, 0.29);
-    mesh(g, CONE, mat(0xe8641c), 0, 1.66, 0.36, 0.055, 0.34, 0.055,
+    g.userData.nose=mesh(g, CONE, mat(0xe8641c), 0, 1.66, 0.36, 0.055, 0.34, 0.055,
       Math.PI / 2, 0, 0);
     for (var i = -1; i <= 1; i += 2) {
       mesh(g, SPH, mat(0x1d1a20), i * 0.1, 1.78, 0.26, 0.032, 0.04, 0.03);

@@ -1114,7 +1114,7 @@ function buildVillage(host) {
     const npc = { g, model, talkUntil: -1, greeting:MODELS.neighbors[tex][6], x, z, name, lines,
       reactUntil: -9, lineAt: 0 };
     people.push(npc);
-    block(x, z, 0.62, 0.62);
+    if(tex!=="npc-a2")block(x, z, 0.62, 0.62);
     return npc;
   }
   person(4.62, -19.3, "npc-a1", 1.74, "鞭炮摊老周",
@@ -1923,6 +1923,7 @@ function buildVillage(host) {
     return "";
   }
   return {
+    village:{scene,people,kid:people[1],hat,nose:snowFigure.children[0].userData.nose},
     pos,
     setNight(k) {
       const v = Math.max(0, Math.min(1, k));

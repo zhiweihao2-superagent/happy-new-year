@@ -107,6 +107,7 @@
     favorGainToday: {}, greetedAt: {}, warned: {},
     clockT: 30, clockAbs: 0, cafeSpent: 0,
   };
+  let outing,midnightWish=null;
   let scene = "home",
     world,
     started = false,
@@ -299,6 +300,8 @@
     if (world) world.room(roomId);
     $("hud").style.visibility = roomId >= 0 || bg ? "hidden" : "";
     $("veil").hidden = false;
+    $("nyTouch").hidden=$("nyCancel").hidden=$("nyClock").hidden=true;
+    $("nyBook").hidden=true;
     for (const id of ["pad", "talk", "buyBtn", "bagBtn", "action", "setDown", "igniteBtn", "crosshair"])
       $(id).hidden = true; // 面板打开时底部入口不压面板
     $("sheet").innerHTML =
@@ -311,6 +314,7 @@
     if (world) world.room(-1);
     $("hud").style.visibility = "";
     $("veil").hidden = true;
+    $("nyBook").hidden=false;
     refresh();
   }
   function refresh() {
@@ -576,6 +580,7 @@
         scene === "river" ? "河冻得结实，能滑冰，鞭炮还能炸冰面。西边封路了。" :
         "村街尽头上坡就是河边，冻河上能滑冰。") +
         (door ? make("enter", "推门进屋", "red") : "") +
+        make("ny:home","年味手册 · 一起过年") +
         make("visit", "串门拜年") +
         make("shop", "去小卖铺") +
         make("stallGo", "去鞭炮摊挑炮") +
@@ -594,6 +599,7 @@
       "村里地图",
       make("home", "自家院子") +
         make("street", "老街 · 出门逛逛") +
+        make("ny:home","年味手册 · 一起过年") +
         make("visit", "串门拜年") +
         make("shop", "小卖铺") +
         make("sky", "村口放烟花") +
@@ -664,7 +670,7 @@
     open(
       "今日收获",
       note("拜年压岁钱　＋" + fmt(s.earned) + " 元") +
-        note("买鞭炮　−" + s.spent + " 元") +
+        note("今日花销　−" + s.spent + " 元") +
         note("闯祸扣款　−" + s.fine + " 元") +
         note("燃放 " + s.fired + " 次　·　还剩 " + fmt(s.money) + " 元") +
         make("tomorrow", "吃饺子，过一天", "red") +
@@ -694,6 +700,7 @@
           ? "压岁钱还剩 " + s.money + " 元 · 点商品看详情"
           : "点选一件，直接拿在手里",
       ) +
+        make("ny:goods","零食和玩具","mini")+
         (list
           ? '<div class="grid">' + list + "</div>"
           : note("背包空了，去小卖铺看看吧。")) +
@@ -865,7 +872,8 @@
       "鸿运满天",
       '<canvas id="drawing" width="640" height="360"></canvas>' +
         make("edit", "再改改", "mini") +
-        make("wish", "燃放一盒", "red"),
+        make("wish", "燃放一盒", "red")+
+        (s.clockT%600<410?make("countWish","预约零点燃放一盒","mini"):""),
     );
     paint($("drawing"));
     const d = $("drawing").getContext("2d").getImageData(0, 0, 640, 360).data;
@@ -1286,7 +1294,7 @@
       if (m.stage === "lower") {
         glove(x + k((t - 0.55) * 4) * W, y, false, () => {});
         if (t > 0.8) {
-          if (placed) { // 砖台/雪人站位：旧流程划火柴
+          if (placed || i===11 || !world) { // 文字烟花保留手写数据，现场划火柴
             m.stage = "wait";
             dropAt(i, m.anchor);
             $("action").hidden = false;
@@ -1516,6 +1524,7 @@
         if (a) anchor = [a.x, 0.3, a.z];
       }
     }
+    if(!free||floorObj)outing.fire(i,anchor,station);
     fx.fire(
       i,
       origin.x,
@@ -1591,6 +1600,7 @@
       refresh();
       return;
     }
+    outing.shot();
     nextShot = now + 0.25;
     awardStamp(8);
     const target = hit();
@@ -1604,6 +1614,7 @@
       const fine = Math.min(10, s.money);
       s.money -= fine;
       s.fine += fine;
+      outing.trouble("扫雪的刘奶奶");
       s.wood = true;
       awardStamp(9);
       save();
@@ -1611,7 +1622,7 @@
       blocked = true;
       resetMove();
       warning = now + 1.45;
-    } else if (target === "snow") bounce = 1;
+    } else if (target === "snow") {bounce=1;outing.snow();}
     if (!quantity(9)) {
       gun = false;
       holding = false;
@@ -1621,6 +1632,7 @@
   }
   function nextDay() {
     s.day++;
+    midnightWish=null;outing.dawn();
     s.visits = [0, 0];
     s.visitCount = {}; s.chatCount = {}; s.kicked = {};
     s.favorGainToday = {}; s.greetedAt = {}; s.warned = {};
@@ -1635,7 +1647,7 @@
     const st = dayNightState(s.clockT);
     if (world) world.setNight(st.nightFactor);
     // 半夜妈妈喊吃饺子（每夜一次，不强制）
-    if (st.phase === "night" && st.t >= 420 && midnightCycle !== st.cycle) {
+    if (st.phase === "night" && st.t >= 432 && midnightCycle !== st.cycle) {
       midnightCycle = st.cycle;
       toast("妈妈喊：半夜啦，回家吃饺子！（不吃也行）");
       const sp = $("speech");
@@ -1665,6 +1677,20 @@
     if (gun) {
       gun = false;
       refresh();
+    }
+    if (name==="ny"){
+      if(motion||charge)return;
+      return outing.handle(arg,extra);
+    }
+    if (name==="countWish" && targets && targets.length && quantity(11) && !locked(11)){
+      if(s.clockT%600>=410)return toast("已经到零点附近了，明晚再约吧");
+      const wish=targets;
+      placed="";floorItem=null;
+      close();
+      outing.handle("eve");
+      midnightWish=wish;
+      toast("已约好零点烟花 · 燃放时扣一盒");
+      return;
     }
     if (name === "close") {
       placed = "";
@@ -1734,6 +1760,7 @@
         );
       }
       s.money = Math.round((s.money + amount) * 10) / 10;
+      outing.record(amount);
       s.earned = Math.round((s.earned + amount) * 10) / 10;
       save(); refresh();
       fx.play("", 0.38, 0.09, 510, 1080);
@@ -1820,6 +1847,7 @@
       let amount = -s.visits[i];
       s.visits[i] = amount;
       s.money += amount;
+      outing.record(amount);
       s.earned += amount;
       awardStamp(i ? 5 : 4);
       save();
@@ -1833,7 +1861,8 @@
             s.visits.every((a) => a > 0) ? "去小卖铺" : "继续串门",
             "red",
           ) +
-          make("bill", "看一眼账本", "mini"),
+          make("bill", "看一眼账本", "mini") +
+          (s.visits.every(a=>a>0)?make("ny:bank","妈妈：钱给我保管吧？","mini"):""),
         i,
       );
     }
@@ -1854,6 +1883,7 @@
       awardStamp(6);
       s.money -= prices[i];
       s.spent += prices[i];
+      outing.purchase(i,prices[i]);
       s.bag[i]++;
       save();
       refresh();
@@ -2077,6 +2107,7 @@
       shoot();
       return;
     }
+    if(outing.hideHands())return;
     if (chargeable()) {
       if (motion && motion.stage === "ready") startCharge(e.pointerId);
       else
@@ -2189,6 +2220,9 @@
     } catch (e) {
       fallbackWorld();
     }
+    outing=winterOuting({s,w:world,open,close,make,save,refresh,toast,fx,fmt,cmd,
+      busy:()=>blocked||!!motion||!!charge||gun,advance:advanceClock,
+      wish:()=>quantity(11)&&!locked(11)?(s.sel=11,placed="",write()):item(11,true)});
     started = true;
     $("cover").hidden = true;
     $("hud").hidden = false;
@@ -2208,7 +2242,15 @@
     let dt = clip((t - last) / 1000, 0, 0.12);
     last = t;
     now += dt;
-    if (started) advanceClock(dt);
+    if (started){
+      advanceClock(dt);
+      outing.tick(now,dt);
+      if(midnightWish&&s.clockT%600>=420&&!blocked&&!motion&&!charge&&$("veil").hidden){
+        const points=midnightWish;midnightWish=null;
+        if(quantity(11)&&!locked(11)){gun=false;placed="";floorItem=null;burn(11,points);}
+        else toast("鸿运满天没有库存，预约已取消");
+      }
+    }
     if (world && $("veil").hidden) {
       if (!low) {
         slow = dt > 0.041 ? slow + 1 : Math.max(0, slow - 1);
@@ -2266,7 +2308,11 @@
     )
       world.animateRoom(now);
     if (gear) gear.reset(innerWidth, innerHeight);
-    drawHands();
+    if(started&&outing.hideHands()&&!motion&&!burning){
+      pen.clearRect(0,0,hands.width,hands.height);
+      if(gear)outing.drawGrip(gear);
+    }
+    else drawHands();
     if (gear) gear.draw();
     bounce = Math.max(0, bounce - dt);
     if (holding) shoot();
@@ -2349,6 +2395,11 @@
         ? "逛鞭炮摊 · 老周"
         : "推门进屋 · " + currentDoor.name;
       doorBtn.dataset.cmd = "enter";
+    }
+    if(started && $("veil").hidden && !motion){
+      const playing=outing.hideHands();
+      $("game").classList.toggle("nyPlaying",playing);
+      $("nyBook").hidden=blocked||gun||!!charge;
     }
     if (charge) showCharge();
     $("charge").dataset.charge = charge

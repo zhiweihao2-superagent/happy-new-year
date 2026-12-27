@@ -899,6 +899,19 @@ function festivalFX(canvas) {
     finger(p) {
       finger = p;
     },
+    festival(heart,x,y) {
+      if(!heart){
+        launch(w*x,h*.76,w*x,h*y,colors[Math.floor(R()*6)],R()<.5?"ring":"willow",.56);
+        return;
+      }
+      flash(w*.5,h*.33,"#ff685a",.52);
+      for(let j=0;j<64;j++){
+        const a=j*tau/64;
+        spark(w*.5,h*.33,u*.021*16*Math.pow(Math.sin(a),3),
+          -u*.021*(13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a)),
+          j%2?"#ff557e":"#ffde86",1.2,26,2.1);
+      }
+    },
     worldCount() {
       return wparticles.length + wrockets.length + wflares.length;
     },
