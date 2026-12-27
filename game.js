@@ -78,11 +78,10 @@
   };
   const make = (key, txt, cls = "choice") =>
     '<button class="' + cls + '" data-cmd="' + key + '">' + txt + "</button>";
-  // 第八轮：12 种鞭炮同源商品图——小卖铺/背包/手持/地上/投掷同一张抠图
+  // 第九轮：商店/背包恢复旧商品图（items.webp 图集），手持/地上照此形状做 3D
   const sprite = (i) =>
-    '<span class="item" style="background-image:url(' +
-    (window.REAL_ASSETS["item-" + i] || "") +
-    ')"></span>';
+    '<span class="item" style="background-position:' +
+    ((i % 4) * 100) / 3 + "% " + Math.floor(i / 4) * 50 + '%"></span>';
   const photo = (i) => '<div class="photo p' + i + '"></div>';
   const note = (msg) => "<p>" + msg + "</p>",
     small = (msg) => "<small>" + msg + "</small>";
@@ -105,6 +104,8 @@
     commentUnlocked: [false,false,false,false,false,false,false,false,false,false,false,false],
     followUnlocked: false,
     favor: {}, visitCount: {}, chatCount: {}, kicked: {},
+    favorGainToday: {}, greetedAt: {}, warned: {},
+    clockT: 30, clockAbs: 0, cafeSpent: 0,
   };
   let scene = "home",
     world,
@@ -208,7 +209,27 @@
     "周婶": { base: 38, bg: "in-zhou" },
   };
   const favorOf = (h) => s.favor[h] || 0;
-  let chattedVisit = {}, currentHost = null; // 每次进门只能聊一次涨一次好感
+  // 第九轮：无限对话，每户每天好感涨幅封顶 18（DeepSeek 片段审查适配）
+  function favorGain(idx, gained, cap) {
+    cap = cap === undefined ? 18 : cap;
+    const base = Math.max(1, 6 - idx);
+    return Math.max(0, Math.min(base, cap - gained));
+  }
+  // 昼夜：白天 240s + 夜晚 360s，30s 黄昏/黎明过渡（DeepSeek 片段审查适配）
+  function dayNightState(elapsed) {
+    const CYCLE = 600, DAY = 240, FADE = 30;
+    const t = ((elapsed % CYCLE) + CYCLE) % CYCLE;
+    const sm = (p) => { p = clip(p, 0, 1); return p * p * (3 - 2 * p); };
+    let nf;
+    if (t < DAY - FADE) nf = 0;
+    else if (t < DAY) nf = sm((t - (DAY - FADE)) / FADE);
+    else if (t < CYCLE - FADE) nf = 1;
+    else nf = 1 - sm((t - (CYCLE - FADE)) / FADE);
+    return { t, phase: t < DAY ? "day" : "night", nightFactor: nf,
+      cycle: Math.floor(elapsed / CYCLE) };
+  }
+  let greetedThisVisit = false, midnightCycle = -1, dawnCycle = 0;
+  let currentHost = null;
   const visitsOf = (h) => s.visitCount[h] || 0;
   function visitReward(h) {
     const raw = hosts[h].base * Math.pow(0.5, visitsOf(h)) *
@@ -226,17 +247,27 @@
     "孙爷爷": ["「炮仗我年轻时也爱放，就是别往柴垛边扔。」", "「这盘棋你陪我下完，输了吃糖。」", "「河冻得结实，小时候我们在上头抽冰尜。」"],
     "周婶": ["「馒头揣两个，路上饿了垫垫。」", "「橘子甜得很，拿两个揣兜里。」", "「蒸笼别掀太勤，热气都跑了。」"],
   };
+  function greetCooldown(h) {
+    // 一次进门只能要一次；出门后过 60 秒（或第二天）再进才能再要
+    if (greetedThisVisit) return -1;
+    const at = s.greetedAt[h];
+    if (at != null && s.clockAbs - at < 60) return Math.ceil(60 - (s.clockAbs - at));
+    return 0;
+  }
   function hostSheet(h, line) {
     const kickedToday = s.kicked[h] === s.day;
+    const cd = greetCooldown(h);
     open(
       h + "家",
       note(line || "「来啦，快进屋暖暖手。」") +
         small("好感度 ♥ " + favorOf(h) + " · 今天已拜 " + visitsOf(h) +
           " 次" + (kickedToday ? " · 今天被赶出来过，明天再来" :
+          cd === -1 ? " · 红包已经给过啦" :
+          cd > 0 ? " · 刚给过红包，过会儿再来（约 " + cd + " 秒）" :
           " · 再拜压岁钱约 " + fmt(visitReward(h)) + " 元")) +
-        (kickedToday ? "" : make("greetHost:" + h, "拜年 · 祝您新年好", "red")) +
-        make("chatHost:" + h, chattedVisit[h]
-          ? "刚聊过，下次进门再唠" : "聊聊小时候（好感+）") +
+        (kickedToday || cd !== 0 ? "" :
+          make("greetHost:" + h, "拜年 · 祝您新年好", "red")) +
+        make("chatHost:" + h, "聊聊小时候（好感+）") +
         make("close", "出门", "mini"),
       3,
       hosts[h].bg,
@@ -274,7 +305,7 @@
     $("sheet").scrollTop = 0;
   }
   function close() {
-    chattedVisit = {}; currentHost = null; // 出门后下次进门可再聊
+    greetedThisVisit = false; currentHost = null;
     resetMove();
     if (world) world.room(-1);
     $("hud").style.visibility = "";
@@ -468,11 +499,12 @@
     speechUntil = 0;
   function enterHouse(d) {
     if (!d || blocked) return;
-    chattedVisit = {}; currentHost = d.host || null;
+    greetedThisVisit = false; currentHost = d.host || null;
     fx.play("", 0.22, 0.08, 300, 520);
     if (d.kind === "family0") return family(0);
     if (d.kind === "family1") return family(1);
     if (d.kind === "shop") return grid(true);
+    if (d.kind === "cafe") return cafeSheet();
     if (d.kind === "own")
       return open(
         "自家屋里",
@@ -502,6 +534,20 @@
     const home = homes[d.host] || ["home", "「快进屋暖暖手。」", ""];
     hostSheet(d.host, home[1] + "</p><p>" + home[2]);
   }
+  function cafeSheet(line) {
+    open(
+      "黑网吧",
+      note(line || "「开机不？一小时两块，包宿十块，天亮再走。」") +
+        small("昏暗屋里大头显示器排排坐，烟雾缭绕 · 压岁钱还剩 " +
+          fmt(s.money) + " 元") +
+        make("cafe:1", "开 1 小时 · 2 元") +
+        make("cafe:3", "开 3 小时 · 5 元") +
+        make("cafe:all", "包宿 · 10 元（到天亮）", "red") +
+        make("close", "先不玩了", "mini"),
+      3,
+      "in-cafe",
+    );
+  }
   function talkSheet() {
     // 对话式：去哪、拜年、购物都从对话里选，底部不再堆栏
     const door = currentDoor;
@@ -517,6 +563,7 @@
         make("home", "回自家院子") +
         make("street", "逛村街") +
         make("sky", "去村口放烟花") +
+        make("cafeGo", "去黑网吧") +
         make("river", "去河边滑冰") +
         make("close", "先玩着", "mini"),
       3,
@@ -540,7 +587,7 @@
     );
   }
   function visits() {
-    chattedVisit = {}; currentHost = null;
+    greetedThisVisit = false; currentHost = null;
     open(
       "串门拜年",
       small("先聊天涨好感，压岁钱给得更多；一家拜太多回，钱越给越少，还会被赶出来") +
@@ -1517,6 +1564,35 @@
     }
     refresh();
   }
+  function nextDay() {
+    s.day++;
+    s.visits = [0, 0];
+    s.visitCount = {}; s.chatCount = {}; s.kicked = {};
+    s.favorGainToday = {}; s.greetedAt = {}; s.warned = {};
+    for (const h in s.favor) s.favor[h] = Math.max(0, s.favor[h] - 10);
+    s.wood = false;
+    s.earned = s.spent = s.fine = s.fired = 0;
+    greetedThisVisit = false;
+    save();
+  }
+  function advanceClock(sec) {
+    s.clockT += sec; s.clockAbs += sec;
+    const st = dayNightState(s.clockT);
+    if (world) world.setNight(st.nightFactor);
+    // 半夜妈妈喊吃饺子（每夜一次，不强制）
+    if (st.phase === "night" && st.t >= 420 && midnightCycle !== st.cycle) {
+      midnightCycle = st.cycle;
+      toast("妈妈喊：半夜啦，回家吃饺子！（不吃也行）");
+      const sp = $("speech");
+      sp.textContent = "妈妈：半夜啦，回家吃饺子！";
+      sp.hidden = false; speechUntil = now + 5;
+    }
+    // 天亮自动过一天（红包冷却/好感上限随之刷新）
+    if (st.cycle > dawnCycle) {
+      dawnCycle = st.cycle;
+      if (started) { nextDay(); refresh(); toast(day() + "天亮啦，又能去拜年"); }
+    }
+  }
   function cmd(key) {
     if (key === "sound") {
       s.sound = !s.sound;
@@ -1550,25 +1626,42 @@
     )
       return go(name === "sky" || name === "square" ? "night" : name);
     if (name === "host") {
-      if (currentHost !== arg) { delete chattedVisit[arg]; currentHost = arg; }
+      if (currentHost !== arg) { greetedThisVisit = false; currentHost = arg; }
       const fam = hosts[arg] && hosts[arg].fam;
       if (fam != null && s.visits[fam] <= 0) return family(fam);
       return hostSheet(arg);
     }
     if (name === "chatHost") {
-      if (chattedVisit[arg])
-        return hostSheet(arg, "「刚聊过啦，下次进门再陪你唠。」");
-      chattedVisit[arg] = true;
       const n = s.chatCount[arg] || 0;
-      const gain = Math.max(1, 6 - n);
+      const gained = s.favorGainToday[arg] || 0;
+      const gain = favorGain(n, gained);
       s.chatCount[arg] = n + 1;
+      s.favorGainToday[arg] = gained + gain;
       s.favor[arg] = Math.min(100, favorOf(arg) + gain);
       save();
       const lines = chatLines[arg] || ["「小时候啊……」"];
-      return hostSheet(arg, lines[n % lines.length] +
-        "</p><p>好感度 ♥+" + gain + "（现在 " + favorOf(arg) + "）");
+      return hostSheet(arg, lines[n % lines.length] + "</p><p>" +
+        (gain > 0
+          ? "好感度 ♥+" + gain + "（现在 " + favorOf(arg) + "）"
+          : "今天聊得够多啦，好感度明天再涨（现在 " + favorOf(arg) + "）"));
     }
-    if (name === "greetHost") {
+    if (name === "greetHost" && greetCooldown(arg) !== 0)
+      return hostSheet(arg, "「红包已经给过啦，过会儿再来。」");
+    if (name === "greetHost" && favorOf(arg) < 30 && !s.warned[arg]) {
+      s.warned[arg] = true; save();
+      return open(
+        arg + "家",
+        note("好感度还低（♥" + favorOf(arg) + "），现在要红包金额少（约 " +
+          fmt(visitReward(arg)) + " 元）。先聊聊天涨好感，红包会更大。") +
+          make("chatHost:" + arg, "先聊天涨好感", "red") +
+          make("greetForce:" + arg, "就要现在要") +
+          make("close", "出门", "mini"),
+        3, hosts[arg].bg,
+      );
+    }
+    if (name === "greetHost" || name === "greetForce") {
+      greetedThisVisit = true;
+      s.greetedAt[arg] = s.clockAbs;
       const amount = visitReward(arg);
       const count = visitsOf(arg);
       s.visitCount[arg] = count + 1;
@@ -1595,6 +1688,31 @@
         : "「哎哟，我这红包都快见底了。」";
       return hostSheet(arg, mood + "</p><p>收到压岁钱 " + fmt(amount) +
         " 元（第 " + (count + 1) + " 次，越拜越少）");
+    }
+    if (name === "cafeGo") {
+      go("street");
+      if (world) Object.assign(world.pos, { x: 4.4, z: -26, yaw: -Math.PI / 2 });
+      return toast("黑网吧在东边，推门进去");
+    }
+    if (name === "cafe") {
+      const price = arg === "all" ? 10 : arg === "3" ? 5 : 2;
+      if (s.money < price)
+        return cafeSheet("「钱不够啊，先去拜年攒压岁钱吧。」");
+      s.money = Math.round((s.money - price) * 10) / 10;
+      s.spent += price; s.cafeSpent += price;
+      if (arg === "all") {
+        // 包宿到天亮：过一天，时钟拨到清晨
+        nextDay();
+        s.clockT = Math.floor(s.clockT / 600) * 600 + 30;
+        dawnCycle = Math.floor(s.clockT / 600);
+        save(); refresh();
+        return cafeSheet("「包宿啦！打了一宿游戏，天亮了，眼睛都花了。」</p><p>" +
+          day() + "清晨 · 扣了 " + price + " 元");
+      }
+      advanceClock(arg === "3" ? 150 : 50);
+      save(); refresh();
+      return cafeSheet("「开机！」大头显示器嗡嗡响，玩了 " + arg +
+        " 小时。</p><p>扣了 " + price + " 元 · 还剩 " + fmt(s.money) + " 元");
     }
     if (name === "map") return map();
     if (name === "stamps") return stampsPanel();
@@ -1660,12 +1778,9 @@
       );
     }
     if (name === "tomorrow") {
-      s.day++;
-      s.visits = [0, 0];
-      s.visitCount = {}; s.chatCount = {}; s.kicked = {};
-      for (const h in s.favor) s.favor[h] = Math.max(0, s.favor[h] - 10);
-      s.wood = false;
-      s.earned = s.spent = s.fine = s.fired = 0;
+      nextDay();
+      s.clockT = Math.floor(s.clockT / 600) * 600 + 630; // 吃完饺子到次日清晨
+      dawnCycle = Math.floor(s.clockT / 600);
       save();
       go("home");
       toast("新的一天，又能去拜年啦");
@@ -2031,6 +2146,7 @@
     let dt = clip((t - last) / 1000, 0, 0.12);
     last = t;
     now += dt;
+    if (started) advanceClock(dt);
     if (world && $("veil").hidden) {
       if (!low) {
         slow = dt > 0.041 ? slow + 1 : Math.max(0, slow - 1);
@@ -2231,7 +2347,8 @@
         )
           s.commentUnlocked = names.map(() => false);
         s.followUnlocked = !!s.followUnlocked;
-        for (const k of ["favor", "visitCount", "chatCount", "kicked"])
+        for (const k of ["favor", "visitCount", "chatCount", "kicked",
+          "favorGainToday", "greetedAt", "warned"])
           if (!s[k] || typeof s[k] !== "object") s[k] = {};
         // 老玩家已拥有的评论款不回锁
         commentLocked.forEach((i) => {
@@ -2239,10 +2356,15 @@
         });
         if (locked(s.sel)) s.sel = 1;
       }
+      if (typeof s.clockT !== "number") s.clockT = 30;
+      if (typeof s.clockAbs !== "number") s.clockAbs = 0;
+      dawnCycle = Math.floor(s.clockT / 600);
       fx.sound(s.sound);
       refresh();
     })
     .catch(() => toast("旧进度无法读取"));
+  window.__ny = { state: () => s, cmd, advanceClock, dayNightState,
+    favorGain, greetCooldown };
   refresh();
   frameId = requestAnimationFrame(frame);
 })();
