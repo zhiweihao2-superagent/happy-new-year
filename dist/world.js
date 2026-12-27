@@ -427,12 +427,20 @@ function buildVillage(host) {
   }
   roof(0, 3.24, -6, 4.6, 1.8, 0);
   house(0, 9.6, Math.PI);
-  for (let x of [-14, -7, 0, 7, 14]) house(x, -43 + rand() * 3, 0);
   for (let i = -14; i <= 14; i++) {
+    if (Math.abs(i * 0.63) < 2.3) continue; // 村街尽头门洞：上坡去河边
     box(i * 0.63, 0.55, -36.8, 0.17, 1.15, 0.15, brown);
     box(i * 0.63, 1.15, -36.8, 0.18, 0.1, 0.18, snow);
   }
-  for (let y of [0.36, 0.93]) box(0, y, -36.85, 18, 0.12, 0.1, brown);
+  for (let y of [0.36, 0.93]) for (let sd of [-1, 1])
+    box(sd * 5.6, y, -36.85, 6.6, 0.12, 0.1, brown);
+  for (let sd of [-1, 1]) {
+    cyl(sd * 2.35, 1.25, -36.8, 0.09, 2.5, 0.09, brown);
+    lantern(sd * 2.35, 2.35, -36.55, 0.24);
+    ball(sd * 2.6, 0.12, -36.4, 0.85, 0.34, 0.7, 0xb4c2da, 0, sd, 0, snowMat);
+  }
+  put(plane, 0, 3.35, -36.75, 1.25, 0.42, 1, white, 0, 0, 0,
+    new T.MeshBasicMaterial({ map: sign("河边", 256), vertexColors: true }));
   for (let side of [-1, 1]) {
     let x = side * 1.94;
     cyl(x, 1.07, -13, 0.065, 2.14, 0.065, brown);
@@ -474,7 +482,7 @@ function buildVillage(host) {
       r = 46 + rand() * 7,
       x = r * Math.cos(a),
       z = r * Math.sin(a) - 12;
-    put(cone, x, 0, z, 17, 9 + rand() * 11, 17, 0x4b4c63);
+    if (z > -34) put(cone, x, 0, z, 17, 9 + rand() * 11, 17, 0x4b4c63);
   }
   // 冬树立牌（生图抠图）在下方 NPC 段统一创建并朝向玩家
   const treeSpots = [];
@@ -490,16 +498,22 @@ function buildVillage(host) {
       z = rand() * 36 - 30;
     if (i < 125)
       box(x, 0.015, z, 0.055, 0.013, 0.102, i % 2 ? red : gold, 0, rand() * 3);
-    else
-      ball(
-        Math.sign(x) * (4 + rand() * 1.6),
-        0,
-        z,
-        0.6 + rand(),
-        0.23 + rand() * 0.26,
-        0.66,
-        snow,
-      );
+    else {
+      // 墙边雪堆：多瓣不规则堆叠，雪面纹理+蓝灰阴影+脏雪层次，与地面衔接
+      const px = Math.sign(x) * (4.35 + rand() * 1.15);
+      for (let j = 0; j < 4; j++)
+        ball(px + (rand() - 0.5) * 0.85, 0.02 + j * 0.045,
+          z + (rand() - 0.5) * 1.15,
+          0.55 + rand() * 0.75, 0.17 + rand() * 0.24, 0.55 + rand() * 0.6,
+          [0x9fb0cc, 0xb4c2da, 0xa7b8d2, 0xc3cfe2][j % 4],
+          0, rand() * 3, 0, snowMat);
+      ball(px, 0.3 + rand() * 0.14, z, 0.42 + rand() * 0.4,
+        0.2 + rand() * 0.16, 0.45, 0xd7e0ee, 0, rand() * 3, 0, snowMat);
+      for (let j = 0; j < 3; j++) // 脏雪/土粒
+        ball(px + (rand() - 0.5) * 1.1, 0.05, z + (rand() - 0.5) * 1.3,
+          0.16 + rand() * 0.2, 0.05, 0.14, j ? 0x8d94a8 : 0x77685e,
+          0, rand() * 3, 0, snowMat);
+    }
   }
   for (let i = 0; i < 76; i++)
     ball(
@@ -820,6 +834,59 @@ function buildVillage(host) {
   for (let i = 0; i < 90; i++)
     ball(((i % 2) - 0.5) * 0.3 + Math.sin(i * 0.31) * 1.7, 0.004,
       4 - i * 0.42, 0.09, 0.006, 0.17, 0xaab6d4, 0, i % 2 ? 0.15 : -0.15);
+  // ---- 第五轮河边：上坡小路 + 一侧封死 + 河边空地 + 冻河 + 远景贴图 ----
+  (function riverbank() {
+    // 上坡路面（斜面盒，雪地纹理）
+    box(0, 0.42, -38.9, 4.4, 0.24, 5.2, 0xc9d4e6, -0.278, 0, 0, snowMat);
+    for (let sd of [-1, 1]) { // 坡道两侧雪堆护栏
+      for (let j = 0; j < 5; j++)
+        ball(sd * 2.45, 0.25 + j * 0.26, -37.2 - j * 0.95,
+          0.62, 0.3, 0.62, j % 2 ? 0xa7b8d2 : 0xbcc9de, 0, j, 0, snowMat);
+      lantern(sd * 2.3, 2.15, -40.6, 0.23);
+      cyl(sd * 2.3, 1.75, -40.6, 0.05, 1.5, 0.05, brown);
+    }
+    // 坡顶平台/小路（西侧）与河边空地（东侧）
+    box(-2, 0.55, -46.5, 10, 1.3, 11.5, 0xb9c6da, 0, 0, 0, snowMat); // top y=1.2
+    box(4.5, 0.5, -46.5, 3.4, 1.24, 11.5, 0xc2cfe0, 0, 0, 0, snowMat); // 空地 top 1.12
+    // 冻河冰面（可滑，冰纹贴图）
+    box(10.6, 0.46, -46.5, 9.4, 1.12, 11.5, 0x9db4d4, 0, 0, 0, riverMat); // top 1.02
+    for (let i = 0; i < 40; i++) // 冰面灯笼反光条
+      box(6.4 + rand() * 8.4, 1.035, -51.5 + rand() * 10,
+        0.5 + rand() * 1.5, 0.012, 0.05,
+        i % 3 ? 0xffb35c : 0xff5a3c, 0, rand() * 0.5 - 0.25, 0, lit);
+    // 路西侧封死：木栅栏+雪堆+荒地，挂牌
+    for (let i = 0; i < 16; i++) {
+      box(-6.6, 1.75, -41.6 - i * 0.68, 0.15, 1.15, 0.17, brown);
+      box(-6.6, 2.36, -41.6 - i * 0.68, 0.18, 0.09, 0.2, snow);
+    }
+    for (let y of [1.55, 2.1]) box(-6.65, y, -46.7, 0.1, 0.12, 10.6, brown);
+    for (let j = 0; j < 9; j++)
+      ball(-6.05, 1.32, -41.8 - j * 1.2, 0.7, 0.32, 0.75,
+        j % 2 ? 0xa7b8d2 : 0xbcc9de, 0, j * 1.3, 0, snowMat);
+    put(plane, -6.45, 2.0, -44.5, 1.15, 0.5, 1, white, 0, Math.PI / 2, 0,
+      new T.MeshBasicMaterial({ map: sign("封路", 256), vertexColors: true }));
+    // 河边空地道具：芦苇、雪橇、柴垛、灯笼杆
+    for (let i = 0; i < 26; i++)
+      cyl(5.9 + rand() * 0.7, 1.5, -51.6 + rand() * 10.4,
+        0.016, 0.8 + rand() * 0.5, 0.016, 0x9a8552,
+        (rand() - 0.5) * 0.4, 0, (rand() - 0.5) * 0.4);
+    block(4.4, -43.2, 1.1, 0.7);
+    box(4.4, 1.32, -43.2, 1.25, 0.07, 0.5, 0xa53a2a, 0, 0.4, 0, woodMat);
+    box(4.4, 1.2, -43.2, 1.15, 0.05, 0.42, snow, 0, 0.4);
+    for (const [lx, lz] of [[3.2, -42.2], [5.6, -47.5], [3.4, -51]]) {
+      cyl(lx, 2.1, lz, 0.05, 1.9, 0.05, brown);
+      lantern(lx, 3.15, lz, 0.24);
+      lightPool(lx, lz, 2.6, 2.6);
+    }
+    // 远景贴图：北面整幅 + 西面荒地
+    const farTex = new T.TextureLoader().load(window.REAL_ASSETS["river-far"],
+      () => { prev = null; });
+    const farMat = regTint(new T.MeshBasicMaterial({ map: farTex,
+      vertexColors: true }), 0.72);
+    put(plane, 3, 6.2, -58, 64, 14, 1, white, 0, 0, 0, farMat);
+    put(plane, -13.5, 5.6, -46.5, 30, 11, 1, white, 0, Math.PI / 2, 0, farMat);
+    put(plane, 24, 5.6, -46.5, 34, 12, 1, white, 0, -Math.PI / 2, 0, farMat);
+  })();
   for (let entry of groups) {
     let g = new T.BufferGeometry(),
       d = entry[1];
@@ -966,9 +1033,11 @@ function buildVillage(host) {
       square: [0, 1.85, -26],
       home: [0, 2, -6],
       stand: [1, 0.84, -26],
+      river: [0, 3.1, -40.5],
     };
   // 放在地上的鞭炮：与手上同一造型/配色/比例（grip.js prop 同规格），世界锚定
   let placedMesh = null;
+  const cracks = [];
   const ITEM_RED = 0xc92217, ITEM_GOLD = 0xfbbb44, ITEM_INK = 0x281626;
   const itemChars = ["", "", "蜂", "鼠", "★", "喜", "福", "泉", "羽", "炎", "春", "福"];
   const labelTex = {};
@@ -1114,9 +1183,9 @@ function buildVillage(host) {
     for (let k = 0; k < N; k++) {
       const t = flightT * (0.18 + 0.82 * k / (N - 1));
       pts[k * 3] = from[0] + vel[0] * t;
-      pts[k * 3 + 1] = Math.max(0.03,
-        from[1] + vel[1] * t - 0.5 * gravity * t * t);
       pts[k * 3 + 2] = from[2] + vel[2] * t;
+      pts[k * 3 + 1] = Math.max(groundY(pts[k * 3], pts[k * 3 + 2]) + 0.03,
+        from[1] + vel[1] * t - 0.5 * gravity * t * t);
     }
     if (!aimDots) {
       const geo = new T.BufferGeometry();
@@ -1147,7 +1216,7 @@ function buildVillage(host) {
       new T.BufferAttribute(pts, 3));
     aimDots.visible = aimRing.visible = true;
     const lx = pts[(N - 1) * 3], lz = pts[(N - 1) * 3 + 2];
-    aimRing.position.set(lx, 0.03, lz);
+    aimRing.position.set(lx, groundY(lx, lz) + 0.03, lz);
     prev = null;
     return [lx, lz];
   }
@@ -1197,23 +1266,47 @@ function buildVillage(host) {
     cam.updateProjectionMatrix();
   }
   resize();
-  function can(x, z) {
-    return (
-      Math.abs(x) < 5.45 &&
-      z < 7 &&
-      z > -35 &&
-      !colliders.some((b) => x > b[0] && x < b[1] && z > b[2] && z < b[3])
-    );
+  function groundY(x, z) {
+    if (z >= -36.8) return 0;
+    if (z > -41) { // 上坡
+      const t = (-36.8 - z) / 4.2;
+      return 1.2 * t * t * (3 - 2 * t);
+    }
+    if (x < 3) return 1.2;
+    if (x < 6) return 1.2 - (x - 3) / 3 * 0.08; // 河边空地
+    if (x < 6.6) return 1.12 - (x - 6) / 0.6 * 0.1; // 下冰面
+    return 1.02;
   }
+  function onIce(x, z) {
+    return x > 6.3 && x < 15.2 && z < -40.9 && z > -52.2;
+  }
+  function can(x, z) {
+    const zone =
+      (Math.abs(x) < 5.45 && z < 7 && z > -36.9) || // 村街
+      (Math.abs(x) < 2.15 && z <= -36.9 && z > -41.2) || // 上坡
+      (x > -6.3 && x < 15.2 && z <= -41.2 && z > -52.2); // 坡顶路+空地+冰面
+    return zone &&
+      !colliders.some((b) => x > b[0] && x < b[1] && z > b[2] && z < b[3]);
+  }
+  const vel = { x: 0, z: 0 };
   function step(dx, dz, dt) {
-    const speed = (dt * 3.9) / Math.max(1, Math.hypot(dx, dz)),
-      a = Math.cos(pos.yaw),
-      b = Math.sin(pos.yaw);
-    let x = pos.x + (dx * a + dz * b) * speed,
-      z = pos.z + (dz * a - dx * b) * speed;
-    if (can(x, pos.z)) pos.x = x;
-    if (can(pos.x, z)) pos.z = z;
-    if (dx || dz) bob += dt * 10;
+    const a = Math.cos(pos.yaw), b = Math.sin(pos.yaw);
+    // 输入转世界方向（DeepSeek 冰面滑行片段审查适配）
+    let ix = dx * a + dz * b, iz = dz * a - dx * b;
+    const m = Math.hypot(ix, iz), inv = m > 1 ? 1 / m : 1;
+    ix *= inv; iz *= inv;
+    const ice = onIce(pos.x, pos.z);
+    const k = ice ? 0.35 : 6, acc = ice ? 3.2 : 24;
+    const damp = Math.exp(-k * dt);
+    vel.x = (vel.x + ix * acc * dt) * damp;
+    vel.z = (vel.z + iz * acc * dt) * damp;
+    if (!ice && !dx && !dz && Math.hypot(vel.x, vel.z) < 0.05)
+      vel.x = vel.z = 0;
+    const nx = pos.x + vel.x * dt, nz = pos.z + vel.z * dt;
+    if (can(nx, pos.z)) pos.x = nx; else vel.x = 0;
+    if (can(pos.x, nz)) pos.z = nz; else vel.z = 0;
+    if (dx || dz || Math.hypot(vel.x, vel.z) > 0.4) bob += dt * 10;
+    return { speed: Math.hypot(vel.x, vel.z), ice };
   }
   function project(name) {
     const p = spots[name];
@@ -1586,7 +1679,7 @@ function buildVillage(host) {
       flying.g.rotation.y = t * 5;
       if (t >= flying.flightT) clearFlying();
     }
-    cam.position.set(pos.x, 1.55 + Math.sin(bob) * 0.028, pos.z);
+    cam.position.set(pos.x, groundY(pos.x, pos.z) + 1.55 + Math.sin(bob) * 0.028, pos.z);
     cam.rotation.set(pos.pitch + kick, pos.yaw, 0, "YXZ");
     kick *= 0.72;
     sky.position.copy(cam.position);
@@ -1662,8 +1755,56 @@ function buildVillage(host) {
       };
     },
     eye() {
-      return { x: cam.position.x, y: cam.position.y, z: cam.position.z,
+      return { x: pos.x, y: groundY(pos.x, pos.z) + 1.55, z: pos.z,
         yaw: pos.yaw, pitch: pos.pitch };
+    },
+    groundY, onIce,
+    crackIce(x, z) {
+      if (!onIce(x, z)) return false;
+      const tex = canvas(256, (c, n) => {
+        c.clearRect(0, 0, n, n);
+        c.strokeStyle = "rgba(240,248,255,0.95)";
+        for (let j = 0; j < 14; j++) {
+          const a = (j / 14) * 6.28 + rand() * 0.4;
+          c.lineWidth = 2.5 - j % 3 * 0.6;
+          c.beginPath(); c.moveTo(128, 128);
+          let px = 128, py = 128;
+          for (let k = 0; k < 4; k++) {
+            px += Math.cos(a + (rand() - 0.5) * 0.5) * 30;
+            py += Math.sin(a + (rand() - 0.5) * 0.5) * 30;
+            c.lineTo(px, py);
+          }
+          c.stroke();
+        }
+        for (let r = 26; r < 120; r += 24) {
+          c.lineWidth = 1.4; c.beginPath();
+          c.arc(128, 128, r, rand() * 3, rand() * 3 + 3.6); c.stroke();
+        }
+        const g = c.createRadialGradient(128, 128, 2, 128, 128, 42);
+        g.addColorStop(0, "rgba(18,34,58,0.92)");
+        g.addColorStop(1, "rgba(18,34,58,0)");
+        c.fillStyle = g; c.fillRect(0, 0, n, n);
+      });
+      const mesh = new T.Mesh(new T.PlaneGeometry(2.3, 2.3),
+        new T.MeshBasicMaterial({ map: tex, transparent: true,
+          depthWrite: false }));
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.rotation.z = rand() * 6.28;
+      mesh.position.set(x, 1.045, z);
+      scene.add(mesh);
+      cracks.push(mesh);
+      if (cracks.length > 14) scene.remove(cracks.shift());
+      // 冰屑
+      for (let j = 0; j < 16; j++) {
+        const chip = new T.Mesh(new T.ConeGeometry(0.05, 0.16, 5),
+          new T.MeshLambertMaterial({ color: 0xdcebf8 }));
+        chip.position.set(x + (rand() - 0.5) * 1.5, 1.08,
+          z + (rand() - 0.5) * 1.5);
+        chip.rotation.set(rand() * 3, rand() * 3, rand() * 3);
+        scene.add(chip); cracks.push(chip);
+      }
+      prev = null;
+      return true;
     },
     rayPoint(nx, ny, dist) {
       const ray = new T.Raycaster();
