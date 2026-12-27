@@ -136,7 +136,22 @@ if __name__ == "__main__":
     # 第四轮景物贴图：雪地路面 / 冰河 / 冬树（绿幕抠图后同样夜晚调色）
     compress("ground-snow.webp", "ground.webp", 768, 68)
     # 第五轮：河边远景 + 写实手部（绿幕左右两半切分，夜晚调色）
-    compress("river-backdrop.webp", "river-far.webp", 1400, 70, sat=0.85, bright=0.94)
+    # 第六轮：远景四边羽化——顶部融进代码天空、底部融进地面、左右融角，消硬接缝
+    im = Image.open(src / "river-backdrop.webp").convert("RGB")
+    im = grade(im, sat=0.8, bright=0.9).convert("RGBA")
+    im = im.resize((1400, round(im.height * 1400 / im.width)), Image.LANCZOS)
+    w, h = im.size
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    def ramp(t):
+        t = np.clip(t, 0, 1)
+        return t * t * (3 - 2 * t)
+    alpha = (ramp(yy / (h * 0.34)) * ramp((h - yy) / (h * 0.16))
+             * ramp(xx / (w * 0.07)) * ramp((w - xx) / (w * 0.07)))
+    arr = np.asarray(im).copy()
+    arr[..., 3] = (alpha * 255).astype("uint8")
+    dst = out / "river-far.webp"
+    Image.fromarray(arr, "RGBA").save(dst, quality=70, method=6)
+    print(dst.name, im.size, dst.stat().st_size)
     im = Image.open(src / "hands-sheet.webp").convert("RGB")
     w, h = im.size
     for name, box in [("hand-left", (0, 0, w // 2, h)), ("hand-right", (w // 2, 0, w, h))]:
@@ -158,3 +173,46 @@ if __name__ == "__main__":
         print(dst.name, crop.size, dst.stat().st_size)
     compress("river-ice.webp", "river.webp", 768, 68)
     key_sheet("trees-sheet.webp", "tree-")
+    # 第六轮：场景道具绿幕组图抠图（雪人/柴垛/水缸/长椅/自行车/梅树/芦苇/
+    # 雪橇/橘子筐/晾衣绳/灯笼/年货摊/栅栏/路牌），夜晚调色统一
+    def key_prop(sheet, box, name, sat=0.62, bright=0.82, height=512):
+        im = Image.open(src / sheet).convert("RGB")
+        w, h = im.size
+        crop = im.crop((int(box[0] * w), int(box[1] * h),
+                        int(box[2] * w), int(box[3] * h))).convert("RGBA")
+        arr = np.asarray(crop).astype(np.int16)
+        r, g, b = arr[..., 0], arr[..., 1], arr[..., 2]
+        d = g - np.maximum(r, b)
+        alpha = np.where((g > 70) & (d > 12),
+                         np.clip(255 * (1 - (d - 12) / 90), 0, 255), 255)
+        out_arr = np.asarray(crop).copy()
+        out_arr[..., 1] = np.where(alpha < 255,
+                                   np.minimum(g, np.maximum(r, b) + 8), g)
+        out_arr[..., 3] = alpha.astype("uint8")
+        crop = Image.fromarray(out_arr, "RGBA")
+        crop.putalpha(crop.split()[3].filter(ImageFilter.GaussianBlur(0.7)))
+        crop = crop.crop(crop.split()[3].getbbox())
+        crop = grade(crop, sat=sat, bright=bright)
+        crop = crop.resize(
+            (round(crop.width * height / crop.height), height), Image.LANCZOS)
+        dst = out / f"{name}.webp"
+        crop.save(dst, quality=80, method=6)
+        print(dst.name, crop.size, dst.stat().st_size)
+
+    for box, name in [
+        ((0, 0, 0.19, 1), "prop-snowman"), ((0.19, 0, 0.40, 1), "prop-wood"),
+        ((0.40, 0, 0.585, 1), "prop-jar"), ((0.585, 0, 0.845, 1), "prop-bench"),
+        ((0.845, 0, 1, 1), "prop-bike"),
+    ]:
+        key_prop("props-sheet-a.webp", box, name)
+    for box, name in [
+        ((0, 0, 0.245, 1), "prop-plum"), ((0.245, 0, 0.42, 1), "prop-reeds"),
+        ((0.42, 0, 0.595, 1), "prop-sled"), ((0.595, 0, 0.78, 1), "prop-oranges"),
+        ((0.78, 0, 1, 1), "prop-clothes"),
+    ]:
+        key_prop("props-sheet-b.webp", box, name)
+    key_prop("props-sheet-c.webp", (0, 0, 0.36, 0.55), "prop-lantern",
+             sat=0.85, bright=0.98)
+    key_prop("props-sheet-c.webp", (0.36, 0, 1, 0.52), "prop-stall", height=560)
+    key_prop("props-sheet-c.webp", (0, 0.52, 0.52, 1), "prop-fence")
+    key_prop("props-sheet-c.webp", (0.52, 0.52, 1, 1), "prop-sign")

@@ -209,6 +209,7 @@
     "周婶": { base: 38, bg: "in-zhou" },
   };
   const favorOf = (h) => s.favor[h] || 0;
+  let chattedVisit = {}, currentHost = null; // 每次进门只能聊一次涨一次好感
   const visitsOf = (h) => s.visitCount[h] || 0;
   function visitReward(h) {
     const raw = hosts[h].base * Math.pow(0.5, visitsOf(h)) *
@@ -235,7 +236,8 @@
           " 次" + (kickedToday ? " · 今天被赶出来过，明天再来" :
           " · 再拜压岁钱约 " + fmt(visitReward(h)) + " 元")) +
         (kickedToday ? "" : make("greetHost:" + h, "拜年 · 祝您新年好", "red")) +
-        make("chatHost:" + h, "聊聊小时候（好感+）") +
+        make("chatHost:" + h, chattedVisit[h]
+          ? "刚聊过，下次进门再唠" : "聊聊小时候（好感+）") +
         make("close", "出门", "mini"),
       3,
       hosts[h].bg,
@@ -266,11 +268,14 @@
     if (world) world.room(roomId);
     $("hud").style.visibility = roomId >= 0 || bg ? "hidden" : "";
     $("veil").hidden = false;
+    for (const id of ["pad", "talk", "buyBtn", "bagBtn", "action", "setDown"])
+      $(id).hidden = true; // 面板打开时底部入口不压面板
     $("sheet").innerHTML =
       make("close", "×", "close") + "<h2>" + title + "</h2>" + body;
     $("sheet").scrollTop = 0;
   }
   function close() {
+    chattedVisit = {}; currentHost = null; // 出门后下次进门可再聊
     resetMove();
     if (world) world.room(-1);
     $("hud").style.visibility = "";
@@ -302,22 +307,22 @@
                 ? "放地上"
                 : "按住点火"
         : "挑鞭炮";
-    $("setDown").hidden = blocked || !throwable(s.sel) || !quantity(s.sel);
-    $("action").hidden = blocked;
-    $("pad").hidden = !world;
+    const sheetOpen = !$("veil").hidden;
+    $("setDown").hidden = blocked || sheetOpen || !throwable(s.sel) || !quantity(s.sel);
+    $("action").hidden = blocked || sheetOpen;
+    $("pad").hidden = !world || sheetOpen;
     $("nav").hidden = true;
-    $("bar").hidden = blocked || !barOpen;
-    $("talk").hidden = blocked;
-    $("barToggle").hidden = blocked;
-    $("barToggle").textContent = barOpen ? "收起鞭炮 ▾" : "🎒 鞭炮 · " + names[s.sel];
+    $("talk").hidden = blocked || sheetOpen;
+    $("buyBtn").hidden = blocked || sheetOpen;
+    $("bagBtn").hidden = blocked || sheetOpen;
+    $("bagBtn").textContent = "🎒 背包 · " + names[s.sel];
     $("pause").hidden = blocked;
     $("stamps").hidden = blocked;
     $("stamps").textContent = "❄ 年味簿 " + stampCount() + "/" + stampDefs.length;
-    renderBar();
     $("tags").hidden = blocked || gun;
     $("tip").hidden = blocked;
     $("tip").textContent = gun
-      ? "拖动准星 · 按住连发 · 点背包收起"
+      ? "拖动准星 · 按住连发"
       : quantity(s.sel)
         ? names[s.sel] +
           " × " +
@@ -330,7 +335,7 @@
               : scene === "home"
                 ? "摇杆移动，拖动看四周"
                 : details[s.sel])
-        : "去小卖铺挑一盒喜欢的鞭炮";
+        : "手上没鞭炮啦，点「去买鞭炮」或打开背包挑一盒";
     $("nav").innerHTML = [
       ["home", "院子"],
       ["visit", "拜年"],
@@ -350,26 +355,6 @@
             : ["home", "first", "second", "store", "square"];
     $("tags").innerHTML = list.map((k) => make(k, labels[k], "tag")).join("");
     tags();
-  }
-  function renderBar() {
-    const bar = $("bar"),
-      keep = bar.scrollLeft;
-    bar.innerHTML = names
-      .map(function (n, i) {
-        const lock = locked(i),
-          q = quantity(i);
-        return (
-          '<button data-cmd="bar:' + i + '" class="' +
-          (i === s.sel && !lock ? "sel" : "") + (lock ? " lock" : "") +
-          (q ? "" : " empty") + '">' +
-          (lock ? '<em>评论</em>' : "") + sprite(i) +
-          "<span>" + n + "</span><small>" +
-          (lock ? "评论解锁" : q ? count(i) : prices[i] + " 元") +
-          "</small></button>"
-        );
-      })
-      .join("");
-    bar.scrollLeft = keep;
   }
   function unlockSheet(i) {
     open(
@@ -420,24 +405,6 @@
         make("close", "接着放鞭炮", "red"),
       3,
     );
-  }
-  function selectBar(i) {
-    if (locked(i)) return unlockSheet(i);
-    if (!quantity(i)) return item(i, true);
-    placed = "";
-    s.sel = i;
-    gun = false;
-    save();
-    if (
-      scene === "street" ||
-      (scene !== "night" && scene !== "river" &&
-        ([2, 4, 5, 7, 8, 10, 11].indexOf(i) >= 0 || (i === 9 && s.wood)))
-    )
-      go("night");
-    else {
-      close();
-      toast(names[i] + " · " + details[i]);
-    }
   }
   const fallback = {
     street: [0.72, 0.38],
@@ -498,11 +465,11 @@
     $("illustration").className = place === "night" ? "dark" : "";
     close();
   }
-  let barOpen = false;
   let currentDoor = null,
     speechUntil = 0;
   function enterHouse(d) {
     if (!d || blocked) return;
+    chattedVisit = {}; currentHost = d.host || null;
     fx.play("", 0.22, 0.08, 300, 520);
     if (d.kind === "family0") return family(0);
     if (d.kind === "family1") return family(1);
@@ -574,6 +541,7 @@
     );
   }
   function visits() {
+    chattedVisit = {}; currentHost = null;
     open(
       "串门拜年",
       small("先聊天涨好感，压岁钱给得更多；一家拜太多回，钱越给越少，还会被赶出来") +
@@ -643,7 +611,7 @@
     names.forEach((n, i) => {
       if (shop || quantity(i))
         list += make(
-          (shop ? "item:" : "equip:") + i,
+          (shop ? "item:" : "pick:") + i,
           sprite(i) + n + (locked(i) ? small("评论解锁") : small(shop ? prices[i] + " 元" : count(i))),
           !shop && i === s.sel ? "selected" : "tile",
         );
@@ -653,7 +621,7 @@
       small(
         shop
           ? "压岁钱还剩 " + s.money + " 元 · 点商品看详情"
-          : "点选一件，拿在手里",
+          : "点选一件，直接拿在手里",
       ) +
         (list
           ? '<div class="grid">' + list + "</div>"
@@ -1147,8 +1115,8 @@
       glove(lx, ly, true, () =>
         line(0, 0, -52, -47, 4, "#ffd895"),
       );
-      const ex = lx + 14 * U,
-        ey = ly - 138 * U,
+      const ex = lx + 40 * U,
+        ey = ly - 101 * U,
         r = 13 * U,
         g = c.createRadialGradient(ex, ey, 1, ex, ey, r * 2);
       g.addColorStop(0, "#ffdf6bcc");
@@ -1308,8 +1276,8 @@
     const p = k(t / 0.67) - k((t - 0.86) / 0.43);
     const tx = -60 * U + (a + 60 * U) * p,
       ty = b + (1 - p) * 145 * U;
-    glove(tx - 52 * U, ty + 47 * U, true, () =>
-      line(0, 0, -52, -47, 4, "#ffd895"),
+    glove(tx - 40 * U, ty + 101 * U, true, () =>
+      line(0, 0, 40, -101, 4, "#ffd895"),
     );
     if (t > 0.17) {
       const r = 24 * U,
@@ -1568,7 +1536,6 @@
       return;
     }
     if (name === "talk") return talkSheet();
-    if (name === "barToggle") { barOpen = !barOpen; return refresh(); }
     if (
       name === "home" ||
       name === "street" ||
@@ -1578,11 +1545,15 @@
     )
       return go(name === "sky" || name === "square" ? "night" : name);
     if (name === "host") {
+      if (currentHost !== arg) { delete chattedVisit[arg]; currentHost = arg; }
       const fam = hosts[arg] && hosts[arg].fam;
       if (fam != null && s.visits[fam] <= 0) return family(fam);
       return hostSheet(arg);
     }
     if (name === "chatHost") {
+      if (chattedVisit[arg])
+        return hostSheet(arg, "「刚聊过啦，下次进门再陪你唠。」");
+      chattedVisit[arg] = true;
       const n = s.chatCount[arg] || 0;
       const gain = Math.max(1, 6 - n);
       s.chatCount[arg] = n + 1;
@@ -1621,7 +1592,6 @@
         " 元（第 " + (count + 1) + " 次，越拜越少）");
     }
     if (name === "map") return map();
-    if (name === "bar") return selectBar(i);
     if (name === "stamps") return stampsPanel();
     if (name === "pause") return pauseMenu();
     if (name === "pauseSound") {
@@ -1719,7 +1689,7 @@
         "shop",
       );
     }
-    if (name === "use") equip(i);
+    if (name === "use" || name === "pick") equip(i); // 背包挑好直接拿手上
     if (name === "snow" || name === "brick" || name === "stand") station(name);
     if (name === "place") {
       i = +extra;
