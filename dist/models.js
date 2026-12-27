@@ -1007,7 +1007,7 @@ scarfTailMat());
       for (var j2 = 0; j2 < seg; j2++) {
         var a2 = rows[ri][j2], b2 = rows[ri][j2 + 1],
           c2 = rows[ri + 1][j2], d2 = rows[ri + 1][j2 + 1];
-        idx.push(a2, b2, c2, b2, d2, c2);
+        idx.push(a2, c2, b2, b2, c2, d2);
       }
     var geo = new T.BufferGeometry();
     geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
@@ -1263,11 +1263,8 @@ scarfTailMat());
       { y: 1.31, rx: 0.178, rz: 0.138, cz: 0.0 },
       { y: 1.36, rx: 0.125, rz: 0.105, cz: -0.004 },
       { y: 1.385, rx: 0.07, rz: 0.062, cz: -0.006 }],
-      coatM, 34, 0.0022, opt.village ? 3 : 5);
+      coatM, 34, 0.0022, 5);
     g.add(torso);
-    if(opt.village) {
-      for(let j=0;j<4;j++)mesh(g,SPH,mat(0xe4ad60),.004,.815+.143*j,[.208,.219,.216,.183][j],.009,.009,.008);
-    }
     // 下摆包边
     mesh(g, new T.TorusGeometry(0.232, 0.011, 10, 40), coatM,
       0, 0.705, 0.004, 1, 0.74, 1, Math.PI / 2, 0, 0);
@@ -1317,13 +1314,9 @@ scarfTailMat());
         i * 0.02, -0.578, bend + 0.029, 1, 0.96, 1, Math.PI / 2 - 0.18, 0, 0);
       var hand = opt.village ? new T.Group() : buildHand4(i, skin, nail);
       if(opt.village){
-        mesh(arm,SPH,sleeveM,i*.009,-.009,0,.083,.085,.079);
-        mesh(hand,SPH,scarfM,0,-.05,-.007,.046,i>0?.052:.068,.041);
-        if(i>0)for(let j=0;j<4;j++)
-          mesh(hand,SPH,scarfM,.009,-.023-j*.017,.024,.037,.011,.018,0,.18,-.09);
-        for(let j=0;j<3;j++)
-          mesh(hand,new T.TorusGeometry(.049,.002,6,20),mat(0xf1b466),0,-.003-j*.006,0,1,1,1,Math.PI/2,0,0);
-        mesh(hand,SPH,scarfM,-i*.026,-.04,.038,.018,.034,.018,.16,0,-i*.72);
+        mesh(arm,SPH,sleeveM,i*.004,-.01,0,.079,.083,.076);
+        mesh(hand,SPH,scarfM,0,-.05,0,.047,.068,.044);
+        mesh(hand,SPH,scarfM,-i*.032,-.04,.026,.021,.039,.022,.37,0,-i*.46);
         mesh(hand,CYL,frogM,0,-.004,0,.05,.032,.05);
       }
       hand.position.set(i * 0.02, -0.578, bend + 0.03);
@@ -1345,7 +1338,7 @@ scarfTailMat());
     tail.position.set(0.045, 1.4, 0.142); tail.scale.set(0.68, 1.12, 1);
     tail.rotation.set(0.1, -0.12, 0.07);
     g.add(tail);
-    for (k = 0; !opt.village && k < 7; k++)
+    for (k = 0; k < 7; k++)
       mesh(g, new T.CylinderGeometry(0.0028, 0.0022, 0.022, 6), scarfM,
         0.045 + (k - 3) * 0.014, 1.052, 0.152, 1, 1, 1,
         0.12, 0, (k - 3) * 0.05); // 流苏
@@ -1354,15 +1347,6 @@ scarfTailMat());
     tail2.rotation.set(0.14, 0.18, -0.1);
     tail2.scale.set(0.88, 0.62, 1);
     g.add(tail2);
-    if (opt.village) {
-      tail.position.set(.082,1.37,.154);
-      tail.rotation.z=.13;
-      tail.scale.y=.85;
-      tail2.position.set(-.067,1.368,.15);
-      tail2.rotation.x=-.24;
-      for(const end of [tail,tail2])for(let k=-3;k<=3;k++)
-        mesh(end,CYL,scarfM,.008+k*.012,-.343+.012*Math.pow(k/3,4),.02,.003,.037,.003,.06,0,.04*k);
-    }
     // ---- 头：颅形 + 羽化脸贴图 + 耳 + 灰发/发髻 ----
     var head = new T.Group();
     head.position.set(0, 1.535, 0.004);
@@ -1370,7 +1354,6 @@ scarfTailMat());
     g.add(head);
     mesh(head, new T.CylinderGeometry(0.045, 0.052, 0.13, 16), skinDark,
       0, -0.125, -0.004); // 脖子
-    if (!opt.village) {
     mesh(head, SPH, skin, 0, -0.085, 0.018, 0.062, 0.05, 0.055); // 下颌/双下巴
     var skull = ringSurface([
       { y: -0.115, rx: 0.048, rz: 0.05, cz: 0.012 },
@@ -1440,7 +1423,6 @@ scarfTailMat());
       0, 0.1, -0.118, 1, 1, 1, 0.5, 0.3, 0.4); // 发髻扭纹
     mesh(head, new T.CylinderGeometry(0.0035, 0.0035, 0.11, 8), mat(0x2c2622),
       0.01, 0.105, -0.125, 1, 1, 1, Math.PI / 2.3, 0, 1.25); // 发簪
-    }
     g.rotation.z = 0.01;
     g.scale.setScalar((opt.h || 1.62) / 1.62);
     var t0 = Math.random() * 6;
@@ -1452,101 +1434,34 @@ scarfTailMat());
         head.position.y = 1.535 + b * 0.0022;
         arms[0].rotation.x = Math.sin(t * 0.9 + t0) * 0.02;
         arms[1].rotation.x = Math.sin(t * 0.9 + t0 + 0.7) * 0.02;
-        tail.rotation.x = (opt.village ? -0.19 : 0.1) + Math.sin(t * 1.1 + t0) * 0.03;
+        tail.rotation.x = 0.1 + Math.sin(t * 1.1 + t0) * 0.03;
       } };
     return g;
   }
 
   // 刘奶奶手掌与扫帚共用握点。扫帚根部贴地，脚不跟随摄像机。
-  // A continuous face with sculpted cheeks, nose and warm vertex blush.
-  function winterPortrait(head) {
-    const V=T.Vector3;
-    const oval=new T.SphereGeometry(1,32,22);
-    function bead(parent,color,x,y,z,a,b,d,roll=0){
-      return mesh(parent,oval,mat(color),x,y,z,a,b,d,0,0,roll);
-    }
-    function seam(parent,color,r,pts){
-      const path=new T.CatmullRomCurve3(pts.map(p=>new V(...p)));
-      return mesh(parent,new T.TubeGeometry(path,16,r,6,false),mat(color),0,0,0,1,1,1);
-    }
-    const geo=new T.SphereGeometry(1,116,88), pos=geo.attributes.position, colors=[];
-    for(let i=0;i<pos.count;i++){
-      const y=pos.getY(i)*.135, x=pos.getX(i)*.112*(1+Math.min(y,0)*.68);
-      let z=pos.getZ(i)*.111;
-      const bump=(a,b,w,h)=>Math.exp(-(((Math.abs(x)-a)/w)**2+((y-b)/h)**2));
-      const cheek=bump(.058,-.023,.035,.026);
-      const nose=bump(0,-.013,.017,.014);
-      if(z>0) z+= (.010*cheek+.019*nose+.011*bump(0,.003,.011,.033)+.01*bump(0,-.059,.047,.042)-.004*bump(.04,.013,.027,.018))*Math.min(1,z/.05);
-      pos.setXYZ(i,x,y,z);
-      const warmth=z>0?cheek+.55*nose:0;
-      colors.push(1,.755-.24*warmth,.575-.145*warmth);
-    }
-    geo.setAttribute("color",new T.Float32BufferAttribute(colors,3));
-    geo.computeVertexNormals();
-    head.add(new T.Mesh(geo,new T.MeshLambertMaterial({vertexColors:true})));
-    const eyes=[],brass=0x70442a;
-    for(const s of [-1,1]){
-      bead(head,0xe6a078,s*.107,-.012,0,.016,.029,.016);
-      bead(head,0xc4785a,s*.116,-.01,.009,.006,.016,.006);
-      bead(head,0xeeb44c,s*.114,-.039,.006,.006,.008,.006);
-      const eye=new T.Group();head.add(eye);eyes.push(eye);
-      eye.position.set(s*.04,.012,.099);eye.rotation.y=s*.33;
-      bead(eye,0xffedce,0,0,0,.019,.010,.005);
-      bead(eye,0x502719,0,.001,.004,.009,.009,.003);
-      bead(eye,0x231723,0,.001,.007,.006,.007,.002);
-      bead(eye,0xffffff,-.003,.004,.009,.0025,.0025,.001);
-      seam(eye,0x54352d,.0018,[[-.019,0,.002],[0,.009,.005],[.019,0,.002]]);
-      seam(head,0x806257,.003,[[s*.019,.038,.106],[s*.039,.043,.097],[s*.061,.036,.084]]);
-      seam(head,0xcc8968,.0008,[[s*.023,.002,.109],[s*.04,-.003,.106],[s*.055,0,.098]]);
-      seam(head,0xdf8767,.0011,[[s*.022,-.03,.108],[s*.036,-.042,.103],[s*.04,-.055,.096]]);
-      const lens=new T.Group();head.add(lens);lens.position.set(s*.043,.009,.123);lens.rotation.y=s*.29;
-      mesh(lens,new T.TorusGeometry(.035,.0019,8,48),mat(brass),0,0,0,1,.88,1);
-      seam(lens,0xffdfa4,.0009,[[-.029,.018,.002],[-.02,.025,.002],[-.008,.03,.002]]);
-      seam(head,brass,.0019,[[s*.077,.01,.113],[s*.104,.019,.052],[s*.112,.009,-.006]]);
-      for(let j=0;j<5;j++){
-        seam(head,[0xc5b8aa,0x928480,0x635756][j%3],.004,[[s*(.081-j*.005),.08,.068+j*.004],[s*(.096-j*.002),.047,.048+j*.005],[s*(.107-j*.002),.003+j*.005,.023+j*.004]]);
-      }
-    }
-    seam(head,brass,.002,[[-.01,.012,.132],[0,.016,.134],[.01,.012,.132]]);
-    bead(head,0xb35649,0,-.054,.111,.018,.005,.003);
-    seam(head,0x8b4039,.002,[[-.027,-.044,.109],[-.014,-.051,.113],[0,-.052,.114],[.014,-.051,.113],[.027,-.044,.109]]);
-    bead(head,0x796c65,0,.018,-.046,.115,.128,.095);
-    bead(head,0x887a72,0,.064,-.133,.056,.045,.046);
-    const knit=knitMat();
-    mesh(head,oval,knit,0,.106,-.015,.127,.093,.134);
-    const band=canvasTex(1024,128,(c,w,h)=>{
-      c.fillStyle="#962128";c.fillRect(0,0,w,h);
-      for(let j=0;j<w;j+=5){c.fillStyle="#57111b66";c.fillRect(j,0,2,h)}
-      for(let j=0;j<w;j+=64){
-        for(let y=-4;y<=4;y++)for(let x=-4;x<=4;x++){
-          if(Math.abs(x)+Math.abs(y)===4||x===0||y===0){
-            c.fillStyle="#ffdfa0";c.fillRect(j+x*6,61+y*7,5,6);
-          }
-        }
-      }
-      c.fillStyle="#e9a54d";for(let y of [9,17,106,114])c.fillRect(0,y,w,3)
-    });
-    mesh(head,new T.CylinderGeometry(.131,.128,.05,64),new T.MeshLambertMaterial({map:band}),0,.085,-.008,1,1,1.06);
-    bead(head,0xffedc2,0,.202,-.031,.036,.034,.036);
-    for(let i=0;i<5;i++){
-      let a=i*1.257;
-      bead(head,0xff8564,.087+.014*Math.cos(a),.087+.014*Math.sin(a),.102,.011,.011,.008);
-    }
-    bead(head,0xffda58,.087,.087,.11,.009,.009,.006);
-    return function(t,talk,startled){
-      const blink=Math.max(.055,Math.min(1,Math.abs((t%3.67)-1.8)*12));
-      eyes.forEach(eye=>eye.scale.y=blink*(talk ? .68 : startled ? 1.17 : 1));
-    }
-  }
   function sweeper(height) {
     var g = buildNPC4({h:height, faceMode:"code", village:true});
     var rig = g.userData, head = rig.head, arm = rig.arms[1];
     head.scale.setScalar(1.13);
-    const express = winterPortrait(head);
+    var yarn = knitMat(), trim = mat(0xf1d3a4), frame = mat(0x58351b);
+    mesh(head,SPH,yarn,0,.109,-.024,.12,.082,.135);
+    mesh(head,new T.CylinderGeometry(.122,.119,.052,36),yarn,
+      0,.083,-.009,1,1,1.05);
+    mesh(head,new T.TorusGeometry(.119,.004,6,36),trim,
+      0,.073,-.009,1,1.05,1,Math.PI/2,0,0);
+    mesh(head,SPH,trim,0,.193,-.033,.031,.031,.031);
+    for (var side=-1;side<=1;side+=2) {
+      mesh(head,new T.TorusGeometry(.033,.0026,6,24),frame,
+        side*.039,.023,.104,1,.88,1,0,side*.26,0);
+      mesh(head,CYL,frame,side*.084,.023,.049,.002,.104,.002,1.57,side*-.28,0);
+    }
+    mesh(head,CYL,frame,0,.024,.113,.0025,.018,.0025,0,0,1.57);
+    mesh(head,SPH,mat(0xd19c78),0,-.014,.104,.012,.013,.011);
     var broom = new T.Group();
     g.add(broom);
     mesh(broom,new T.CylinderGeometry(.017,.02,1,12),mat(0x90522b),
-      0,.73,0,1,1.06,1);
+      0,.71,0,1,1.02,1);
     var straw = new T.CylinderGeometry(.032,.154,.29,16);
     mesh(broom,straw,mat(0xae773a),0,.145,0,1,1,.36);
     for(var i=-8;i<=8;i++){
@@ -1557,24 +1472,79 @@ scarfTailMat());
       mesh(broom,new T.CylinderGeometry(.059+j*.018,.067+j*.018,.021,16),
         mat(0xa72522),0,.232-j*.042,0,1,1,.65);
     var hand = new T.Vector3(), up = new T.Vector3(0,1,0), axis = new T.Vector3();
+    // Sweep and reaction use the same mittens. During the flinch solve each
+    // elbow from its shoulder and a moving wrist target in body coordinates.
+    const parked = new T.Quaternion().setFromEuler(new T.Euler(-.29,0,.14));
+    let cover = 0;
+    const V = T.Vector3;
+    const sleeves = rig.arms.map((rest,index)=>{
+      const side = index ? 1 : -1;
+      const fabric = rest.children[0].material;
+      const raised = new T.Group();
+      g.add(raised);
+      const upper = mesh(raised,new T.CylinderGeometry(.078,.069,1,24),fabric,0,0,0,1,1,1);
+      const lower = mesh(raised,new T.CylinderGeometry(.069,.055,1,24),fabric,0,0,0,1,1,1);
+      const joint = mesh(raised,SPH,fabric,0,0,0,.072,.072,.072);
+      mesh(raised,SPH,fabric,side*.18,1.3,0,.08,.08,.08);
+      const glove = rest.children[rest.children.length-1].clone();
+      raised.add(glove);
+      const wrist=new V(), elbow=new V(), dir=new V(), bend=new V(), target=new V();
+      function segment(part,a,b){
+        part.position.lerpVectors(a,b,.5);
+        part.scale.y=a.distanceTo(b);
+        part.quaternion.setFromUnitVectors(up,dir.subVectors(a,b).normalize());
+      }
+      return function(p){
+        raised.visible=p>0;
+        rest.visible=!raised.visible;
+        if(!raised.visible)return;
+        rest.updateMatrix();
+        const shoulder=rest.position;
+        wrist.set(.02*side,-.578,index ? .085 : .06).applyMatrix4(rest.matrix);
+        target.set(side*.154,1.425,-.008);
+        wrist.lerp(target,p);
+        const arc=Math.sin(p*Math.PI);
+        wrist.z+=.39*arc;
+        wrist.x+=side*.095*arc;
+        dir.subVectors(wrist,shoulder);
+        const d=dir.length();
+        dir.normalize();
+        bend.set(side*.54,-.75,.68);
+        bend.addScaledVector(dir,-bend.dot(dir)).normalize();
+        elbow.lerpVectors(shoulder,wrist,.5).addScaledVector(bend,Math.sqrt(Math.max(0,.29*.29-d*d*.25)));
+        joint.position.copy(elbow);
+        segment(upper,shoulder,elbow);
+        segment(lower,elbow,wrist);
+        glove.position.copy(wrist);
+        glove.rotation.set(-.25-p*2.74,0,-side*.28*p);
+      };
+    });
     var attention=0, last=0, phase=0;
     rig.sweep=function(t,look,talk,startled){
       var dt=Math.min(.1,t-last);last=t;
       attention+=((talk||startled?1:0)-attention)*(1-Math.exp(-6*dt));
-      phase+=dt*2.8*(1-attention);
+      cover=Math.max(0,Math.min(1,cover+dt*(startled ? 3.4 : -1.85)));
+      const pose=cover*cover*(3-2*cover);
+      phase+=dt*2.8*(1-attention)*(1-pose);
       var swing=Math.sin(phase);
-      rig.tick(t);express(t,talk,startled);
-      head.position.y+=.018;
-      head.rotation.x=.16*(1-attention)+attention*.064*Math.sin(t*6);
+      rig.tick(t);
+      head.rotation.x=.22*(1-attention)+attention*.064*Math.sin(t*6);
       head.rotation.y=attention*Math.max(-.85,Math.min(.85,look))-.12*(1-attention);
-      rig.arms[0].rotation.x=-.13-(startled ? .77 : 0)*attention;
+      head.rotation.y*=1-pose;
+      head.rotation.x+=pose*.25;
+      head.position.y-=pose*.025;
+      rig.arms[0].rotation.x=-.13;
       arm.rotation.x=-.52-.09*Math.cos(phase);
       arm.rotation.z=.06+.19*swing;
       arm.updateMatrix();
       hand.set(.02,-.63,.09).applyMatrix4(arm.matrix);
-      broom.position.set(.22+.32*swing,.022,.56+.08*Math.cos(phase));
+      broom.position.set(.26+.39*swing,.022,.56+.08*Math.cos(phase));
       axis.subVectors(hand,broom.position);
       broom.quaternion.setFromUnitVectors(up,axis.normalize());
+      const park=Math.min(1,pose*1.9);
+      broom.position.x+=(.47-broom.position.x)*park;
+      broom.quaternion.slerp(parked,park);
+      sleeves.forEach(move=>move(pose));
     };
     return g;
   }
