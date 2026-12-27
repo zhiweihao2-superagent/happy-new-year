@@ -20,3 +20,9 @@ shutil.copyfile(base/'scripts/preview-store.js',site/'preview-store.js')
 entry = site/'index.html'
 entry.write_text(entry.read_text().replace('<script defer src="game.js','<script defer src="preview-store.js"></script><script defer src="game.js'))
 (site/'.nojekyll').touch()
+# Keep the character viewer independent of the mini tool and its asset cache.
+viewer = (base/'npc-preview.html').read_text()
+for name in ('dist/three.min.js', 'dist/models.js'):
+    source = (base/name).read_text().replace('</script>', r'<\/script>')
+    viewer = viewer.replace(f'<script src="{name}"></script>', f'<script>{source}</script>')
+(site/'villagers.html').write_text(viewer)

@@ -782,3 +782,5 @@ nav button{min-height:44px}
 #door{bottom:calc(104px + env(safe-area-inset-bottom))}
 @media (max-width:340px){#talk{padding:8px 12px;font-size:14px}#bagBtn{font-size:12px;padding:8px 10px}}
 @media (max-height:660px){#setDown{bottom:calc(98px + env(safe-area-inset-bottom))}#igniteBtn{bottom:calc(148px + env(safe-area-inset-bottom))}#tip{top:calc(154px + env(safe-area-inset-top))}}
+#game.notice #tip,#game.speaking #tip,#game.speaking #toast{visibility:hidden}
+#toast{top:calc(165px + env(safe-area-inset-top))}

@@ -28,3 +28,7 @@
 - 构建需要 Python 3、Node.js 及本地安装的 `.codex/skills/minitool-zip-builder/scripts/audit_artifact.mjs`。工具目录不随源码提交。只查看游戏时可以从仓库根目录运行 `python3 -m http.server 3000 --bind 127.0.0.1 --directory dist`，此模式不含网页存档适配器。
 - 构建后使用上面的 3335 端口运行测试。除核心流程与特效外，运行 `python tests/actions.py` 检查摔炮与地面点火，运行 `python tests/gear.py` 检查手持道具，并查看生成的截图。自动化脚本无法判断握姿是否自然。
 - 发布前核对 ZIP 根目录有 `index.html`、离线包不含 `preview-store.js`。记录实际运行过的测试。浏览器测试、创服模拟器、Android 和 iOS 真机需分别注明验证状态。
+
+## 户外村民与近景
+- 六位户外村民的造型与动作由 dist/models.js 生成。修改后用 npc-preview.html 逐位检查近景、拜年、炮响，再进游戏检查脚底、持物与遮挡。保留初版刘奶奶的年龄特征及双手捂耳动作。
+- 构建脚本把图鉴导出到 release/pages/villagers.html，仅供网页预览。旧贴片保存在 art-source/legacy-billboards.json，无需打进游戏包。
