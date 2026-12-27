@@ -13,6 +13,7 @@ names = (
        "reeds", "sled", "oranges", "clothes", "lantern", "stall", "fence", "sign"]]
     + [f"tree-{i}" for i in range(3)]
     + [f"npc-{s}{i}" for s in "ab" for i in range(3)]
+    + [f"item-{i}" for i in range(12)]
     + [f"in-{n}" for n in
        ["wang", "er", "zhao", "liu", "li", "sun", "zhou", "family0", "family1"]]
 )

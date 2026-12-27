@@ -372,8 +372,30 @@ function buildVillage(host) {
     );
     mesh.position.y = height / 2;
     g.add(mesh);
+    // 第八轮体积感：垂直交叉片（暗一档）+ 背衬层，侧面看不再薄薄一层
+    if (!["clothes", "fence", "sign"].includes(name)) {
+      const side = new T.Mesh(
+        new T.PlaneGeometry(w * 0.58, height),
+        regTint(new T.MeshBasicMaterial({
+          map: propTex[name], alphaTest: 0.42, side: T.DoubleSide,
+          color: 0x8d99ad,
+        }), 0.55),
+      );
+      side.position.y = height / 2;
+      side.rotation.y = Math.PI / 2;
+      g.add(side);
+      const back = new T.Mesh(
+        new T.PlaneGeometry(w * 1.03, height * 1.01),
+        regTint(new T.MeshBasicMaterial({
+          map: propTex[name], alphaTest: 0.42, side: T.DoubleSide,
+          color: 0x707c92,
+        }), 0.5),
+      );
+      back.position.set(0, height / 2, -0.07);
+      g.add(back);
+    }
     const sh = new T.Mesh(
-      new T.PlaneGeometry(w * 1.05, w * 0.34),
+      new T.PlaneGeometry(w * 1.12, w * 0.42),
       new T.MeshBasicMaterial({
         map: fade, transparent: true, depthWrite: false,
         color: 0x1d1029, opacity: 0.6,
@@ -755,13 +777,47 @@ function buildVillage(host) {
       const t = Math.max(0, Math.min(1, (-36.8 - z) / 4.2));
       return 1.2 * t * t * (3 - 2 * t);
     };
-    // 上坡路面：分段贴合地面曲线，不穿模不悬空
-    for (let j = 0; j < 9; j++) {
-      const z0 = -36.6 - j * 0.52, z1 = z0 - 0.52;
-      const y0 = gy(z0), y1 = gy(z1);
-      const ang = Math.atan2(y1 - y0, 0.52);
-      box(0, (y0 + y1) / 2 - 0.09, (z0 + z1) / 2, 4.4, 0.2,
-        Math.hypot(0.52, y1 - y0) + 0.06, 0xdfe8f4, ang, 0, 0, ground);
+    // 第八轮上坡地形：高度场一次成型——坡面写实雪地贴图，
+    // 两侧高度平滑衰减成斜坡（不再是盒体直角墙面），与村街地面衔接
+    {
+      const X0 = -9, X1 = 9, Z0 = -44, Z1 = -35.4, NX = 48, NZ = 30;
+      const hAt = (x, z) => {
+        const ax = Math.abs(x);
+        const fall = ax <= 2.2 ? 1
+          : Math.max(0, 1 - (ax - 2.2) / 5.3);
+        const smooth = fall * fall * (3 - 2 * fall);
+        return gy(z) * smooth;
+      };
+      const posA = [], uvA = [], colA = [], idxA = [];
+      for (let j = 0; j <= NZ; j++)
+        for (let i = 0; i <= NX; i++) {
+          const x = X0 + (X1 - X0) * i / NX;
+          const z = Z0 + (Z1 - Z0) * j / NZ;
+          const y = hAt(x, z);
+          posA.push(x, y + 0.012, z);
+          uvA.push(x / 3.6, z / 3.6);
+          // 侧坡按坡度压暗，显出斜面层次
+          const slope = Math.abs(hAt(x + 0.3, z) - y) +
+            Math.abs(hAt(x, z + 0.3) - y);
+          const shadeK = Math.max(0.62, 1 - slope * 1.5);
+          colA.push(shadeK, shadeK, Math.min(1, shadeK * 1.05));
+        }
+      for (let j = 0; j < NZ; j++)
+        for (let i = 0; i < NX; i++) {
+          const a = j * (NX + 1) + i, b = a + 1, c = a + NX + 1, d = c + 1;
+          idxA.push(a, c, b, b, c, d);
+        }
+      const geo = new T.BufferGeometry();
+      geo.setAttribute("position", new T.Float32BufferAttribute(posA, 3));
+      geo.setAttribute("uv", new T.Float32BufferAttribute(uvA, 2));
+      geo.setAttribute("color", new T.Float32BufferAttribute(colA, 3));
+      geo.setIndex(idxA);
+      geo.computeVertexNormals();
+      const slopeTex = realTex("ground", 1, 1);
+      const mesh = new T.Mesh(geo, regTint(new T.MeshBasicMaterial({
+        map: slopeTex, vertexColors: true,
+      }), 0.55));
+      scene.add(mesh);
     }
     for (let sd of [-1, 1]) { // 坡道两侧雪堆护栏，高度随坡面
       for (let j = 0; j < 7; j++) {
@@ -864,27 +920,35 @@ function buildVillage(host) {
     g.position.set(x, 0, z);
     scene.add(g);
     const w = height * 0.42;
-    const mesh = new T.Mesh(
-      new T.PlaneGeometry(w, height),
-      regTint(new T.MeshBasicMaterial({
-        map: npcTex[tex],
-        alphaTest: 0.45,
-        side: T.DoubleSide,
-      }), 0.62),
-    );
-    mesh.position.y = height / 2;
-    g.add(mesh);
+    const body = new T.Group();
+    g.add(body);
+    const layer = (ww, hh, color, night, z, ry) => {
+      const mm = new T.Mesh(
+        new T.PlaneGeometry(ww, hh),
+        regTint(new T.MeshBasicMaterial({
+          map: npcTex[tex], alphaTest: 0.45, side: T.DoubleSide, color,
+        }), night),
+      );
+      mm.position.set(0, height / 2, z);
+      if (ry) mm.rotation.y = ry;
+      body.add(mm);
+      return mm;
+    };
+    // 第八轮体积感：背衬轮廓层 + 垂直交叉片 + 主片，绕看不薄、不诡异
+    layer(w * 1.06, height * 1.01, 0x66718a, 0.5, -0.09);
+    layer(w * 0.52, height, 0x8d99ad, 0.55, -0.02, Math.PI / 2);
+    const mesh = layer(w, height, 0xffffff, 0.62, 0);
     const sh = new T.Mesh(
-      new T.PlaneGeometry(w * 1.15, w * 0.42),
+      new T.PlaneGeometry(w * 1.3, w * 0.55),
       new T.MeshBasicMaterial({
         map: fade, transparent: true, depthWrite: false,
-        color: 0x1d1029, opacity: 0.68,
+        color: 0x1d1029, opacity: 0.78,
       }),
     );
     sh.rotation.x = -Math.PI / 2;
     sh.position.y = 0.012;
     g.add(sh);
-    const npc = { g, mesh, x, z, name, lines, phase: rand() * 6,
+    const npc = { g, mesh: body, x, z, name, lines, phase: rand() * 6,
       reactUntil: -9, lineAt: 0 };
     people.push(npc);
     block(x, z, 0.62, 0.62);
@@ -929,6 +993,16 @@ function buildVillage(host) {
     );
     mesh.position.y = th / 2;
     g.add(mesh);
+    const tside = new T.Mesh(
+      new T.PlaneGeometry(wdt * 0.6, th),
+      regTint(new T.MeshBasicMaterial({
+        map: treeTex[name], alphaTest: 0.42, side: T.DoubleSide,
+        color: 0x8d99ad,
+      }), 0.5),
+    );
+    tside.position.y = th / 2;
+    tside.rotation.y = Math.PI / 2;
+    g.add(tside);
     treeBillboards.push({ g, x: tx, z: tz });
   }
   // 炊烟与落雪
@@ -1001,110 +1075,36 @@ function buildVillage(host) {
       });
     return labelTex[i];
   }
-  let atlasTex = null;
+  // 第八轮：地上/投掷鞭炮与小卖铺、手持同一张商品抠图，十字片给体积
+  const itemRatio = [0.453, 0.57, 0.747, 0.503, 0.297, 0.701,
+    0.563, 0.482, 0.802, 0.763, 0.75, 0.688];
+  const itemH = [0.24, 0.58, 0.44, 0.46, 0.6, 0.38,
+    0.54, 0.44, 0.44, 0.48, 0.46, 0.48];
+  const itemTex = {};
   function buildItemMesh(i) {
     const g = new T.Group();
-    const mat = (c) => new T.MeshLambertMaterial({ color: c });
-    const add = (geo, c, px, py, pz, rz) => {
-      const mesh = new T.Mesh(geo, typeof c === "number" ? mat(c) : c);
-      mesh.position.set(px, py, pz);
-      if (rz) mesh.rotation.z = rz;
-      g.add(mesh);
-      return mesh;
-    };
-    const fuse = (fx, fy) => {
-      const f = add(new T.CylinderGeometry(0.006, 0.006, 0.13, 6),
-        0xdab872, fx - 0.025, fy + 0.05, 0, 0.55);
-      return f;
-    };
-    if (i === 0) { // 摔炮：奶白纸包
-      const b = add(new T.SphereGeometry(0.055, 16, 12), 0xffedc2, 0, 0.055, 0);
-      b.scale.y = 1.25;
-      fuse(0, 0.12);
-    } else if (i === 1) { // 仙女棒：细杆斜插雪地
-      const rod = add(new T.CylinderGeometry(0.006, 0.006, 0.62, 8),
-        0x564136, 0, 0.28, 0, 0.32);
-      add(new T.CylinderGeometry(0.011, 0.011, 0.3, 8), 0xb4a289,
-        -0.085, 0.47, 0, 0.32);
-    } else if ([7, 8, 10, 11].includes(i)) { // 礼花盒：红盒+金箍+包装图，与手上一致
-      add(new T.BoxGeometry(0.42, 0.4, 0.34), ITEM_RED, 0, 0.2, 0);
-      for (const fy of [0.035, 0.365])
-        add(new T.BoxGeometry(0.425, 0.018, 0.345), ITEM_GOLD, 0, fy, 0);
-      for (let a = -1; a <= 1; a++)
-        for (let b = -1; b <= 1; b++) {
-          add(new T.CylinderGeometry(0.045, 0.045, 0.02, 14), ITEM_GOLD,
-            a * 0.13, 0.405, b * 0.1);
-          add(new T.CylinderGeometry(0.036, 0.036, 0.022, 14), ITEM_INK,
-            a * 0.13, 0.408, b * 0.1);
-        }
-      if (!atlasTex) atlasTex = new T.TextureLoader().load("assets/items.webp",
-        () => { prev = null; });
-      const tex = atlasTex.clone();
-      tex.repeat.set(0.25, 1 / 3);
-      tex.offset.set((i % 4) / 4, (2 - Math.floor(i / 4)) / 3);
-      tex.needsUpdate = true;
-      const label = new T.Mesh(new T.PlaneGeometry(0.3, 0.3),
-        new T.MeshBasicMaterial({ map: tex, transparent: true }));
-      label.position.set(0, 0.2, 0.172);
-      g.add(label);
-      fuse(0, 0.42);
-    } else if (i === 6) { // 一千响：串炮
-      for (let j = 0; j < 12; j++) {
-        const sd = j % 2 ? 1 : -1;
-        const fc = new T.Group();
-        fc.position.set(sd * 0.07, 0.5 - j * 0.038, 0);
-        fc.rotation.z = sd * 1.14;
-        g.add(fc);
-        const body = new T.Mesh(new T.CylinderGeometry(0.03, 0.03, 0.15, 12),
-          mat(ITEM_RED));
-        fc.add(body);
-        for (const fy of [-0.055, 0.055]) {
-          const band = new T.Mesh(
-            new T.CylinderGeometry(0.032, 0.032, 0.012, 12), mat(ITEM_GOLD));
-          band.position.y = fy;
-          fc.add(band);
-        }
-      }
-      fuse(0, 0.56);
-    } else { // 筒形：小蜜蜂/地老鼠/窜天猴/二踢脚/加特林
-      const r = i === 9 ? 0.105 : i === 5 ? 0.08 : i === 4 ? 0.032 : 0.052;
-      const h = 0.42;
-      add(new T.CylinderGeometry(r, r, h, 20), ITEM_RED, 0, h / 2, 0);
-      for (const fy of [0.06, 0.21, 0.36, 0.4])
-        add(new T.CylinderGeometry(r + 0.002, r + 0.002, 0.012, 20),
-          ITEM_GOLD, 0, fy, 0);
-      const label = new T.Mesh(new T.PlaneGeometry(r * 1.5, r * 1.5),
-        new T.MeshBasicMaterial({ map: charLabel(i), transparent: true }));
-      label.position.set(0, h * 0.58, r + 0.002);
-      g.add(label);
-      if (i === 9)
-        for (let a = 0; a < 7; a++) {
-          const px = a ? Math.cos(a * 1.047) * 0.065 : 0;
-          const pz = a ? Math.sin(a * 1.047) * 0.065 : 0;
-          add(new T.CylinderGeometry(0.032, 0.032, 0.025, 12), ITEM_GOLD,
-            px, h + 0.01, pz);
-          add(new T.CylinderGeometry(0.024, 0.024, 0.028, 12), ITEM_INK,
-            px, h + 0.014, pz);
-        }
-      if (i === 2)
-        for (const d of [-1, 1]) {
-          const wing = add(new T.SphereGeometry(0.06, 12, 8), 0xffcd4b,
-            d * 0.075, 0.3, 0, d * 0.45);
-          wing.scale.set(1, 0.45, 0.22);
-        }
-      if (i === 3) { // 地老鼠：鼠耳+尾巴
-        for (const d of [-1, 1]) {
-          const ear = add(new T.SphereGeometry(0.028, 10, 8), 0x8a8f9e,
-            d * 0.035, h + 0.015, 0);
-          ear.scale.z = 0.4;
-        }
-        const tail = add(new T.CylinderGeometry(0.006, 0.003, 0.22, 6),
-          0xd9a0a8, 0.09, 0.03, 0, 1.35);
-      }
-      if (i === 4)
-        add(new T.ConeGeometry(0.052, 0.1, 14), 0xf32411, 0, h + 0.05, 0);
-      fuse(0, h + (i === 4 ? 0.1 : 0.01));
-    }
+    if (!itemTex[i])
+      itemTex[i] = new T.TextureLoader().load(
+        window.REAL_ASSETS["item-" + i], () => { prev = null; });
+    const h = itemH[i], w = h * itemRatio[i];
+    const front = new T.Mesh(
+      new T.PlaneGeometry(w, h),
+      regTint(new T.MeshBasicMaterial({
+        map: itemTex[i], alphaTest: 0.4, side: T.DoubleSide,
+      }), 0.85),
+    );
+    front.position.y = h / 2;
+    g.add(front);
+    const side = new T.Mesh(
+      new T.PlaneGeometry(w * 0.6, h),
+      regTint(new T.MeshBasicMaterial({
+        map: itemTex[i], alphaTest: 0.4, side: T.DoubleSide,
+        color: 0x93a0b4,
+      }), 0.75),
+    );
+    side.position.y = h / 2;
+    side.rotation.y = Math.PI / 2;
+    g.add(side);
     return g;
   }
   function placeItem(i, x, y, z) {
