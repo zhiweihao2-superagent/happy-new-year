@@ -519,7 +519,14 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
     if(hidden||!w||busy())return;
     function tell(message,key){
       guide.hidden=false;
-      if(guide.textContent!==message)guide.textContent=message;
+      if(guide.textContent!==message){
+        const lines=message.split("\n");
+        guide.textContent=lines[0];
+        if(lines.length>1){
+          const detail=document.createElement("span");
+          detail.textContent="\n"+lines[1];guide.appendChild(detail);
+        }
+      }
       guide.disabled=!key;
       if(key)guide.dataset.cmd="ny:"+key;else delete guide.dataset.cmd;
     }
@@ -539,12 +546,19 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
       return;
     }
     if(item>=0||t<showUntil)return;
-    if(riding)return tell("推摇杆滑行 · 拖动画面转向\n小虎和小狗坐稳了！点这里停车 ›","ride");
+    if(riding){
+      const angle=Math.atan2(p.x-6.6,p.z+46)-p.yaw;
+      const bearing="↑↖←↙↓↘→↗"[(Math.round(angle*4/Math.PI)+16)%8];
+      return tell("推摇杆滑行 · 拖动画面转向\n"+bearing+" 回岸 "+Math.round(Math.hypot(p.x-6.6,p.z+46))+" 米　点这里停车 ›","ride");
+    }
     if(w.onIce(p.x,p.z)&&Math.hypot(p.x-village.cart.position.x,p.z-village.cart.position.z)<3.2)
       return tell("冰车 · 小虎和小狗等你呢\n点这里让他们上车，一起滑冰 ›","ride");
     if(context&&context.kind!=="spot")return tell(...ui.describe(context));
     if(near<0&&p.z< -41){
-      if(w.onIce(p.x,p.z))return tell("冰面有惯性 · 松开摇杆还能滑一段\n点这里去推冰车 ›","cart");
+      if(w.onIce(p.x,p.z)){
+        if(Math.hypot(p.x-6.6,p.z+46)>9)return tell("冰面滑行 · 反推摇杆减速\n点这里回到岸边 ›","bankSide");
+        return tell("冰面有惯性 · 松开摇杆还能滑一段\n点这里去推冰车 ›","cart");
+      }
       return tell("向右看，沿雪坡下到冰面\n点这里去找冰车 ›","cart");
     }
     if(near<0&&v.scattered&&v.jobs[2]!==s.day)return tell(...ui.job(2));
@@ -979,6 +993,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
     }
     if(near!==2)canAt=null;
     guideFrame(countdown||midnight);
+    $("game").classList.toggle("onSled",riding);
     $("game").classList.toggle("guided",!guide.hidden&&(!!context||task>=0||riding||!!match));
     $("game").classList.toggle("nearActivity",!pin.hidden||!!pot||(near>0&&t<noteAt));
     const touch=$("nyTouch"),job=canAt!==null||task>=0||!!match||item===3&&v.bites;

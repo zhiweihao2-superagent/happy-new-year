@@ -972,6 +972,8 @@ function buildVillage(host) {
     prop("jar", 5.1, -27.6, 0.92, null);
   })();
   // ---- 河边：上坡小路 + 一侧封死 + 河边空地 + 冻河 + 羽化远景 ----
+  const river={west:6.6,east:38.6,north:-61.2,south:-41.2};
+  const panorama=[];
   (function riverbank() {
     const gy = (z) => { // 与 groundY 上坡段一致的 smoothstep
       const t = Math.max(0, Math.min(1, (-36.8 - z) / 4.2));
@@ -1028,7 +1030,7 @@ function buildVillage(host) {
       scene.add(ice);
       const skirtPos = [], skirtUv = [], skirtIdx = [];
       for (let i = 0; i <= 24; i++) {
-        const x = 6.6 + i * 0.85;
+        const x = river.west + i * (39.4/24);
         skirtPos.push(x, .32, -40.9, x, 0.0, -38.2);
         skirtUv.push(x / 4, 0, x / 4, 0.7);
         if (i < 24) { const a = i * 2;
@@ -1062,6 +1064,17 @@ function buildVillage(host) {
         ball(x,.31,z+.24*Math.cos(i*1.73),.98,.18+.12*Math.sin(i*2),.73,
           i%3?0xd6e3f4:0xb3c6d8,0,i*.6,0,snowMat);
       }
+    }
+    // A low snow rim and lanterns mark the far turn and the route back.
+    for(let j=0;j<=24;j++){
+      const z=-40.95-j*.94;
+      ball(river.east+1.35+.27*Math.sin(j),.32,z,1.38,.42+.15*Math.cos(j),1.21,0xd3e3f6,0,j*.1,0,snowMat);
+      if(j>12)ball(6.1,.54,z,.62,.51,.8,0xc1cee5,0,j*.2,0,snowMat);
+      if(j%6===2)prop("reeds",river.east+1,z,1.2,null,.55);
+    }
+    for(const z of [-43.8,-48.3]){
+      cyl(6.1,1.48,z,.055,2.2,.055,white,0,0,0,woodMat);
+      lantern(6.1,2.56,z,.25);
     }
     // 冰面自然雪痕/冰裂细纹（无红黄线）
     for (let i = 0; i < 60; i++)
@@ -1116,7 +1129,7 @@ function buildVillage(host) {
           transparent: true, depthWrite: false, fog: false }), 0.92));
       seg.position.set(0, 5.0, -16);
       seg.renderOrder = -1;
-      scene.add(seg);
+      panorama.push(seg);scene.add(seg);
     }
   })();
   for (let entry of groups) {
@@ -1488,13 +1501,13 @@ function buildVillage(host) {
     return 1.2-.88*u*u*(3-2*u);
   }
   function onIce(x, z) {
-    return x > 6.6 && x < 15.2 && z < -40.9 && z > -52.2;
+    return x > river.west && x < river.east && z <= river.south && z > river.north;
   }
   function can(x, z) {
     const zone =
       (Math.abs(x) < 5.45 && z < 7 && z > -36.9) || // 村街
       (Math.abs(x) < 2.15 && z <= -36.9 && z > -41.2) || // 上坡
-      (x > -6.3 && x < 15.2 && z <= -41.2 && z > -52.2); // 坡顶路+空地+冰面
+      (x > -6.3 && x <= river.west && z <= river.south && z > -52.2) || onIce(x,z); // 坡顶路+空地+冰面
     return zone &&
       !colliders.some((b) => x > b[0] && x < b[1] && z > b[2] && z < b[3]);
   }
@@ -1905,6 +1918,11 @@ function buildVillage(host) {
     cam.position.set(pos.x, groundY(pos.x, pos.z) + 1.55 + Math.sin(bob) * 0.028, pos.z);
     cam.rotation.set(pos.pitch + kick, pos.yaw, 0, "YXZ");
     kick *= 0.72;
+    // Keep the distant painted horizon beyond the whole skating area.
+    for(const seg of panorama){
+      seg.position.x=Math.max(0,pos.x-10);
+      seg.position.z=-16+Math.min(0,pos.z+47);
+    }
     sky.position.copy(cam.position);
     hat.position.y=1.85+bounce;
     hat.rotation.z=bounce*2.3;
@@ -2010,7 +2028,7 @@ function buildVillage(host) {
       return { x: pos.x, y: groundY(pos.x, pos.z) + 1.55, z: pos.z,
         yaw: pos.yaw, pitch: pos.pitch };
     },
-    meal(on){mealTime=on;},groundY, onIce, brake(){vel.x=vel.z=0;},
+    meal(on){mealTime=on;},river,groundY, onIce, brake(){vel.x=vel.z=0;},
     crackIce(x, z) {
       if (!onIce(x, z)) return false;
       const tex = canvas(256, (c, n) => {
