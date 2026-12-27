@@ -511,7 +511,7 @@ nav svg {
 .item {
   display: block;
   margin: auto;
-  background: url(assets/items.webp) 0 0 /400% 300%;
+  background: center / contain no-repeat;
   width: 60px;
   height: 60px;
 }
