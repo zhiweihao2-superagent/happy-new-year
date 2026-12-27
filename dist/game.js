@@ -78,12 +78,11 @@
   };
   const make = (key, txt, cls = "choice") =>
     '<button class="' + cls + '" data-cmd="' + key + '">' + txt + "</button>";
+  // 第八轮：12 种鞭炮同源商品图——小卖铺/背包/手持/地上/投掷同一张抠图
   const sprite = (i) =>
-    '<span class="item" style="background-position:' +
-    ((i % 4) * 100) / 3 +
-    "% " +
-    Math.floor(i / 4) * 50 +
-    '%"></span>';
+    '<span class="item" style="background-image:url(' +
+    (window.REAL_ASSETS["item-" + i] || "") +
+    ')"></span>';
   const photo = (i) => '<div class="photo p' + i + '"></div>';
   const note = (msg) => "<p>" + msg + "</p>",
     small = (msg) => "<small>" + msg + "</small>";
@@ -245,7 +244,7 @@
   }
   function resetMove() {
     buttons = {};
-    look = null;
+    if (!charge) look = null; // 蓄力中保留拖动转视角（点火 close 不能清 look）
     holding = false;
     stick = null;
     walk = [0, 0];
@@ -314,7 +313,7 @@
     $("nav").hidden = true;
     $("talk").hidden = blocked || sheetOpen;
     $("buyBtn").hidden = blocked || sheetOpen;
-    $("bagBtn").hidden = blocked || sheetOpen;
+    $("bagBtn").hidden = (blocked && !burning) || sheetOpen;
     $("bagBtn").textContent = "🎒 背包 · " + names[s.sel];
     $("pause").hidden = blocked;
     $("stamps").hidden = blocked;
@@ -670,9 +669,8 @@
     gun = false;
     save();
     if (
-      scene === "street" ||
-      (scene !== "night" &&
-        ([2, 4, 5, 7, 8, 10, 11].indexOf(i) >= 0 || (i === 9 && s.wood)))
+      scene !== "night" && scene !== "river" &&
+      ([2, 4, 5, 7, 8, 10, 11].indexOf(i) >= 0 || (i === 9 && s.wood))
     )
       go("night");
     else close();
@@ -1147,6 +1145,10 @@
       drawLeftIncense();
       return;
     }
+    if (!m && !gun && !sparkler && !quantity(i)) {
+      drawLeftIncense(); // 库存 0：右手不出现，手上为空
+      return;
+    }
     if (!(m && m.stage === "light")) drawLeftIncense();
     let x = W * 0.67,
       y = H * 0.745 + bob * U,
@@ -1262,7 +1264,7 @@
           1.5,
           "#fff1aa",
         );
-      if (t > 1.6) {
+      if (t > 4.2) {
         const p = charge ? chargePower() : 0.35;
         charge = null;
         showCharge();
@@ -1523,9 +1525,12 @@
       $("sound").innerHTML = icon(s.sound ? "sound" : "mute");
       return;
     }
-    if (blocked || !started) return;
     let [name, arg, extra] = key.split(":"),
-      i = +arg;
+      _i = +arg;
+    // 燃放中（blocked 但 burning）仍可开背包换下一盒，手上立即替换
+    if (!started || (blocked && !(burning &&
+        ["bag", "pick", "use", "close"].includes(name)))) return;
+    let i = _i;
     if (gun) {
       gun = false;
       refresh();
@@ -1759,8 +1764,9 @@
         (!motion && !blocked && (s.sel === 0 || throwable(s.sel))))
     );
   }
+  const CHARGE_TIME = 2.8; // 第八轮：满蓄力 2.8 秒，给玩家反应/转视角瞄准
   function chargePower() {
-    return charge ? clip((now - charge.start) / 1.1, 0, 1) : 0;
+    return charge ? clip((now - charge.start) / CHARGE_TIME, 0, 1) : 0;
   }
   function showCharge() {
     const p = chargePower(),
@@ -1770,7 +1776,7 @@
       box.firstChild.style.width = Math.round(p * 100) + "%";
       box.lastChild.textContent =
         (charge.item === 0 ? "蓄力 " : "引线点着了 · 蓄力 ") +
-        "预估 " + (2 + p * 8).toFixed(1) + " 米 · 松手投掷";
+        "预估 " + (2 + p * 8).toFixed(1) + " 米 · 拖动转视角 · 松手投掷";
     }
   }
   function startCharge(id, backdate) {
@@ -1829,7 +1835,18 @@
     if (!gun && !blocked && now > nextShot && !wasShot && !charge) prepare();
     wasShot = false;
   };
+  let actionLook = null;
+  $("action").onpointermove = (e) => {
+    if (!charge || charge.id !== e.pointerId || !world) return;
+    if (actionLook) {
+      world.pos.yaw -= (e.clientX - actionLook[0]) * 0.005;
+      world.pos.pitch = clip(
+        world.pos.pitch - (e.clientY - actionLook[1]) * 0.003, -0.89, 1.15);
+    }
+    actionLook = [e.clientX, e.clientY];
+  };
   $("action").onpointerup = (e) => {
+    actionLook = null;
     holding = false;
     if (charge && charge.id === e.pointerId) endCharge(false);
   };
@@ -1901,9 +1918,9 @@
     if (
       pressPending &&
       pressPending.id === e.pointerId &&
-      Math.hypot(e.clientX - pressPending.x, e.clientY - pressPending.y) > 18
+      Math.hypot(e.clientX - pressPending.x, e.clientY - pressPending.y) > 64
     )
-      pressPending = null; // 快速拖动 = 看四周，不点火
+      pressPending = null; // 大幅快速拖动 = 看四周；蓄力中拖动转视角瞄准
     if (!gun && world && $("veil").hidden) {
       // 往右划往右看、往上划往上看（蓄力瞄准拖动同向）
       world.pos.yaw -= (e.clientX - look[1]) * 0.005;
@@ -2132,6 +2149,11 @@
       doorBtn.dataset.cmd = "enter";
     }
     if (charge) showCharge();
+    $("charge").dataset.charge = charge
+      ? JSON.stringify({ p: +chargePower().toFixed(3),
+          held: +(now - charge.start).toFixed(3),
+          yaw: world ? +world.pos.yaw.toFixed(3) : 0 })
+      : "";
     $("charge").dataset.fx = JSON.stringify(fx.stats());
     $("charge").dataset.pos = world
       ? world.pos.x.toFixed(2) + "," + world.pos.z.toFixed(2) : "";
@@ -2147,7 +2169,7 @@
       world.clearAim();
     const fuse = $("fuse");
     if (motion && motion.stage === "ready") {
-      const left = Math.max(0, 1.6 - (now - motion.start));
+      const left = Math.max(0, 4.2 - (now - motion.start));
       fuse.hidden = false;
       fuse.textContent = charge
         ? "引线在烧 · 预估 " + (2 + chargePower() * 8).toFixed(1) +

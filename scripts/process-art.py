@@ -223,3 +223,51 @@ if __name__ == "__main__":
     key_prop("props-sheet-c.webp", (0.36, 0, 1, 0.52), "prop-stall", height=560)
     key_prop("props-sheet-c.webp", (0, 0.52, 0.52, 1), "prop-fence")
     key_prop("props-sheet-c.webp", (0.52, 0.52, 1, 1), "prop-sign")
+
+    # 第八轮：12 种鞭炮同源商品图（小卖铺=背包=手持=地上=投掷同一张抠图）
+    # + 空右手（旧右手图烘焙了炮筒，换什么都像没换，必须去掉）
+    def key_item(sheet, idx, name, height=384):
+        im = Image.open(src / sheet).convert("RGB")
+        w, h = im.size
+        crop = im.crop((idx * w // 4, 0, (idx + 1) * w // 4, h)).convert("RGBA")
+        arr = np.asarray(crop).astype(np.int16)
+        r, g, b = arr[..., 0], arr[..., 1], arr[..., 2]
+        d = g - np.maximum(r, b)
+        alpha = np.where((g > 70) & (d > 12),
+                         np.clip(255 * (1 - (d - 12) / 90), 0, 255), 255)
+        out_arr = np.asarray(crop).copy()
+        out_arr[..., 1] = np.where(alpha < 255,
+                                   np.minimum(g, np.maximum(r, b) + 8), g)
+        out_arr[..., 3] = alpha.astype("uint8")
+        crop = Image.fromarray(out_arr, "RGBA")
+        crop.putalpha(crop.split()[3].filter(ImageFilter.GaussianBlur(0.7)))
+        crop = crop.crop(crop.split()[3].getbbox())
+        crop = grade(crop, sat=0.88, bright=0.96, contrast=0.97)
+        crop = crop.resize(
+            (round(crop.width * height / crop.height), height), Image.LANCZOS)
+        dst = out / f"{name}.webp"
+        crop.save(dst, quality=82, method=6)
+        print(dst.name, crop.size, dst.stat().st_size)
+
+    for si, sheet in enumerate(
+            ["items-sheet-a.webp", "items-sheet-b.webp", "items-sheet-c.webp"]):
+        for j in range(4):
+            key_item(sheet, j, f"item-{si * 4 + j}")
+    # 空右手替换 hand-right
+    im = Image.open(src / "hand-empty.webp").convert("RGBA")
+    arr = np.asarray(im).astype(np.int16)
+    r, g, b = arr[..., 0], arr[..., 1], arr[..., 2]
+    d = g - np.maximum(r, b)
+    alpha = np.where((g > 70) & (d > 12),
+                     np.clip(255 * (1 - (d - 12) / 90), 0, 255), 255)
+    out_arr = np.asarray(im).copy()
+    out_arr[..., 1] = np.where(alpha < 255, np.minimum(g, np.maximum(r, b) + 8), g)
+    out_arr[..., 3] = alpha.astype("uint8")
+    crop = Image.fromarray(out_arr, "RGBA")
+    crop.putalpha(crop.split()[3].filter(ImageFilter.GaussianBlur(0.7)))
+    crop = crop.crop(crop.split()[3].getbbox())
+    crop = grade(crop, sat=0.72, bright=0.9, contrast=0.96)
+    crop = crop.resize((round(crop.width * 640 / crop.height), 640), Image.LANCZOS)
+    dst = out / "hand-right.webp"
+    crop.save(dst, quality=84, method=6)
+    print(dst.name, crop.size, dst.stat().st_size)
