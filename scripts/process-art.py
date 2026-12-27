@@ -136,22 +136,29 @@ if __name__ == "__main__":
     # 第四轮景物贴图：雪地路面 / 冰河 / 冬树（绿幕抠图后同样夜晚调色）
     compress("ground-snow.webp", "ground.webp", 768, 68)
     # 第五轮：河边远景 + 写实手部（绿幕左右两半切分，夜晚调色）
-    # 第六轮：远景四边羽化——顶部融进代码天空、底部融进地面、左右融角，消硬接缝
-    im = Image.open(src / "river-backdrop.webp").convert("RGB")
-    im = grade(im, sat=0.8, bright=0.9).convert("RGBA")
-    im = im.resize((1400, round(im.height * 1400 / im.width)), Image.LANCZOS)
-    w, h = im.size
-    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
-    def ramp(t):
-        t = np.clip(t, 0, 1)
-        return t * t * (3 - 2 * t)
-    alpha = (ramp(yy / (h * 0.34)) * ramp((h - yy) / (h * 0.16))
-             * ramp(xx / (w * 0.07)) * ramp((w - xx) / (w * 0.07)))
-    arr = np.asarray(im).copy()
-    arr[..., 3] = (alpha * 255).astype("uint8")
-    dst = out / "river-far.webp"
-    Image.fromarray(arr, "RGBA").save(dst, quality=70, method=6)
-    print(dst.name, im.size, dst.stat().st_size)
+    # 第六/七轮：远景四边羽化——顶部大范围融进夜空、底部融进地面、左右融角
+    def backdrop(src_name, dst_name):
+        im = Image.open(src / src_name).convert("RGB")
+        im = grade(im, sat=0.8, bright=0.9).convert("RGBA")
+        im = im.resize((1400, round(im.height * 1400 / im.width)), Image.LANCZOS)
+        w, h = im.size
+        yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+        def ramp(t):
+            t = np.clip(t, 0, 1)
+            return t * t * (3 - 2 * t)
+        # 顶部 38% 羽化：地平线以上大半融进代码夜空，无横线断层
+        alpha = (ramp(yy / (h * 0.38)) * ramp((h - yy) / (h * 0.18))
+                 * ramp(xx / (w * 0.09)) * ramp((w - xx) / (w * 0.09)))
+        arr = np.asarray(im).copy()
+        arr[..., 3] = (alpha * 255).astype("uint8")
+        dst = out / dst_name
+        Image.fromarray(arr, "RGBA").save(dst, quality=70, method=6)
+        print(dst.name, im.size, dst.stat().st_size)
+    backdrop("river-backdrop.webp", "river-far.webp")
+    # 第七轮：背景墙环绕一周，南/东/西三面远景
+    backdrop("backdrop-south.webp", "far-south.webp")
+    backdrop("backdrop-east.webp", "far-east.webp")
+    backdrop("backdrop-west.webp", "far-west.webp")
     im = Image.open(src / "hands-sheet.webp").convert("RGB")
     w, h = im.size
     for name, box in [("hand-left", (0, 0, w // 2, h)), ("hand-right", (w // 2, 0, w, h))]:

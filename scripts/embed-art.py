@@ -8,7 +8,7 @@ from pathlib import Path
 base = Path(__file__).resolve().parents[1]
 assets = base / "art-source" / "processed"
 names = (
-    ["facade", "ground", "river", "river-far", "hand-left", "hand-right"]
+    ["facade", "ground", "river", "river-far", "far-south", "far-east", "far-west", "hand-left", "hand-right"]
     + [f"prop-{n}" for n in ["snowman", "wood", "jar", "bench", "bike", "plum",
        "reeds", "sled", "oranges", "clothes", "lantern", "stall", "fence", "sign"]]
     + [f"tree-{i}" for i in range(3)]

@@ -8,7 +8,7 @@ function buildVillage(host) {
     });
   host.appendChild(renderer.domElement);
   const scene = new T.Scene(),
-    cam = new T.PerspectiveCamera(74, 1, 0.045, 88);
+    cam = new T.PerspectiveCamera(74, 1, 0.045, 170);
   cam.rotation.order = "YXZ";
   const fill = new T.HemisphereLight(0xffebdf, 0xb9bce8, 0.82),
     sun = new T.DirectionalLight(0xffb885, 0.61);
@@ -38,6 +38,7 @@ function buildVillage(host) {
     }),
   );
   scene.add(sky);
+  let prev = null; // 纹理回调可能先于下方声明执行
   let seed = 33;
   function rand() {
     seed = (seed * 16807) % 2147483647;
@@ -220,11 +221,11 @@ function buildVillage(host) {
     lit = new T.MeshBasicMaterial({ vertexColors: true }),
     brick = new T.MeshLambertMaterial({ map: brickMap, vertexColors: true }),
     ground = regTint(new T.MeshBasicMaterial({
-      map: realTex("ground", 13, 13), vertexColors: true }), 0.52),
+      map: realTex("ground", 17, 17), vertexColors: true }), 0.52),
     riverMat = regTint(new T.MeshBasicMaterial({
       map: realTex("river", 5, 1), vertexColors: true }), 0.6),
     iceMat = regTint(new T.MeshBasicMaterial({
-      map: realTex("river", 4, 5), vertexColors: true }), 0.66),
+      map: realTex("river", 10, 6), vertexColors: true }), 0.95),
     woodMat = new T.MeshLambertMaterial({ map: woodMap, vertexColors: true }),
     stoneMat = new T.MeshLambertMaterial({ map: stoneMap, vertexColors: true }),
     snowMat = new T.MeshLambertMaterial({ map: snowMap, vertexColors: true }),
@@ -406,7 +407,7 @@ function buildVillage(host) {
       z + d / 2 + 0.26,
     ]);
   }
-  box(0, -0.11, -10, 86, 0.22, 94, white, 0, 0, 0, ground);
+  box(0, -0.11, -14, 116, 0.22, 116, white, 0, 0, 0, ground); // 地坪延到背景墙根
   function roof(x, h, z, w, d, yaw) {
     // 第六轮修复：此前 roofMat/snowMat 误传到 rz 参数，屋顶矩阵 NaN 整体消失
     for (let i of [-1, 1]) {
@@ -706,11 +707,7 @@ function buildVillage(host) {
   // 冰河 + 石桥（村口尽头，可走过桥）
   (function river() {
     box(0, 0.015, -32.7, 20, 0.03, 2.5, 0x8fa8c8, 0, 0, 0, riverMat);
-    for (let i = 0; i < 46; i++) {
-      let x = rand() * 17 - 8.5, z = -32.7 + (rand() - 0.5) * 1.9;
-      box(x, 0.045, z, 0.5 + rand() * 1.4, 0.012, 0.045,
-        i % 3 ? 0xffb35c : 0xff5a3c, 0, rand() * 0.5 - 0.25, 0, lit);
-    }
+    // 第七轮：删掉河面红黄反光线，只留冰纹
     for (let side of [-1, 1]) {
       block(side * 5.6, -32.7, 8.8, 2.5);
       for (let i = 0; i < 4; i++)
@@ -778,14 +775,16 @@ function buildVillage(host) {
       cyl(sd * 2.3, 1.95, -40.6, 0.05, 1.6, 0.05, white, 0, 0, 0, woodMat);
     }
     // 坡顶平台/小路（西侧）与河边空地（东侧）
-    box(-2, 0.55, -46.5, 10, 1.3, 11.5, 0xe2eaf6, 0, 0, 0, ground); // top y=1.2
-    box(4.5, 0.5, -46.5, 3.4, 1.24, 11.5, 0xe8eff8, 0, 0, 0, ground); // 空地 top 1.12
-    // 冻河冰面（可滑，冰纹贴图）
-    box(10.6, 0.46, -46.5, 9.4, 1.12, 11.5, 0xc4d6ee, 0, 0, 0, iceMat); // top 1.02
-    for (let i = 0; i < 40; i++) // 冰面灯笼反光条
-      box(6.4 + rand() * 8.4, 1.035, -51.5 + rand() * 10,
-        0.5 + rand() * 1.5, 0.012, 0.05,
-        i % 3 ? 0xffb35c : 0xff5a3c, 0, rand() * 0.5 - 0.25, 0, lit);
+    // 第七轮：坡顶雪原/空地/冻河全部延到背景墙根，填住地坪与背景边界
+    box(-21.6, 0.55, -52.5, 49.6, 1.3, 23, 0xe2eaf6, 0, 0, 0, ground); // 西雪原 top 1.2
+    box(4.5, 0.5, -52.5, 3.4, 1.24, 23, 0xe8eff8, 0, 0, 0, ground); // 空地 top 1.12
+    // 冻河冰面（可滑，冰纹贴图）：东延 x=46、北延 z=-64 抵背景墙
+    box(26.1, 0.46, -52.5, 39.8, 1.12, 23, 0xffffff, 0, 0, 0, iceMat); // top 1.02
+    // 冰面自然雪痕/冰裂细纹（无红黄线）
+    for (let i = 0; i < 60; i++)
+      box(7 + rand() * 36, 1.028, -63 + rand() * 21,
+        0.8 + rand() * 2.6, 0.008, 0.03 + rand() * 0.05,
+        i % 3 ? 0xe8f0fa : 0x9db4d4, 0, rand() * 3, 0, lit);
     for (let i = 0; i < 26; i++) // 平台脚印
       ball(-1.5 + Math.sin(i * 0.4) * 1.6 + (i % 2 ? 0.18 : -0.18), 1.205,
         -41.2 - i * 0.42, 0.09, 0.006, 0.17, 0x8fa2c4, 0, i % 2 ? 0.15 : -0.15);
@@ -814,15 +813,26 @@ function buildVillage(host) {
       cyl(lx, 2.05, lz, 0.05, 1.9, 0.05, white, 0, 0, 0, woodMat);
       lantern(lx, 3.15, lz, 0.24);
     }
-    // 远景贴图（四边羽化）：北面整幅 + 东西侧面，与天空/地面融合
-    const farTex = new T.TextureLoader().load(window.REAL_ASSETS["river-far"],
-      () => { prev = null; });
-    const farMat = regTint(new T.MeshBasicMaterial({ map: farTex,
-      transparent: true, depthWrite: false, fog: false,
-      vertexColors: true }), 0.78);
-    put(plane, 3, 5.4, -58, 72, 12.5, 1, white, 0, 0, 0, farMat);
-    put(plane, -16, 5.0, -46.5, 34, 11.5, 1, white, 0, Math.PI / 2, 0, farMat);
-    put(plane, 26, 5.0, -46.5, 36, 11.5, 1, white, 0, -Math.PI / 2, 0, farMat);
+    // 第七轮：背景墙环绕村子一周——8 段圆柱远景（北河/东荒地/南村庄/西村边，
+    // 相邻段镜像复用），段间重叠羽化无硬线，顶部羽化融进夜空
+    // 圆柱 theta: 0=南(+z) PI/2=东(+x) PI=北(-z) 3PI/2=西(-x)
+    const farNames = ["far-east", "far-east", "river-far", "river-far",
+      "far-west", "far-west", "far-south", "far-south"]; // 段中心对准四方向
+    for (let k = 0; k < 8; k++) {
+      const tex = new T.TextureLoader().load(
+        window.REAL_ASSETS[farNames[k]],
+        () => { prev = null; });
+      tex.wrapS = T.MirroredRepeatWrapping;
+      if (k % 2) { tex.repeat.x = -1; tex.offset.x = 1; } // 镜像拼接消接缝
+      const seg = new T.Mesh(
+        new T.CylinderGeometry(50, 50, 21, 20, 1, true,
+          k * Math.PI / 4 + Math.PI / 8 - 0.045, Math.PI / 4 + 0.09),
+        regTint(new T.MeshBasicMaterial({ map: tex, side: T.BackSide,
+          transparent: true, depthWrite: false, fog: false }), 0.92));
+      seg.position.set(0, 5.0, -16);
+      seg.renderOrder = -1;
+      scene.add(seg);
+    }
   })();
   for (let entry of groups) {
     let g = new T.BufferGeometry(),
@@ -1181,8 +1191,7 @@ function buildVillage(host) {
   let dark = false,
     bob = 0,
     kick = 0,
-    low = false,
-    prev = null;
+    low = false;
   function resize() {
     prev = null;
     const w = host.clientWidth,
