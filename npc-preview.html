@@ -1,27 +1,28 @@
 <!doctype html><html lang="zh"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>重返童年过大年 · 刘奶奶</title>
+<link rel="icon" href="data:,"><title>重返童年过大年 · 刘奶奶</title>
 <style>
 body{margin:0;background:linear-gradient(#253554,#c38b85 55%,#ffecda 77%,#adbed9);font:16px sans-serif;color:white}
 canvas{display:block;touch-action:none}
 header,footer{position:fixed;left:0;right:0;text-align:center;pointer-events:none}
-header{top:4%;letter-spacing:.1em}h2{margin:6px}
-footer{bottom:5%;color:#532535}button{pointer-events:auto;border-radius:24px;padding:11px 19px;font:bold 16px sans-serif;background:#982822;color:#fff4d3;border:1px solid #ffe2a4;margin:6px}
+header{top:4%;letter-spacing:.1em}h2{margin:3px}
+footer{bottom:5%;color:#532535}button{pointer-events:auto;border-radius:24px;padding:11px 12px;font:bold 16px sans-serif;background:#982822;color:#fff4d3;border:1px solid #ffe2a4;margin:3px}
 </style>
 <header>老街 · 初一<h2>扫雪的刘奶奶</h2><span id="tip">左右拖动，绕着看</span></header>
-<footer><button id="hello">拜个年</button><button id="boom">听到炮响</button></footer>
+<footer><button id="zoom">看近景</button><button id="hello">拜个年</button><button id="boom">听到炮响</button></footer>
 <script src="dist/three.min.js"></script><script src="dist/models.js"></script>
 <script>
 const T=THREE, scene=new T.Scene(), eye=new T.PerspectiveCamera(35,1,.03,30),
 renderer=new T.WebGLRenderer({antialias:true,alpha:true}),g=MODELS.sweeper(1.6),
-sun=new T.DirectionalLight(0xffe6c6,.79);
+sun=new T.DirectionalLight(0xffe6c6,.62);
 sun.position.set(-3,5,4);
-scene.add(g,sun,new T.HemisphereLight(0xfffaff,0xc1badd,.87));
+scene.add(g,sun,new T.HemisphereLight(0xfffaff,0xc1badd,.91));
 const shadow=new T.Mesh(new T.CircleGeometry(.43,50),new T.MeshBasicMaterial({color:0x3a2a45,transparent:true,opacity:.21}));
 shadow.rotation.x=-Math.PI/2;shadow.scale.y=.64;scene.add(shadow);
 renderer.setPixelRatio(Math.min(2,devicePixelRatio));const el=renderer.domElement;document.body.appendChild(el);
 function resize(){eye.aspect=innerWidth/innerHeight;eye.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)}
 resize();onresize=resize;
+let closeUp=false;document.getElementById("zoom").onclick=e=>{closeUp=!closeUp;e.target.textContent=closeUp?"看全身":"看近景"};
 let yaw=.3,start=null,until=0,noise=false;
 el.onpointerdown=e=>{start=e.clientX;el.setPointerCapture(e.pointerId)};
 el.onpointermove=e=>{if(start!==null){yaw-=(e.clientX-start)*.012;start=e.clientX}};
@@ -30,9 +31,9 @@ function respond(n){noise=n;until=performance.now()+2700}
 document.getElementById("hello").onclick=()=>respond(false);
 document.getElementById("boom").onclick=()=>respond(true);
 function frame(t){
- const active=t<until,r=Math.max(4.78,1.75/eye.aspect);
+ const active=t<until,r=closeUp?Math.max(1.81,.82/eye.aspect):Math.max(4.78,1.75/eye.aspect);
  document.getElementById('tip').textContent=active?(noise?"哎哟，这炮仗劲儿真大。":"新年好呀！走这边，小心滑。"):"左右拖动，绕着看";
- eye.position.set(r*Math.sin(yaw),1.48,r*Math.cos(yaw));eye.lookAt(0,.89,0);
+ eye.position.set(r*Math.sin(yaw),1.48,r*Math.cos(yaw));eye.lookAt(0,closeUp?1.455:.89,0);
  g.userData.sweep(t/1000,Math.atan2(Math.sin(yaw),Math.cos(yaw)),active&&!noise,active&&noise);
  renderer.render(scene,eye);requestAnimationFrame(frame)
 }
