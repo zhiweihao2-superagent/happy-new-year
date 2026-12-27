@@ -1562,7 +1562,17 @@ scarfTailMat());
     const parked = new T.Quaternion().setFromEuler(new T.Euler(-.29,0,.14));
     let cover = 0;
     const V = T.Vector3;
-    const sleeves = rig.arms.slice(0,granny?2:1).map((rest,index)=>{
+    // Keep the occupied hand attached to its prop throughout the recoil.
+    const occupied=!!(rig.bag||rig.spark);
+    const [speed,release,nod,tilt]=({
+      "npc-a0":[3.4,1.85,0,0],
+      "npc-a1":[5,2.3,.29,.06],
+      "npc-a2":[6,1.6,.38,.34],
+      "npc-b0":[4.8,1.9,.26,.28],
+      "npc-b1":[3.6,1.4,.36,-.09],
+      "npc-b2":[4.6,2.1,.24,-.14]
+    })[role];
+    const sleeves = rig.arms.slice(0,occupied?1:2).map((rest,index)=>{
       const side = index ? 1 : -1;
       const fabric = rest.children[0].material;
       const raised = new T.Group();
@@ -1579,14 +1589,21 @@ scarfTailMat());
         part.scale.y=a.distanceTo(b);
         part.quaternion.setFromUnitVectors(up,dir.subVectors(a,b).normalize());
       }
-      return function(p,wave){
+      return function(p,wave,shield=0){
         raised.visible=p>0;
         rest.visible=!raised.visible;
         if(!raised.visible)return;
         rest.updateMatrix();
         const shoulder=rest.position;
         wrist.set(.02*side,-.578,index ? .085 : .06).applyMatrix4(rest.matrix);
-        if(!granny)target.set(-.34+.09*wave,1.43,.31);
+        if(!granny){
+          target.set(-.34+.09*wave,1.43,.31);
+          if(shield){
+            // Follow the ear even as the head ducks and tilts.
+            dir.set(side*(rig.spark ? .177 : .153),-.028,occupied ? .052 : .018).applyMatrix4(head.matrix);
+            target.lerp(dir,shield);
+          }
+        }
         else target.set(side*.154,1.425,-.008);
         wrist.lerp(target,p);
         const arc=Math.sin(p*Math.PI);
@@ -1595,7 +1612,7 @@ scarfTailMat());
         dir.subVectors(wrist,shoulder);
         const d=dir.length();
         dir.normalize();
-        if(!granny)bend.set(-.8,-1,0);
+        if(!granny)bend.set(side*(.8+.27*shield),-1+.6*shield,1.05*shield);
         else bend.set(side*.54,-.75,.68);
         bend.addScaledVector(dir,-bend.dot(dir)).normalize();
         elbow.lerpVectors(shoulder,wrist,.5).addScaledVector(bend,Math.sqrt(Math.max(0,.29*.29-d*d*.25)));
@@ -1610,9 +1627,9 @@ scarfTailMat());
     rig.sweep=function(t,look,talk,startled){
       var dt=Math.min(.1,t-last);last=t;
       attention+=((talk||startled?1:0)-attention)*(1-Math.exp(-6*dt));
-      cover=Math.max(0,Math.min(1,cover+dt*(startled ? 3.4 : -1.85)));
+      cover=Math.max(0,Math.min(1,cover+dt*(startled ? speed : -release)));
       const pose=cover*cover*(3-2*cover);
-      if(!granny)cover=0;
+
       phase+=dt*2.8*(1-attention)*(1-pose);
       var swing=Math.sin(phase);
       rig.tick(t);
@@ -1625,23 +1642,28 @@ scarfTailMat());
       arm.rotation.x=-.52-.09*Math.cos(phase);
       arm.rotation.z=.06+.19*swing;
       if(!granny){
-        const wave=Math.sin(t*5),alarm=startled?attention:0;
+        const wave=Math.sin(t*5),alarm=pose;
         greeting=Math.max(0,Math.min(1,greeting+dt*(talk&&!startled?3.7:-3)));
-        head.rotation.x=.055*Math.sin(t*2)+alarm*.22;
-        rig.arms[0].rotation.x=-.15-alarm*1.24;
+        head.rotation.x=.055*Math.sin(t*2)*(1-alarm)+alarm*nod;
+        head.rotation.z=tilt*alarm;
+        head.position.y-=.008*alarm;
+        head.updateMatrix();
+        rig.arms[0].rotation.x=-.15;
         rig.arms[0].rotation.z=-.12;
-        sleeves[0](greeting,wave);
-        arm.rotation.x=-.19-alarm*.87;
+        const lift=greeting+(1-greeting)*alarm;
+        sleeves[0](lift,wave,lift?alarm/lift:0);
+        arm.rotation.x=-.19;
         arm.rotation.z=.14;
         if(role==="npc-a1")arm.rotation.x-=.89+.19*Math.sin(t*2);
         if(role==="npc-b1")arm.rotation.x-=.52+.1*wave;
         if(role==="npc-b2")arm.rotation.x-=.43+.39*Math.sin(t*1.42);
         if(rig.spark){
-          arm.rotation.x=-1.82-.33*wave;
-          arm.rotation.z=.35+.31*Math.cos(t*5);
+          arm.rotation.x=(-1.82-.33*wave)*(1-alarm)-.58*alarm;
+          arm.rotation.z=(.35+.31*Math.cos(t*5))*(1-alarm)+.91*alarm;
           rig.spark.rotation.z=t*13;rig.spark.scale.setScalar(.83+.29*Math.sin(t*27));
         }
-        if(rig.bag){arm.rotation.z=.42;rig.bag.rotation.x=-arm.rotation.x;rig.bag.rotation.z=-.42+.08*Math.sin(t*3)}
+        if(!occupied)sleeves[1](alarm,wave,1);
+        if(rig.bag){arm.rotation.x-=.29*alarm;arm.rotation.z=.42+.12*alarm;rig.bag.rotation.x=-arm.rotation.x;rig.bag.rotation.z=-arm.rotation.z+.08*Math.sin(t*3)}
         return;
       }
       arm.updateMatrix();
