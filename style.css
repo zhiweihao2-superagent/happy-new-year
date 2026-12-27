@@ -749,3 +749,14 @@ nav button{min-height:44px}
 #veil.bg-in-zhou{background-position:50% center}
 #veil.bg-in-family0{background-position:65% center}
 #veil.bg-in-family1{background-position:78% center}
+
+/* 第五轮对话式底部：只留摇杆/主操作/说话/鞭炮入口，道具栏点开才展开 */
+#nav{display:none!important}
+#pad,#action{bottom:calc(26px + env(safe-area-inset-bottom))}
+#setDown{bottom:calc(112px + env(safe-area-inset-bottom))}
+#bar{bottom:calc(118px + env(safe-area-inset-bottom));z-index:7}
+#talk{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(30px + env(safe-area-inset-bottom));min-height:48px;padding:10px 22px;border-radius:26px;background:#fff6dfe8;color:#6b2a1c;border:2px solid #d69c51;font-size:16px;font-weight:700;box-shadow:0 5px 18px #00000055;z-index:6;white-space:nowrap}
+#barToggle{position:absolute;right:5%;bottom:calc(112px + env(safe-area-inset-bottom));min-height:44px;padding:9px 16px;border-radius:24px;background:#361b19e8;color:#ffdfa1;border:1px solid #d79353;font-size:14px;font-weight:650;z-index:6;white-space:nowrap}
+#door{bottom:calc(150px + env(safe-area-inset-bottom))}
+#charge{bottom:calc(196px + env(safe-area-inset-bottom))}
+@media (max-height:660px){#door{bottom:calc(132px + env(safe-area-inset-bottom))}#charge{bottom:calc(176px + env(safe-area-inset-bottom))}#bar{bottom:calc(104px + env(safe-area-inset-bottom))}}

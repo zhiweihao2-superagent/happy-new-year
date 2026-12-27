@@ -22,7 +22,15 @@ function festivalFX(canvas) {
     wrockets = [],
     wpaper = [],
     active = null,
-    max = 720;
+    max = 420,
+    budget = 1, // 粒子预算自适应（DeepSeek 片段审查适配）
+    peak = 0;
+  function adaptBudget(dtMs) {
+    if (dtMs > 26) budget = Math.max(0.35, budget * 0.85);
+    else if (dtMs < 15) budget = Math.min(1, budget + 0.05);
+    return budget;
+  }
+  const emit = (n) => Math.max(2, Math.round(n * budget));
   const gold = "#ffb33f",
     ice = "#bcefff",
     colors = ["#ff4562", gold, "#30f7c1", "#bd80ff", ice, "#ff85b3"];
@@ -121,7 +129,7 @@ function festivalFX(canvas) {
   function sparkW(o, vx, vy, vz, color, life, g, size) {
     if (wparticles.length >= max) return;
     wparticles.push({ x: o[0], y: o[1], z: o[2], vx, vy, vz, color,
-      life, ttl: life, g, size: size || 0.012 });
+      life, ttl: life, g, size: size || 0.012, floor: o[1] - 0.32 });
   }
   function hazeW(o, n) {
     for (let i = 0; i < n; i++)
@@ -135,12 +143,13 @@ function festivalFX(canvas) {
   }
   function burstW(o, col, n, shape) {
     let big = n >= 60;
+    n = emit(n);
     boom(big);
     flashW(o, col, big ? 2 : 0.65);
-    hazeW(o, big ? 5 : 2);
-    if (o[1] < 1.2) {
-      hazeW(o, 6);
-      for (let j = 0; j < 18 && wpaper.length < 150; j++)
+    hazeW(o, big ? 3 : 1);
+    if (o[1] < 2.4) {
+      hazeW(o, 3);
+      for (let j = 0; j < emit(10) && wpaper.length < 70; j++)
         wpaper.push({ x: o[0], y: o[1], z: o[2],
           vx: R() * 3.4 - 1.7, vy: 1 + R() * 2.6, vz: R() * 3.4 - 1.7,
           age: 0, floor: Math.max(0.02, o[1] - 0.3) + R() * 0.05,
@@ -179,12 +188,13 @@ function festivalFX(canvas) {
   const paper = [];
   function burst(x, y, col, n, shape) {
     let big = n >= 60;
+    n = emit(n);
     boom(big);
     flash(x, y, col, big ? 2 : 0.65);
-    haze(x, y, big ? 5 : 2);
+    haze(x, y, big ? 3 : 1);
     if (y > h * 0.48) {
-      haze(x, y, 6);
-      for (let j = 0; j < 18 && paper.length < 150; j++)
+      haze(x, y, 3);
+      for (let j = 0; j < emit(10) && paper.length < 70; j++)
         paper.push({
           x,
           y,
@@ -255,7 +265,7 @@ function festivalFX(canvas) {
     if (i === 1) { // 仙女棒插雪地：棒尖绕锚点转
       let a = at(Math.cos(t * 4) * 0.32, 0.42 + Math.sin(t * 4) * 0.09,
         Math.sin(t * 4) * 0.32);
-      for (let j = 0; j < dt * 200; j++) {
+      for (let j = 0; j < dt * 200 * budget; j++) {
         let th = R() * tau, ph = R() * Math.PI;
         sprayW(a, Math.sin(ph) * Math.cos(th) * (0.5 + R()),
           Math.cos(ph) * (0.5 + R()), Math.sin(ph) * Math.sin(th) * (0.5 + R()),
@@ -274,7 +284,7 @@ function festivalFX(canvas) {
             Math.cos(t * 3.1) * 0.5);
       let q = proj(a[0], a[1], a[2]);
       if (q && q.visible) glow(q.x, q.y, 0.14 * q.s, gold, 1);
-      for (let j = 0; j < dt * 155; j++) {
+      for (let j = 0; j < dt * 155 * budget; j++) {
         let th = R() * tau;
         sprayW(a, Math.cos(th) * (0.7 + R()), R() * 1.2,
           Math.sin(th) * (0.7 + R()), i === 2 ? gold : colors[3], 0.43);
@@ -291,14 +301,14 @@ function festivalFX(canvas) {
     }
     if (i === 6 && ready && t < 5.4) {
       let a = at(Math.sin(t * 16) * 0.14, 0.55 - t * 0.05, 0);
-      burstW(a, colors[0], 10);
-      for (let j = 0; j < 4; j++)
+      burstW(a, colors[0], 6);
+      for (let j = 0; j < 2; j++)
         sparkW(a, R() * 2.2 - 1.1, R() * 1.8, R() * 2.2 - 1.1,
           "#c72012", 1.3, 3.2, 0.02);
       once(t < 1.9 ? 0.19 : t < 3.7 ? 0.115 : 0.064);
     }
     if ((i === 7 || i === 8) && t < 4.75) {
-      for (let j = 0; j < dt * 230; j++) {
+      for (let j = 0; j < dt * 230 * budget; j++) {
         let k = Math.floor(R() * 7);
         let spread = i === 7 ? (R() - 0.5) * 0.5 : (k - 3) * 0.3 + R() * 0.05;
         let v = 3.4 + R() * 3.6;
@@ -357,7 +367,7 @@ function festivalFX(canvas) {
           once(0.76);
         }
         if (t >= 5 && t < 9) {
-          for (let j = 0; j < dt * 70; j++) {
+          for (let j = 0; j < dt * 40 * budget; j++) {
             let p = s.targets[Math.floor(R() * s.targets.length)];
             let lx = (p[0] - 0.5) * 7.6;
             sparkW([center[0] + right[0] * lx, center[1] + (0.5 - p[1]) * 4.3,
@@ -399,7 +409,7 @@ function festivalFX(canvas) {
         c.lineTo(a, b);
         c.stroke();
       }
-      for (let j = 0; j < dt * 200; j++)
+      for (let j = 0; j < dt * 200 * budget; j++)
         spray(a, b, R() * tau, 40 + R() * 145, gold, 0.28 + R() * 0.28);
       glow(a, b, 26, gold, 1);
       glow(a, b, 11, "#ffffff", 1);
@@ -418,7 +428,7 @@ function festivalFX(canvas) {
           ? y - h * 0.155 * t + Math.sin(t * 10) * 18
           : y + Math.sin(t * 7) * 19;
       glow(a, b, 22, gold, 1);
-      for (let j = 0; j < dt * 155; j++)
+      for (let j = 0; j < dt * 155 * budget; j++)
         spray(
           a,
           b,
@@ -448,13 +458,13 @@ function festivalFX(canvas) {
     if (i === 6 && ready && t < 5.4) {
       let a = x + Math.sin(t * 16) * 20,
         b = y - 50 + t * 11;
-      burst(a, b, colors[0], 10);
-      for (let j = 0; j < 4; j++)
+      burst(a, b, colors[0], 6);
+      for (let j = 0; j < 2; j++)
         spark(a, b, R() * 310 - 155, -R() * 240, "#c72012", 1.3, 365, 4);
       once(t < 1.9 ? 0.19 : t < 3.7 ? 0.115 : 0.064);
     }
     if ((i === 7 || i === 8) && t < 4.75) {
-      for (let j = 0; j < dt * 230; j++) {
+      for (let j = 0; j < dt * 230 * budget; j++) {
         let k = Math.floor(R() * 7),
           angle =
             -Math.PI * 0.5 +
@@ -534,7 +544,7 @@ function festivalFX(canvas) {
           once(0.76);
         }
         if (t >= 5 && t < 9) {
-          for (let j = 0; j < dt * 70; j++) {
+          for (let j = 0; j < dt * 40 * budget; j++) {
             let p = s.targets[Math.floor(R() * s.targets.length)];
             spark(
               0.5 * w + (p[0] - 0.5) * u * 0.91,
@@ -552,6 +562,10 @@ function festivalFX(canvas) {
     }
   }
   function tick(dt, flakes) {
+    adaptBudget(dt * 1000);
+    const total = particles.length + wparticles.length + paper.length +
+      wpaper.length + puffs.length + wpuffs.length;
+    if (total > peak) peak = total;
     time += dt;
     c.clearRect(0, 0, w, h);
     if (flakes) {
@@ -619,7 +633,7 @@ function festivalFX(canvas) {
         x = r.x + (r.endX - r.x) * a,
         y = r.y + (r.endY - r.y) * (1 - Math.pow(1 - a, 1.55));
       glow(x, y, 19, r.col, 1);
-      for (let j = 0; j < dt * 140; j++)
+      for (let j = 0; j < dt * 80 * budget; j++)
         spark(x + R() * 5, y, R() * 44 - 22, R() * 64, gold, 0.4, 85, 2);
       if (a === 1) {
         rockets.splice(i, 1);
@@ -664,7 +678,7 @@ function festivalFX(canvas) {
       c.moveTo(p.x, p.y);
       c.lineTo(p.x - p.vx * 0.062, p.y - p.vy * 0.062);
       c.stroke();
-      glow(p.x, p.y, p.size * 4, p.color, 0.6 * fade);
+      if (i % 3 === 0) glow(p.x, p.y, p.size * 4, p.color, 0.6 * fade);
       c.fillStyle = "#fff6c7";
       c.fillRect(p.x - 1, p.y - 1, 1.8, 1.8);
     }
@@ -707,7 +721,7 @@ function festivalFX(canvas) {
         z = r.z + (r.ez - r.z) * a;
       let q = proj(x, y, z);
       if (q && q.visible) glow(q.x, q.y, 0.14 * q.s, r.col, 1);
-      for (let j = 0; j < dt * 140; j++)
+      for (let j = 0; j < dt * 80 * budget; j++)
         sparkW([x, y, z], R() * 0.3 - 0.15, -0.4 - R() * 0.5,
           R() * 0.3 - 0.15, gold, 0.4, 0.6, 0.012);
       if (a === 1) {
@@ -750,7 +764,7 @@ function festivalFX(canvas) {
       p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
       p.vy = p.vy * drag - p.g * dt;
       p.vx *= drag; p.vz *= drag;
-      if (p.y < 0.02) { p.y = 0.02; p.vy = Math.abs(p.vy) * 0.35; }
+      if (p.y < p.floor) { p.y = p.floor; p.vy = Math.abs(p.vy) * 0.35; }
       let a = proj(ox, oy, oz), b = proj(p.x, p.y, p.z);
       if (!a || !b || !a.visible || !b.visible) continue;
       let fade = Math.min(1, p.life * 3);
@@ -761,7 +775,7 @@ function festivalFX(canvas) {
       c.moveTo(b.x, b.y);
       c.lineTo(a.x, a.y);
       c.stroke();
-      glow(b.x, b.y, p.size * 4 * b.s, p.color, 0.6 * fade);
+      if (i % 3 === 0) glow(b.x, b.y, p.size * 4 * b.s, p.color, 0.6 * fade);
       c.fillStyle = "#fff6c7";
       c.fillRect(b.x - 1, b.y - 1, 1.8, 1.8);
     }
@@ -787,7 +801,13 @@ function festivalFX(canvas) {
     play,
     stop,
     low() {
-      max = 310;
+      max = 240;
+      budget = Math.min(budget, 0.55);
+    },
+    stats() {
+      return { peak, budget: Math.round(budget * 100) / 100,
+        current: particles.length + wparticles.length + paper.length +
+          wpaper.length };
     },
     sound(on) {
       sound = on;
