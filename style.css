@@ -675,7 +675,6 @@ nav:before {
 /* 第一批对标：底部道具栏 / 年味簿 / 暂停 / 蓄力（尺寸：390×844 基准，兼容 320×568、430×932） */
 header{left:66px}
 #pause{position:absolute;left:14px;top:calc(14px + env(safe-area-inset-top));width:44px;height:44px;border-radius:50%;border:1px solid #ffe5a771;background:#261729c9;color:#ffedbf;font-size:17px;box-shadow:0 2px 7px #21132627}
-#stamps{position:absolute;right:14px;top:calc(66px + env(safe-area-inset-top));min-height:40px;padding:0 13px;border-radius:22px;border:1px solid #ffe5a771;background:#261729c9;color:#ffe1a0;font-size:14px;font-weight:700;box-shadow:0 2px 7px #21132627}
 #tip{top:calc(114px + env(safe-area-inset-top));max-width:94%}
 nav{padding:7px 0 calc(5px + env(safe-area-inset-bottom))}
 nav svg{height:22px;width:22px;margin-bottom:2px}
@@ -718,7 +717,6 @@ nav button{min-height:44px}
 @media (max-width:340px){
   header{left:62px;right:62px}
   header button{padding:0 8px;font-size:13px}
-  #stamps{font-size:13px;padding:0 10px}
   #action{min-width:84px;padding:14px 16px}
 }
 
@@ -787,8 +785,7 @@ nav button{min-height:44px}
 
 /* 年味手册 */
 #outingArt{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-#nyBook,#nyTouch,#nyCancel,#nyClock{position:absolute;border:1px solid #ffc56788;border-radius:24px;background:#451e26e8;color:#ffebbf;padding:9px 14px;font-size:14px}
-#nyBook{left:14px;top:calc(66px + env(safe-area-inset-top));background:#932f1cea}
+#nyTouch,#nyCancel,#nyClock{position:absolute;border:1px solid #ffc56788;border-radius:24px;background:#451e26e8;color:#ffebbf;padding:9px 14px;font-size:14px}
 #nyTouch,#nyClock{left:50%;transform:translateX(-50%);white-space:nowrap}
 #nyTouch{bottom:calc(184px + env(safe-area-inset-bottom));background:#922715ed;min-height:42px}
 #nyCancel{right:12px;bottom:calc(184px + env(safe-area-inset-bottom))}
@@ -824,32 +821,28 @@ nav button{min-height:44px}
 #sheet .tiles .lit{background:#ad3528;color:#ffde84}
 #sheet .tiles span{background:#19332c;color:#70ad84}
 
-/* Compact two-row HUD, leaving the middle of the scene clear. */
+/* Compact single-row HUD, leaving the middle of the scene clear. */
 #game{--safeT:0px;--safeB:0px;--safeT:env(safe-area-inset-top,0px);--safeB:env(safe-area-inset-bottom,0px);--ink:rgba(39,23,32,.86);--line:1px solid #ffdfa969}
-#hud header,#game #pause,#game #sound{top:calc(10px + var(--safeT))}
-#hud header{left:60px;right:60px}
-#game #pause,#game #sound{width:44px;height:44px;padding:0}
-#game #pause,#game #nyBook{left:10px}
-#game #sound,#game #bagBtn{right:10px}
-#hud header button,#game #pause,#game #sound,#game #nyBook,#game #stamps,#game #bagBtn{
-  border:var(--line);background:var(--ink);min-height:44px;color:#ffedcd;
-  box-shadow:0 2px 6px #26131c30,inset 0 1px #fff1;border-radius:17px;
+#hud header,#game #pause,#game #sound{
+  top:calc(10px + var(--safeT));height:46px;min-height:46px;
+  background:var(--ink);border:var(--line);border-radius:23px;box-shadow:0 2px 6px #26131c30;
 }
-#hud header button{font-size:14px;padding:0 11px;letter-spacing:0}
-#hud #money{color:#ffe097}
-#game #nyBook,#game #stamps,#game #bagBtn{
-  top:calc(60px + var(--safeT));font-size:13px;line-height:1;padding:0 10px;
-  white-space:nowrap;font-weight:600;min-height:44px
-}
-#game #nyBook{background:linear-gradient(#a53728,#862515)}
-#game #stamps{left:50%;transform:translateX(-50%);right:auto;width:max-content}
+#hud header{left:12px;right:auto;align-items:center;max-width:calc(100% - 84px)}
+#hud header button{padding:0 13px;min-height:44px;background:none;border:0;box-shadow:none;letter-spacing:0;color:#fff0d1;white-space:nowrap}
+#hud #money{color:#ffdc90;position:relative}
+#hud #money:before{content:"";position:absolute;left:0;height:18px;border-left:1px solid #ffe1b251}
+#game #pause,#game #sound{left:auto;right:12px;width:46px;padding:0;color:#ffe4b6;font-size:20px}
+#game #bagBtn{top:auto;right:auto;left:26px;bottom:calc(143px + var(--safeB));height:44px;padding:0 14px;font-size:14px;background:var(--ink);border:var(--line)}
+.quickMenu{display:grid;grid-template-columns:1fr 1fr;grid-gap:9px;margin:16px 0 10px}
+#sheet .quickMenu button{margin:0;padding:14px 4px;font-size:15px;min-height:76px;width:100%}
+.quickMenu svg{display:block;width:24px;height:24px;margin:0 auto 7px;color:#a73721}
 #hud button svg{width:18px;height:18px;color:#ffce82;vertical-align:middle;margin-right:5px}
-#game #nyGuide,#game #tip,#game #speech,#game #toast{top:calc(114px + var(--safeT));max-width:91%;line-height:1.5}
+#game #nyGuide,#game #tip,#game #speech,#game #toast{top:calc(68px + var(--safeT));max-width:91%;line-height:1.5}
 #game #nyGuide{background:linear-gradient(115deg,#501f20f5,#391c21ed);border:1px solid #eeb875bd;color:#fff1d1;padding:9px 17px;font-size:15px;min-height:44px;border-radius:15px}
 #nyGuide span{font-size:13px;color:#ffda96;font-weight:500}
 #game #nyGuide:not(:disabled){border-left:4px solid #ffbb5d}
-#game.guided #toast,#game.guided #speech{top:calc(184px + var(--safeT))}
-#game #nyClock{top:calc(122px + var(--safeT))}
+#game.guided #toast,#game.guided #speech{top:calc(138px + var(--safeT))}
+#game #nyClock{top:calc(70px + var(--safeT))}
 #game #pad{left:16px;bottom:calc(25px + var(--safeB));background:#27152266;border:1px solid #fff0ca88;box-shadow:inset 0 0 0 6px #fff2}
 #pad div{top:50%;left:50%;margin:-23px;background:radial-gradient(circle at 38% 28%,#fff2cfed,#dcb981ce)}
 #pad:before{left:50%;transform:translateX(-50%);color:#ffeed1}
@@ -874,34 +867,17 @@ nav button{min-height:44px}
 #game button:not(:disabled):active{filter:brightness(1.17)}
 @media(max-width:370px){
   #hud header button{font-size:12px;padding:0 7px}
-  #game #nyBook,#game #bagBtn,#game #stamps{font-size:12px;padding:0 7px}
-  #game #stamps svg,#game #talk svg{display:none}
+  #game #talk svg{display:none}
   #game #pad{left:9px;width:92px;height:92px}
   #game #action{right:9px;font-size:14px;min-width:90px;padding:0 10px}
   #game #talk{padding:0 13px}
   #game #nyGuide{font-size:14px;padding:7px 11px}
 }
+@media(max-width:370px){
+  #game #bagBtn{left:14px;bottom:calc(127px + var(--safeB));padding:0 11px}
+}
 @media(max-height:520px) and (orientation:landscape){
-  #hud header{width:230px}
-  #game #nyBook,#game #bagBtn,#game #stamps{top:calc(10px + var(--safeT));left:auto;right:60px}
-  #game #nyBook{right:300px}
-  #game #stamps{right:174px;transform:none}
-  #game #nyGuide,#game #toast,#game #speech,#game #tip{top:calc(59px + var(--safeT))}
-  #game.guided #toast,#game.guided #speech{top:calc(126px + var(--safeT))}
   #game #veil.inside #sheet{max-height:84%}
-}
-@media(max-height:520px) and (orientation:landscape) and (max-width:740px){
-  #hud header{width:calc(100% - 390px);max-width:236px}
-  #hud header button,#game #nyBook,#game #stamps,#game #bagBtn{font-size:12px;padding:0 8px}
-  #game #nyBook{right:248px}
-  #game #stamps{right:154px}
-  #game #nyBook svg,#game #stamps svg,#game #bagBtn svg,#hud header button svg{display:none}
-}
-@media(max-height:520px) and (orientation:landscape) and (max-width:560px){
-  #hud header{width:calc(100% - 120px)}
-  #game #nyBook,#game #stamps,#game #bagBtn{top:calc(59px + var(--safeT))}
-  #game #nyBook{left:10px;right:auto}
-  #game #stamps{left:50%;right:auto;transform:translateX(-50%)}
-  #game #bagBtn{right:10px}
-  #game #nyGuide,#game #tip{top:calc(108px + var(--safeT))}
+  #game #bagBtn{left:20px}
+  #game #nyGuide{max-width:55%}
 }
