@@ -37,7 +37,7 @@ with sync_playwright() as p:
     shot('home-day-props-dangle')
 
     # 商店旧图
-    page.tap('#buyBtn'); page.wait_for_timeout(700)
+    page.evaluate("window.__ny.cmd('shop')"); page.wait_for_timeout(700)
     bg = page.evaluate("""()=>getComputedStyle(
       document.querySelector('.grid .item')).backgroundImage""")
     assert 'items.webp' in bg, bg

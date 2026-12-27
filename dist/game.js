@@ -298,7 +298,7 @@
     if (world) world.room(roomId);
     $("hud").style.visibility = roomId >= 0 || bg ? "hidden" : "";
     $("veil").hidden = false;
-    for (const id of ["pad", "talk", "buyBtn", "bagBtn", "action", "setDown"])
+    for (const id of ["pad", "talk", "buyBtn", "bagBtn", "action", "setDown", "igniteBtn", "crosshair"])
       $(id).hidden = true; // 面板打开时底部入口不压面板
     $("sheet").innerHTML =
       make("close", "×", "close") + "<h2>" + title + "</h2>" + body;
@@ -338,20 +338,26 @@
                 : "按住点火"
         : "挑鞭炮";
     const sheetOpen = !$("veil").hidden;
-    $("setDown").hidden = blocked || sheetOpen || !throwable(s.sel) || !quantity(s.sel);
-    $("action").hidden = blocked || sheetOpen;
+    const busy = blocked && !burning; // 燃放中仍可走动/摆下一排/点火
+    $("setDown").hidden = busy || sheetOpen ||
+      !(throwable(s.sel) || (large(s.sel) && s.sel !== 11)) || !quantity(s.sel);
+    $("setDown").textContent = "摆地上";
+    $("action").hidden = busy || sheetOpen;
     $("pad").hidden = !world || sheetOpen;
     $("nav").hidden = true;
-    $("talk").hidden = blocked || sheetOpen;
-    $("buyBtn").hidden = blocked || sheetOpen;
-    $("bagBtn").hidden = (blocked && !burning) || sheetOpen;
-    $("bagBtn").textContent = "🎒 背包 · " + names[s.sel];
-    $("pause").hidden = blocked;
-    $("stamps").hidden = blocked;
+    $("talk").hidden = busy || sheetOpen;
+    $("buyBtn").hidden = true; // 第十轮底部减负：买鞭炮走说话/背包/鞭炮摊
+    $("bagBtn").hidden = busy || sheetOpen;
+    $("bagBtn").textContent = "🎒 " + names[s.sel];
+    $("pause").hidden = busy;
+    $("stamps").hidden = busy;
     $("stamps").textContent = "❄ 年味簿 " + stampCount() + "/" + stampDefs.length;
-    $("tags").hidden = blocked || gun;
-    $("tip").hidden = blocked;
-    $("tip").textContent = gun
+    $("tags").hidden = busy || gun;
+    $("tip").hidden = busy;
+    const unlit = floorItems.filter((o) => o.state === "placed").length;
+    $("tip").textContent = unlit
+      ? "已摆 " + unlit + " 个 · 自由转视角，准星对准鞭炮点「点火」，挨个点"
+      : gun
       ? "拖动准星 · 按住连发"
       : quantity(s.sel)
         ? names[s.sel] +
@@ -481,6 +487,7 @@
     scene = place;
     placed = "";
     floorItem = null;
+    floorItems = []; burnQueue = []; burnActive = false; targetedId = null;
     if (world) { world.clearPlaced(); world.clearAim(); world.clearFlying(); }
     fx.stop();
     resetMove();
@@ -497,13 +504,17 @@
   }
   let currentDoor = null,
     speechUntil = 0;
+  // 第十轮：地上鞭炮队列（摆一排挨个点火）+ 商店上下文（小卖铺/鞭炮摊）
+  let floorItems = [], floorSeq = 0, targetedId = null,
+    burnQueue = [], burnActive = false, shopKind = "shop";
   function enterHouse(d) {
     if (!d || blocked) return;
     greetedThisVisit = false; currentHost = d.host || null;
     fx.play("", 0.22, 0.08, 300, 520);
     if (d.kind === "family0") return family(0);
     if (d.kind === "family1") return family(1);
-    if (d.kind === "shop") return grid(true);
+    if (d.kind === "shop") return grid(true, "shop");
+    if (d.kind === "stall") return grid(true, "stall");
     if (d.kind === "cafe") return cafeSheet();
     if (d.kind === "own")
       return open(
@@ -566,6 +577,7 @@
         (door ? make("enter", "推门进屋", "red") : "") +
         make("visit", "串门拜年") +
         make("shop", "去小卖铺") +
+        make("stallGo", "去鞭炮摊挑炮") +
         make("bag", "翻翻背包") +
         make("home", "回自家院子") +
         make("street", "逛村街") +
@@ -659,7 +671,9 @@
         make("close", "继续玩", "mini"),
     );
   }
-  function grid(shop) {
+  function grid(shop, kind) {
+    if (shop) shopKind = kind || "shop";
+    const stallShop = shop && shopKind === "stall";
     let list = "";
     names.forEach((n, i) => {
       if (shop || quantity(i))
@@ -670,9 +684,12 @@
         );
     });
     open(
-      shop ? "小卖铺" : "我的背包",
+      stallShop ? "鞭炮摊 · 老周" : shop ? "小卖铺" : "我的背包",
       small(
-        shop
+        stallShop
+          ? "「随便挑，摊上十二样都有，价钱跟小卖铺一样。」压岁钱还剩 " +
+            s.money + " 元"
+          : shop
           ? "压岁钱还剩 " + s.money + " 元 · 点商品看详情"
           : "点选一件，直接拿在手里",
       ) +
@@ -680,8 +697,10 @@
           ? '<div class="grid">' + list + "</div>"
           : note("背包空了，去小卖铺看看吧。")) +
         (shop
-          ? make("bag", "打开背包", "mini") + make("close", "出门回村街", "mini")
-          : make("shop", "逛小卖铺", "red")) +
+          ? make("bag", "打开背包", "mini") +
+            make("close", stallShop ? "离开摊子" : "出门回村街", "mini")
+          : make("shop", "逛小卖铺", "red") +
+            make("stall", "去鞭炮摊", "mini")) +
         (replay && !shop ? make("replay", "回看上次祝福", "mini") : ""),
       shop ? 2 : undefined,
       shop ? "shop" : undefined,
@@ -710,7 +729,7 @@
             (buy && rest >= 0 ? " · 买后剩 " + rest + " 元" : ""),
         ) +
         action +
-        make(buy ? "shop" : "bag", "返回", "mini"),
+        make(buy ? shopKind : "bag", "返回", "mini"),
       buy ? 2 : undefined,
       buy ? "shop" : undefined,
     );
@@ -874,10 +893,13 @@
   let gear = null;
   const throwable = (i) => [2, 3, 4].includes(i);
   $("setDown").onclick = () => {
-    if (blocked || !throwable(s.sel)) return;
-    if (scene !== "night") go("night");
-    beginMotion(s.sel, null, true);
+    if ((blocked && !burning) ||
+      !(throwable(s.sel) || (large(s.sel) && s.sel !== 11)) ||
+      !quantity(s.sel)) return;
+    if (scene === "street") go("night");
+    beginMotion(s.sel, null, true); // 摆地上不点火，可摆一排
   };
+  $("igniteBtn").onclick = () => igniteTarget();
   // 世界锚点：放下的/投掷落地的鞭炮钉在世界坐标，放在哪里就在哪里
   function forwardVec() {
     return world
@@ -934,8 +956,37 @@
       floorItem = { anchor: anchor, i: i };
     }
   }
+  function placeFloor(i, anchor) {
+    if (!anchor || !use(i)) return null; // 摆下即扣库存，点火不再扣
+    const obj = { id: "f" + (++floorSeq), i: i, anchor: anchor,
+      state: "placed", fuseAt: 0 };
+    floorItems.push(obj);
+    if (world) world.placeItem(i, anchor.x, anchor.y, anchor.z, obj.id);
+    toast(names[i] + "摆好了 · 再摆一个，或转视角准星对准它点火");
+    refresh();
+    return obj;
+  }
+  function igniteTarget() {
+    const obj = floorItems.find((o) => o.id === targetedId &&
+      o.state === "placed");
+    if (!obj) return false;
+    obj.state = "lit";
+    obj.fuseAt = now + 0.9; // 每根引线各自计时
+    if (world) world.setPlacedLit(obj.id, true);
+    fx.play("crack", 0.12, 0.06);
+    toast(names[obj.i] + "引线点着了，快退开！");
+    refresh();
+    return true;
+  }
+  function burnFloor(obj) {
+    if (burnActive) { burnQueue.push(obj); return; }
+    burnActive = true;
+    obj.state = "burning";
+    floorItem = obj;
+    burn(obj.i, null, true, obj); // 已扣库存，free 燃放
+  }
   function beginMotion(i, points, putDown = false, power) {
-    if (blocked || !quantity(i)) return;
+    if ((blocked && !burning) || !quantity(i)) return;
     const fixed = putDown || !!placed || large(i);
     blocked = true;
     close();
@@ -1179,20 +1230,8 @@
         line(ex, ey - j * 7 * U, ex + Math.sin(now * 3 + j * 2) * 6 * U,
           ey - (j + 1) * 8 * U, 1.4, "#ffffff55");
     }
-    if (floorItem && !motion) {
+    if (floorItem && !motion && !quantity(i)) {
       drawLeftIncense();
-      if (!floorItem.anchor) {
-        // 插画降级模式才用屏幕坐标绘制
-        oval(
-          floorItem.x * W,
-          floorItem.y * H + 12 * U,
-          36 * U,
-          6 * U,
-          "#24152166",
-        );
-        device(floorItem.x * W, floorItem.y * H, 0.66);
-      }
-      // 有世界锚点时鞭炮是 3D 模型，钉在原地，不跟视角移动
       return;
     }
     if (!m && blocked && !sparkler) {
@@ -1246,10 +1285,17 @@
       if (m.stage === "lower") {
         glove(x + k((t - 0.55) * 4) * W, y, false, () => {});
         if (t > 0.8) {
-          m.stage = "wait";
-          dropAt(i, m.anchor);
-          $("action").hidden = false;
-          $("action").textContent = "划火柴";
+          if (placed) { // 砖台/雪人站位：旧流程划火柴
+            m.stage = "wait";
+            dropAt(i, m.anchor);
+            $("action").hidden = false;
+            $("action").textContent = "划火柴";
+          } else { // 第十轮：摆地上不点火，自由视角挨个点
+            const anchor = m.anchor;
+            motion = null;
+            blocked = burnActive;
+            placeFloor(i, anchor);
+          }
         }
       }
     } else if (m && m.stage === "throw") {
@@ -1394,7 +1440,7 @@
     }
     return false;
   }
-  function burn(i, points, free = false) {
+  function burn(i, points, free = false, floorObj = null) {
     if (blocked || (!free && !use(i))) return;
     let origin = placed ? locate(placed) : null,
       station = placed;
@@ -1477,10 +1523,17 @@
       origin.y,
       points,
       () => {
-        blocked = false;
-        burning = false;
-        floorItem = null;
-        if (world) world.clearPlaced();
+        if (floorObj) {
+          floorItems = floorItems.filter((o) => o !== floorObj);
+          if (world) world.clearPlaced(floorObj.id);
+          burnActive = false;
+          const next = burnQueue.shift();
+          if (next) burnFloor(next);
+        }
+        blocked = burnActive;
+        burning = burnActive;
+        if (floorItem === floorObj || !floorObj) floorItem = null;
+        if (!floorObj && world) world.clearPlaced("legacy");
         reach = null;
         sparkler = false;
         $("handItem").hidden = false;
@@ -1612,7 +1665,7 @@
       _i = +arg;
     // 燃放中（blocked 但 burning）仍可开背包换下一盒，手上立即替换
     if (!started || (blocked && !(burning &&
-        ["bag", "pick", "use", "close"].includes(name)))) return;
+        ["bag", "pick", "use", "close", "shop", "stall", "item"].includes(name)))) return;
     let i = _i;
     if (gun) {
       gun = false;
@@ -1695,6 +1748,11 @@
         : "「哎哟，我这红包都快见底了。」";
       return hostSheet(arg, mood + "</p><p>收到压岁钱 " + fmt(amount) +
         " 元（第 " + (count + 1) + " 次，越拜越少）");
+    }
+    if (name === "stallGo") {
+      go("street");
+      if (world) Object.assign(world.pos, { x: 0.2, z: -19.3, yaw: -Math.PI / 2, pitch: -0.08 });
+      return toast("鞭炮摊在东边，老周守着摊子");
     }
     if (name === "cafeGo") {
       go("street");
@@ -1792,8 +1850,9 @@
       go("home");
       toast("新的一天，又能去拜年啦");
     }
-    if (name === "shop" || name === "store" || name === "bag")
-      grid(name !== "bag");
+    if (name === "shop" || name === "store") grid(true, "shop");
+    if (name === "stall") grid(true, "stall");
+    if (name === "bag") grid(false);
     if (name === "item" || name === "equip") item(i, name === "item");
     if (name === "buy" && locked(i)) return unlockSheet(i);
     if (name === "buy" && s.money >= prices[i]) {
@@ -1811,7 +1870,7 @@
           "</div>" +
           note(names[i] + " · 余款 " + s.money + " 元") +
           make("use:" + i, "现在就玩", "red") +
-          make("shop", "接着挑", "mini"),
+          make(shopKind, "接着挑", "mini"),
         2,
         "shop",
       );
@@ -2089,6 +2148,7 @@
       } else prepare();
     }
     if (e.code === "KeyB") cmd("bag");
+    if (e.code === "KeyF") igniteTarget();
   };
   window.onkeyup = (e) => {
     buttons[e.code] = false;
@@ -2261,14 +2321,44 @@
       speechUntil = 0;
       $("speech").hidden = true;
     }
+    // 第十轮自由视角点火：中心准星拾取地上鞭炮
+    if (world && started && $("veil").hidden &&
+        floorItems.some((o) => o.state === "placed")) {
+      const pick = world.pickPlaced();
+      const obj = floorItems.find((o) => o.id === pick &&
+        o.state === "placed");
+      targetedId = obj ? obj.id : null;
+      world.highlightPlaced(targetedId);
+      $("crosshair").hidden = false;
+      $("crosshair").classList.toggle("on", !!obj);
+      $("igniteBtn").hidden = !obj;
+      if (obj) $("igniteBtn").textContent = "🔥 点火 · " + names[obj.i];
+    } else {
+      targetedId = null;
+      if (world) world.highlightPlaced(null);
+      $("crosshair").hidden = true;
+      $("igniteBtn").hidden = true;
+    }
+    for (const obj of floorItems.slice())
+      if (obj.state === "lit" && now >= obj.fuseAt) burnFloor(obj);
+    if (gear && gear.setMotion) {
+      const moving = (walk[0] || walk[1] || buttons.KeyW || buttons.KeyA ||
+        buttons.KeyS || buttons.KeyD) ? 1 : 0;
+      gear.setMotion(moving, (buttons.ArrowLeft ? 1 : 0) -
+        (buttons.ArrowRight ? 1 : 0));
+      if (gear.setNight)
+        gear.setNight(dayNightState(s.clockT).nightFactor);
+    }
     const doorBtn = $("door");
     currentDoor =
-      started && !blocked && $("veil").hidden && world && world.nearDoor
+      started && (!blocked || burning) && $("veil").hidden && world && world.nearDoor
         ? world.nearDoor()
         : null;
     doorBtn.hidden = !currentDoor;
     if (currentDoor) {
-      doorBtn.textContent = "推门进屋 · " + currentDoor.name;
+      doorBtn.textContent = currentDoor.kind === "stall"
+        ? "逛鞭炮摊 · 老周"
+        : "推门进屋 · " + currentDoor.name;
       doorBtn.dataset.cmd = "enter";
     }
     if (charge) showCharge();
@@ -2371,7 +2461,11 @@
     })
     .catch(() => toast("旧进度无法读取"));
   window.__ny = { state: () => s, cmd, advanceClock, dayNightState,
-    favorGain, greetCooldown };
+    favorGain, greetCooldown,
+    floor: () => floorItems.map((o) => ({ id: o.id, i: o.i, state: o.state,
+      x: o.anchor.x, z: o.anchor.z })),
+    targeted: () => targetedId, ignite: igniteTarget,
+    world: () => world };
   refresh();
   frameId = requestAnimationFrame(frame);
 })();
