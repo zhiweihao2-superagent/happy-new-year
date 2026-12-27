@@ -1,0 +1,27 @@
+from playwright.sync_api import sync_playwright
+import sys,shutil
+with sync_playwright() as p:
+ b=p.chromium.launch(executable_path=shutil.which('chromium'),args=['--enable-unsafe-swiftshader'])
+ a=b.new_page(viewport={'width':390,'height':844},has_touch=True)
+ a.set_default_timeout(45000)
+ a.on("pageerror",lambda e:print(e.stack,flush=True))
+ a.goto(sys.argv[1] if len(sys.argv)>1 else 'http://127.0.0.1:3335/')
+ ev=a.evaluate
+ ev('document.querySelector("#begin").click()')
+ a.wait_for_selector('#nyBook')
+ ev('__ny.cmd("ny:spot:0")')
+ a.wait_for_function('()=>nyGuide.dataset.cmd==="ny:snowChoices"')
+ a.tap('#nyGuide')
+ a.tap('[data-cmd="ny:job:0"]')
+ a.wait_for_function('()=>nyGuide.textContent.includes("0/3")')
+ a.screenshot(path='/tmp/sweep27.png')
+ a.tap('#nyTouch')
+ a.wait_for_function('()=>nyGuide.textContent.includes("1/3")')
+ a.reload()
+ ev('document.querySelector("#begin").click()')
+ a.wait_for_selector('#nyBook')
+ ev('__ny.cmd("ny:job:0")')
+ a.wait_for_function('()=>nyGuide.textContent.includes("1/3")')
+ ev('__ny.cmd("ny:touch");__ny.cmd("ny:touch");__ny.cmd("ny:bless:0");__ny.cmd("ny:claim:0")')
+ assert ev('__ny.state().money===8')
+ print("PASS snow job persistence")

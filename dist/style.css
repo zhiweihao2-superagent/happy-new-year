@@ -814,3 +814,12 @@ nav button{min-height:44px}
 #nyGuide:not(:disabled){background:linear-gradient(#a33a20,#752315);color:#fff2c9;min-height:42px}
 #nyTouch{border-color:#ffe49a;background:linear-gradient(#cb4b27,#9d2315);box-shadow:0 3px 9px #38131155}
 #game.nearActivity #tags{visibility:hidden}
+#nyGuide{white-space:pre-line;line-height:1.5;text-align:center;font-weight:600;border-radius:14px}
+#game.guided #tags,#game.guided #door{visibility:hidden}
+#game.guided #nyGuide:not([hidden]){display:block}
+#game.guided #toast,#game.guided #speech{top:calc(229px + env(safe-area-inset-top))}
+.crt{padding:12px;background:#101e24;color:#a5f7c0;text-align:center;border:6px ridge #756753;border-radius:12px;font:14px/1.6 monospace}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);grid-gap:6px;margin:10px 0}
+#sheet .tiles>*{padding:0;margin:0;line-height:52px;font-size:24px;border-radius:6px;background:#214254;color:#a5f7c0;border:1px solid #56908b;width:auto}
+#sheet .tiles .lit{background:#ad3528;color:#ffde84}
+#sheet .tiles span{background:#19332c;color:#70ad84}

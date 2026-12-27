@@ -309,6 +309,7 @@
     $("sheet").scrollTop = 0;
   }
   function close() {
+    pairs=null;
     greetedThisVisit = false; currentHost = null;
     resetMove();
     if (world) world.room(-1);
@@ -493,7 +494,7 @@
     placed = "";
     floorItem = null;
     floorItems = []; burnQueue = []; burnActive = false; targetedId = null;
-    if (world) { world.clearPlaced(); world.clearAim(); world.clearFlying(); }
+    if (world) { world.brake(); world.clearPlaced(); world.clearAim(); world.clearFlying(); }
     fx.stop();
     resetMove();
     if (world)
@@ -526,6 +527,7 @@
         "自家屋里",
         note("灶台上温着饺子，炕头叠着新棉袄，窗花是昨晚刚贴的。") +
           make("bill", "看看今日收获") +
+          make("ny:bank","保管压岁钱") +
           make("visit", "出门拜年", "red") +
           make("close", "出门回小院", "mini"),
         3,
@@ -550,12 +552,48 @@
     const home = homes[d.host] || ["home", "「快进屋暖暖手。」", ""];
     hostSheet(d.host, home[1] + "</p><p>" + home[2]);
   }
+  let pairs=null;
+  function startPairs(){
+    const cards=Array.from("春福喜财春福喜财");
+    for(let i=cards.length-1;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1));
+      [cards[i],cards[j]]=[cards[j],cards[i]];
+    }
+    pairs={cards,found:[],up:[],moves:0};
+    drawPairs("点两张牌，找出相同的字。");
+  }
+  function drawPairs(line){
+    const {cards,found,up,moves}=pairs;
+    open("局域网 · 新春翻翻乐",'<div class="crt">01 号机　'+found.length/2+'/4 对　已翻 '+moves+' 轮<div class="tiles">'+
+      cards.map((ch,i)=>found.includes(i)?'<span>'+ch+'</span>':make("flip:"+i,up.includes(i)?ch:"？",up.includes(i)?"lit":"back")).join("")+
+      '</div>'+line+'</div>'+make("pairs","重新洗牌","mini")+make("lobby","回网吧","mini"),3,"in-cafe");
+  }
+  function flipCard(i){
+    const g=pairs;
+    if(!g||!g.cards[i]||g.found.includes(i)||g.up.includes(i))return;
+    if(g.up.length===2)g.up=[];
+    g.up.push(i);
+    if(g.up.length===1)return drawPairs("再翻一张，找它的另一半。");
+    g.moves++;
+    if(g.cards[g.up[0]]!==g.cards[i])return drawPairs("记住位置，点另一张继续。");
+    g.found.push(...g.up);g.up=[];fx.play("",.25,.12,520,960);
+    if(g.found.length<8)return drawPairs("配对成功！继续翻牌。");
+    pairs=null;
+    const reward=s.pairsDay!==s.day;
+    if(reward){
+      s.pairsDay=s.day;s.money=Math.round((s.money+2)*10)/10;s.earned=Math.round((s.earned+2)*10)/10;
+      outing.record(2);save();refresh();
+    }
+    open("四对集齐！",note("用了 "+g.moves+" 轮。"+(reward?"老板送你 2 元压岁钱！":"今天已领过奖，明天再来。"))+
+      make("pairs","再来一局","red")+make("lobby","回网吧"),3,"in-cafe");
+  }
   function cafeSheet(line) {
     open(
       "黑网吧",
       note(line || "「开机不？一小时两块，包宿十块，天亮再走。」") +
         small("昏暗屋里大头显示器排排坐，烟雾缭绕 · 压岁钱还剩 " +
           fmt(s.money) + " 元") +
+        make("pairs","免费翻翻乐 · "+(s.pairsDay===s.day?"今日已领奖":"配齐四对得 2 元"),"red") +
         make("cafe:1", "开 1 小时 · 2 元") +
         make("cafe:3", "开 3 小时 · 5 元") +
         make("cafe:all", "包宿 · 10 元（到天亮）", "red") +
@@ -565,6 +603,7 @@
     );
   }
   function talkSheet() {
+    if(outing&&outing.talk())return;
     const hello = world && !currentDoor && now >= speechUntil && world.greetNeighbor();
     if (hello) {
       $("speech").textContent = hello;
@@ -1480,8 +1519,8 @@
     burning = true; // 响的时候人可以走动，炮钉在原地不动
     close();
     if (anchorIceCheck(i)) {}
-    if (world && world.react && i !== 1) {
-      const npc = world.react();
+    if (world && world.react && i !== 1 && !free) {
+      const npc = world.react(floorItem&&floorItem.anchor);
       if (npc) {
         $("speech").textContent = npc.name + "：「" + npc.line + "」";
         $("speech").hidden = false;
@@ -1572,7 +1611,7 @@
         note("今天到村口去玩吧。") + make("sky", "去村口", "red"),
       );
     if (
-      scene === "street" ||
+      (scene === "street" && i!==0 && i!==1) ||
       (scene === "home" && [2, 4, 5, 7, 8, 10, 11].includes(i))
     )
       go("night");
@@ -1621,7 +1660,10 @@
       gun = false;
       blocked = true;
       resetMove();
-      warning = now + 1.45;
+      outing.rescue();
+      warning = now + 10;
+      fx.accident(aim.x,aim.y,world?[2.8,.8,-1]:null);
+      toast("刘奶奶：快来人啊！柴垛着火了！");
     } else if (target === "snow") {bounce=1;outing.snow();}
     if (!quantity(9)) {
       gun = false;
@@ -1637,6 +1679,7 @@
     s.visitCount = {}; s.chatCount = {}; s.kicked = {};
     s.favorGainToday = {}; s.greetedAt = {}; s.warned = {};
     for (const h in s.favor) s.favor[h] = Math.max(0, s.favor[h] - 10);
+    s.cafeHours=0;
     s.wood = false;
     s.earned = s.spent = s.fine = s.fired = 0;
     greetedThisVisit = false;
@@ -1727,6 +1770,7 @@
           ? "好感度 ♥+" + gain + "（现在 " + favorOf(arg) + "）"
           : "今天聊得够多啦，好感度明天再涨（现在 " + favorOf(arg) + "）"));
     }
+    if ((name==="greetHost"||name==="greetForce")&&outing.angry(arg))return hostSheet(arg,"先到街上当面道个歉吧，别再吓人了。");
     if (name === "greetHost" && greetCooldown(arg) !== 0)
       return hostSheet(arg, "「红包已经给过啦，过会儿再来。」");
     if (name === "greetHost" && favorOf(arg) < 30 && !s.warned[arg]) {
@@ -1777,10 +1821,13 @@
       if (world) Object.assign(world.pos, { x: 0.2, z: -19.3, yaw: -Math.PI / 2, pitch: -0.08 });
       return toast("鞭炮摊在东边，老周守着摊子");
     }
+    if(name==="pairs")return startPairs();
+    if(name==="flip")return flipCard(i);
+    if(name==="lobby"){pairs=null;return cafeSheet();}
     if (name === "cafeGo") {
       go("street");
-      if (world) Object.assign(world.pos, { x: 4.4, z: -26, yaw: -Math.PI / 2 });
-      return toast("黑网吧在东边，推门进去");
+      if (world) Object.assign(world.pos, { x: 2, z: -26, yaw: -Math.PI / 2, pitch: .18 });
+      return toast("挂着电脑维修牌的木门，推门进去");
     }
     if (name === "cafe") {
       const price = arg === "all" ? 10 : arg === "3" ? 5 : 2;
@@ -1788,6 +1835,7 @@
         return cafeSheet("「钱不够啊，先去拜年攒压岁钱吧。」");
       s.money = Math.round((s.money - price) * 10) / 10;
       s.spent += price; s.cafeSpent += price;
+      s.cafeHours=(s.cafeHours||0)+(arg==="3"?3:arg==="all"?8:1);
       if (arg === "all") {
         // 包宿到天亮：过一天，时钟拨到清晨
         nextDay();
@@ -1798,6 +1846,11 @@
           day() + "清晨 · 扣了 " + price + " 元");
       }
       advanceClock(arg === "3" ? 150 : 50);
+      if(s.cafeHours>=3){
+        save();refresh();
+        return open("门外有人喊你",note((s.outing.friend?"小虎：快，你妈来了！":"妈妈：找了你一下午！")+" 今天已玩 "+s.cafeHours+" 小时，这次扣了 "+price+" 元。")+
+          make("ny:bank","跟妈妈商量保管压岁钱","red")+make("close","出门回村"),3,"in-cafe");
+      }
       save(); refresh();
       return cafeSheet("「开机！」大头显示器嗡嗡响，玩了 " + arg +
         " 小时。</p><p>扣了 " + price + " 元 · 还剩 " + fmt(s.money) + " 元");
@@ -2018,7 +2071,6 @@
     if (p >= 0.8) awardStamp(10);
     if (item === 0) {
       if (!blocked && !gun) {
-        if (scene === "street") go("night");
         beginMotion(0, null, false, p);
       }
     } else if (motion && motion.stage === "ready") strike(p);
@@ -2327,13 +2379,6 @@
 
     if (warning) {
       let left = warning - now;
-      if (left < 1.22 && left > 1.1) {
-        fx.accident(aim.x, aim.y,
-          world && world.spot("wood")
-            ? [world.spot("wood")[0], 0.8, world.spot("wood")[2]]
-            : null);
-        warning = now + 1.09;
-      }
       if (left <= 0) {
         warning = 0;
         blocked = false;

@@ -17,9 +17,6 @@ with sync_playwright() as p:
  def tap(k):
   if not page.locator('[data-cmd="'+k+'"]:visible').count() and page.locator('#talk:visible').count():
    page.tap('#talk');page.wait_for_timeout(400)
-  if k.startswith('bar:'):
-   page.tap('#bagBtn');page.wait_for_timeout(400)
-   k='pick:'+k.split(':')[1]
   page.locator('[data-cmd="'+k+'"]:visible').last.tap(timeout=30000)
  def state():return page.evaluate('JSON.parse(previewStore.read())')
  def close():tap('close')
@@ -54,7 +51,9 @@ with sync_playwright() as p:
  m=state()['money']
  assert m>=168
  close()
- tap('bar:11')
+ tap('shop')
+ tap('item:11')
+ tap('unlock:11')
  page.wait_for_selector('[data-cmd="unlockDone:11"]')
  page.wait_for_timeout(700)
  tap('unlockDone:11')
@@ -73,6 +72,7 @@ with sync_playwright() as p:
  shot('fire')
  page.wait_for_selector('[data-cmd="replay"]',timeout=90000)
  close()
+ tap('visit')
  tap('bill')
  tap('tomorrow')
  tap('visit')
@@ -80,7 +80,9 @@ with sync_playwright() as p:
  tap('greet:0:0')
  tap('claim:0')
  close()
- tap('bar:9')
+ tap('shop')
+ tap('item:9')
+ tap('unlock:9')
  page.wait_for_selector('[data-cmd="unlockDone:9"]')
  page.wait_for_timeout(700)
  tap('unlockDone:9')
@@ -89,8 +91,10 @@ with sync_playwright() as p:
  tap('buy:9')
  m=state()['money']
  tap('use:9')
- page.wait_for_selector('#action')
- page.touchscreen.tap(349,444)  # 按屏幕即瞄准射击
+ page.wait_for_selector('#aim:visible')
+ page.evaluate('Object.assign(__ny.world().pos,{x:1,z:3,yaw:-.46,pitch:-.19})')
+ page.wait_for_function("()=>__ny.world().hit(.5,.5)==='wood'")
+ page.touchscreen.tap(195,422)  # 按屏幕即瞄准射击
  page.wait_for_selector('[data-cmd="sky"].red',timeout=90000)
  assert state()['money']==m-10 and state()['rounds']==11
  tap('sky')

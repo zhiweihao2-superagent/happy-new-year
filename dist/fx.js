@@ -70,7 +70,7 @@ function festivalFX(canvas) {
     }
     let filter = audio.createBiquadFilter();
     filter.type = "lowpass";
-    filter.frequency.value = type === "crack" ? 5500 : 900;
+    filter.frequency.value = type === "distant" ? 275 : type === "distantPop" ? 1450 : type === "crack" ? 5500 : 900;
     source.connect(filter);
     filter.connect(g);
     g.connect(audio.destination);
