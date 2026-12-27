@@ -5,6 +5,8 @@
   const art = {
     home: "M2 11L12 3 22 11 M5 10V21H19V10 M10 21V14H14V21",
     map: "M3 5L9 3 15 5 21 3V19L15 21 9 19 3 21Z M9 3V19 M15 5V21",
+    chat:"M4 4H20V17H11L6 21V17H4Z M8 9H16 M8 12H13",
+    book:"M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20",
     bag: "M7 9V6A5 5 0 0 1 17 6V9 M4 9H20L21 21H3Z M9 13Q12 17 15 13",
     visit: "M4 3H20V21H4Z M4 7Q12 14 20 7 M12 10L15 13 12 16 9 13Z",
     shop: "M3 9L5 3H19L21 9Q18 15 15 9Q12 15 9 9Q6 15 3 9Z M5 12V21H19V12 M10 21V16H14V21",
@@ -298,14 +300,14 @@
           window.REAL_ASSETS[bg] + ")"
         : "";
     if (world) world.room(roomId);
-    $("hud").style.visibility = roomId >= 0 || bg ? "hidden" : "";
+    $("hud").style.visibility = "hidden";
     $("veil").hidden = false;
     $("nyTouch").hidden=$("nyCancel").hidden=$("nyClock").hidden=true;
     $("nyGuide").hidden=$("nyPin").hidden=$("nyBook").hidden=true;
     for (const id of ["pad", "talk", "buyBtn", "bagBtn", "action", "setDown", "igniteBtn", "crosshair"])
       $(id).hidden = true; // 面板打开时底部入口不压面板
     $("sheet").innerHTML =
-      make("close", "×", "close") + "<h2>" + title + "</h2>" + body;
+      '<button class="close" data-cmd="close" aria-label="关闭">×</button>' + "<h2>" + title + "</h2>" + body;
     $("sheet").scrollTop = 0;
   }
   function close() {
@@ -354,10 +356,13 @@
     $("talk").hidden = busy || sheetOpen;
     $("buyBtn").hidden = true; // 第十轮底部减负：买鞭炮走说话/背包/鞭炮摊
     $("bagBtn").hidden = busy || sheetOpen;
-    $("bagBtn").textContent = "🎒 " + names[s.sel];
+    $("bagBtn").innerHTML = icon("bag")+names[s.sel];
+    $("bagBtn").setAttribute("aria-label","背包，当前"+names[s.sel]);
+    $("nyBook").innerHTML=icon("book")+"年味手册";
+    $("talk").innerHTML=icon("chat")+"说话";
     $("pause").hidden = busy;
     $("stamps").hidden = busy;
-    $("stamps").textContent = "❄ 年味簿 " + stampCount() + "/" + stampDefs.length;
+    $("stamps").innerHTML = icon("sky")+"年味簿 " + stampCount() + "/" + stampDefs.length;
     $("tags").hidden = busy || gun;
     $("tip").hidden = busy;
     const unlit = floorItems.filter((o) => o.state === "placed").length;
@@ -954,12 +959,20 @@
       ? [-Math.sin(world.pos.yaw), -Math.cos(world.pos.yaw)]
       : [0, -1];
   }
+  function landing(x,z){
+    const r=world.river;
+    if(world.pos.z<=r.south){
+      z=clip(z,r.north+.25,r.south);
+      x=clip(x,z<=-52.2?r.west+.25:-6,r.east-.25);
+    }else{
+      x=clip(x,-6,14.8);z=clip(z,-51.8,6.6);
+    }
+    return {x,y:world.groundY(x,z),z};
+  }
   function anchorAhead(dist) {
     if (!world) return null;
     const f = forwardVec();
-    const ax = clip(world.pos.x + f[0] * dist, -6, 14.8),
-      az = clip(world.pos.z + f[1] * dist, -51.8, 6.6);
-    return { x: ax, y: world.groundY(ax, az), z: az };
+    return landing(world.pos.x+f[0]*dist,world.pos.z+f[1]*dist);
   }
   // 抛物线参数：蓄力力度决定落点距离（2–10 米，与距离预估一致）
   const GRAV = 9.8;
@@ -968,12 +981,7 @@
     const eye = world.eye();
     const f = forwardVec();
     const range = 2 + power * 8;
-    const land = {
-      x: clip(eye.x + f[0] * range, -6, 14.8),
-      y: 0,
-      z: clip(eye.z + f[1] * range, -51.8, 6.6),
-    };
-    land.y = world.groundY(land.x, land.z);
+    const land=landing(eye.x+f[0]*range,eye.z+f[1]*range);
     const from = [eye.x + f[0] * 0.35, eye.y - 0.22, eye.z + f[1] * 0.35];
     const dist = Math.hypot(land.x - from[0], land.z - from[2]);
     const T = 0.8 + power * 0.5;
@@ -2117,10 +2125,11 @@
     let r = $("pad").getBoundingClientRect(),
       x = e.clientX - r.left - r.width / 2,
       y = e.clientY - r.top - r.height / 2,
-      k = Math.max(32, Math.hypot(x, y));
-    walk = [x / k, y / k];
+      length = Math.hypot(x,y), radius=(r.width-46)*.5,
+      speed=clip((length-4)/(radius-4),0,1);
+    walk = length ? [x*speed/length,y*speed/length] : [0,0];
     $("pad").firstChild.style.transform =
-      "translate(" + walk[0] * 30 + "px," + walk[1] * 30 + "px)";
+      "translate(" + walk[0] * radius + "px," + walk[1] * radius + "px)";
   }
   $("pad").onpointerdown = (e) => {
     stick = e.pointerId;
@@ -2438,7 +2447,7 @@
       started && (!blocked || burning) && $("veil").hidden && world && world.nearDoor
         ? world.nearDoor()
         : null;
-    doorBtn.hidden = !currentDoor;
+    doorBtn.hidden = !currentDoor || (world && (currentDoor.x-world.pos.x)*Math.sin(world.pos.yaw)+(currentDoor.z-world.pos.z)*Math.cos(world.pos.yaw)>0);
     if (currentDoor) {
       doorBtn.textContent = currentDoor.kind === "stall"
         ? "逛鞭炮摊 · 老周"
