@@ -13,7 +13,7 @@ with sync_playwright() as p:
     ev=page.evaluate
     def start():
         ev("document.getElementById('begin').click()")
-        page.wait_for_selector('#nyBook')
+        page.wait_for_selector('#pause')
         page.wait_for_timeout(900)
         assert ev('!!__ny.world()')
     def cmd(key):
@@ -26,7 +26,8 @@ with sync_playwright() as p:
         cmd('touch')
     start()
     shot('start')
-    page.tap('#nyBook')
+    page.tap('#pause')
+    page.tap('#sheet [data-cmd="ny:home"]')
     shot('book')
     assert '年味手册' in page.inner_text('#sheet')
     cmd('join')
@@ -38,7 +39,7 @@ with sync_playwright() as p:
             cmd('cover')
             cmd('cover')
             page.wait_for_function('()=>__ny.state().outing.potWins===1')
-            page.wait_for_selector('#nyBook:visible')
+            page.wait_for_selector('#pause:visible')
             assert ev('__ny.state().left===2 && __ny.state().outing.lit===1')
         if i==2:
             touch()

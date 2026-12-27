@@ -8,7 +8,7 @@ with sync_playwright() as p:
  a.goto(sys.argv[1] if len(sys.argv)>1 else 'http://127.0.0.1:3335/')
  ev=a.evaluate
  ev('document.querySelector("#begin").click()')
- a.wait_for_selector('#nyBook')
+ a.wait_for_selector('#pause')
  ev('__ny.cmd("ny:spot:0")')
  a.wait_for_function('()=>nyGuide.dataset.cmd==="ny:snowChoices"')
  a.tap('#nyGuide')
@@ -19,7 +19,7 @@ with sync_playwright() as p:
  a.wait_for_function('()=>nyGuide.textContent.includes("1/3")')
  a.reload()
  ev('document.querySelector("#begin").click()')
- a.wait_for_selector('#nyBook')
+ a.wait_for_selector('#pause')
  ev('__ny.cmd("ny:job:0")')
  a.wait_for_function('()=>nyGuide.textContent.includes("1/3")')
  ev('__ny.cmd("ny:touch");__ny.cmd("ny:touch");__ny.cmd("ny:bless:0");__ny.cmd("ny:claim:0")')

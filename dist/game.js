@@ -303,7 +303,7 @@
     $("hud").style.visibility = "hidden";
     $("veil").hidden = false;
     $("nyTouch").hidden=$("nyCancel").hidden=$("nyClock").hidden=true;
-    $("nyGuide").hidden=$("nyPin").hidden=$("nyBook").hidden=true;
+    $("nyGuide").hidden=$("nyPin").hidden=true;
     for (const id of ["pad", "talk", "buyBtn", "bagBtn", "action", "setDown", "igniteBtn", "crosshair"])
       $(id).hidden = true; // 面板打开时底部入口不压面板
     $("sheet").innerHTML =
@@ -317,7 +317,6 @@
     if (world) world.room(-1);
     $("hud").style.visibility = "";
     $("veil").hidden = true;
-    $("nyBook").hidden=false;
     refresh();
   }
   function refresh() {
@@ -356,13 +355,10 @@
     $("talk").hidden = busy || sheetOpen;
     $("buyBtn").hidden = true; // 第十轮底部减负：买鞭炮走说话/背包/鞭炮摊
     $("bagBtn").hidden = busy || sheetOpen;
-    $("bagBtn").innerHTML = icon("bag")+names[s.sel];
+    $("bagBtn").innerHTML = icon("bag")+"背包";
     $("bagBtn").setAttribute("aria-label","背包，当前"+names[s.sel]);
-    $("nyBook").innerHTML=icon("book")+"年味手册";
     $("talk").innerHTML=icon("chat")+"说话";
     $("pause").hidden = busy;
-    $("stamps").hidden = busy;
-    $("stamps").innerHTML = icon("sky")+"年味簿 " + stampCount() + "/" + stampDefs.length;
     $("tags").hidden = busy || gun;
     $("tip").hidden = busy;
     const unlit = floorItems.filter((o) => o.state === "placed").length;
@@ -441,15 +437,15 @@
   }
   function pauseMenu() {
     open(
-      "歇一会儿",
-      note("今夜已放 <b>" + s.fired + "</b> 件 · 年味簿 <b>" +
-        stampCount() + "/12</b> · 压岁钱 <b>" + s.money + " 元</b>") +
-        make("stamps", "翻翻年味簿") +
-        (s.followUnlocked
-          ? make("close", "烟花秀已解锁 ✓")
-          : make("follow", "关注解锁烟花 🔒")) +
-        make("pauseSound", s.sound ? "关闭声音" : "打开声音") +
-        make("close", "接着放鞭炮", "red"),
+      "村里菜单",
+      '<div class="quickMenu">'+
+        make("ny:home",icon("book")+"年味手册")+
+        make("stamps",icon("sky")+"年味簿 "+stampCount()+"/"+stampDefs.length)+
+        make("bag",icon("bag")+"我的背包")+
+        make("pauseSound",icon(s.sound?"sound":"mute")+(s.sound?"关闭声音":"打开声音"))+
+      "</div>"+
+      (s.followUnlocked ? small("烟花秀已解锁") : make("follow","关注解锁烟花","mini"))+
+      make("close","继续玩","red"),
       3,
     );
   }
@@ -2287,6 +2283,7 @@
       wish:()=>quantity(11)&&!locked(11)?(s.sel=11,placed="",write()):item(11,true)});
     started = true;
     $("cover").hidden = true;
+    $("sound").hidden=true;
     $("hud").hidden = false;
     go("home");
     fx.play("", 0.25, 0.1, 360, 720);
@@ -2457,7 +2454,7 @@
     if(started && $("veil").hidden && !motion){
       const playing=outing.hideHands();
       $("game").classList.toggle("nyPlaying",playing);
-      $("nyBook").hidden=blocked||gun||!!charge||outing.inPot();
+      $("pause").hidden=blocked||!!charge||outing.inPot();
     }
     if (charge) showCharge();
     $("charge").dataset.charge = charge

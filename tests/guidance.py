@@ -10,7 +10,7 @@ with sync_playwright() as p:
  a.goto(sys.argv[1] if len(sys.argv)>1 else "http://127.0.0.1:3335/")
  e=a.evaluate
  e('document.querySelector("#begin").click()')
- a.wait_for_selector('#nyBook')
+ a.wait_for_selector('#pause')
  def cmd(k):e('k=>__ny.cmd(k)',k)
  def check(k,shot=None):
   a.wait_for_function('k=>!nyGuide.hidden&&nyGuide.dataset.cmd===k',arg=k,timeout=16000)

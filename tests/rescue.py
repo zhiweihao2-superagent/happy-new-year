@@ -10,7 +10,7 @@ with sync_playwright() as p:
  a.goto(sys.argv[1] if len(sys.argv)>1 else 'http://127.0.0.1:3335/')
  e=a.evaluate
  e('document.querySelector("#begin").click()')
- a.wait_for_selector('#nyBook')
+ a.wait_for_selector('#pause')
  e('''()=>{const s=__ny.state();s.money=18;s.bag[9]=1;s.commentUnlocked[9]=true;
  Object.assign(__ny.world().pos,{x:1,z:3,yaw:-.46,pitch:-.19});__ny.cmd("pick:9")}''')
  a.wait_for_function("()=>!document.getElementById('aim').hidden")

@@ -10,7 +10,7 @@ with sync_playwright() as p:
     ev=a.evaluate
     ev('''()=>{const make=winterOuting;window.winterOuting=args=>(window.testOuting=make(args));
         document.querySelector('#begin').click()}''')
-    a.wait_for_selector('#nyBook')
+    a.wait_for_selector('#pause')
     ev('''()=>{let w=__ny.world();Object.assign(w.pos,{x:2.95,z:-7.1,yaw:0});
         for(let j=0;j<2;j++)testOuting.fire(0,[2.95,0,-9.1],null)}''')
     assert ev('testOuting.angry("刘奶奶")')
