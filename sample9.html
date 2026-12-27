@@ -1,0 +1,188 @@
+<!doctype html><meta charset="utf-8">
+<title>batch9 sample</title>
+<style>html,body{margin:0;background:#232c4a}canvas{display:block}</style>
+<script src="dist/three.min.js"></script>
+<script src="dist/real-assets.js"></script>
+<script src="dist/models.js"></script>
+</head><body>
+<script>
+var q = new URLSearchParams(location.search);
+var sceneName = q.get("scene") || "npc";
+var angle = parseFloat(q.get("angle") || "0") * Math.PI / 180;
+var T = THREE;
+var renderer = new T.WebGLRenderer({ antialias: true });
+renderer.setSize(780, 1000);
+renderer.setPixelRatio(1);
+document.body.appendChild(renderer.domElement);
+var scene = new T.Scene();
+scene.background = new T.Color(0x2a3352);
+scene.fog = new T.FogExp2(0x39415e, 0.016);
+var cam = new T.PerspectiveCamera(46, 780 / 1000, 0.05, 120);
+scene.add(new T.HemisphereLight(0xf2ddc4, 0x7d8ab5, 0.72));
+var sun = new T.DirectionalLight(0xffb880, 0.5);
+sun.position.set(-5, 7, 6); scene.add(sun);
+var warm = new T.PointLight(0xff8b3a, 0.75, 12);
+warm.position.set(0, 3, 2.5); scene.add(warm);
+
+function tex(name, rx, ry) {
+  var t = new T.TextureLoader().load(window.REAL_ASSETS[name]);
+  t.wrapS = t.wrapT = T.MirroredRepeatWrapping;
+  t.repeat.set(rx || 1, ry || 1);
+  return t;
+}
+function box(x, y, z, w, h, d, material, ry) {
+  var m = new T.Mesh(new T.BoxGeometry(w, h, d), material);
+  m.position.set(x, y, z); if (ry) m.rotation.y = ry;
+  scene.add(m); return m;
+}
+// 村街地面（与游戏同一雪地贴图）
+var ground = new T.Mesh(new T.PlaneGeometry(60, 60),
+  new T.MeshBasicMaterial({ map: tex("ground", 9, 9), color: 0xaab4ca }));
+ground.rotation.x = -Math.PI / 2; scene.add(ground);
+// 两侧民房：立面贴图 + 瓦顶 + 雪
+var facade = new T.MeshBasicMaterial({ map: tex("facade"), color: 0xd8cdbd });
+var brick = new T.MeshLambertMaterial({ color: 0x7d5548 });
+var roofM = new T.MeshLambertMaterial({ color: 0x4c3a3c });
+var snowM = new T.MeshLambertMaterial({ color: 0xcdd9ec });
+for (var side = -1; side <= 1; side += 2)
+  for (var i = 0; i < 3; i++) {
+    var z = 2 - i * 7.5, x = side * 6.4;
+    var mats = [brick, brick, brick, brick, brick, brick];
+    mats[side < 0 ? 0 : 1] = facade;
+    var house = new T.Mesh(new T.BoxGeometry(4.6, 3.4, 6), mats);
+    house.position.set(x, 1.7, z); scene.add(house);
+    for (var r = -1; r <= 1; r += 2) {
+      var roof = box(x + r * 1.15, 3.95, z, 3.1, 0.16, 6.5, roofM);
+      roof.rotation.z = -r * 0.42;
+      var sn = box(x + r * 1.15, 4.06, z, 3.0, 0.07, 6.4, snowM);
+      sn.rotation.z = -r * 0.42;
+    }
+    var sp1 = new T.Mesh(new T.SphereGeometry(1, 14, 10), snowM); sp1.scale.set(0.95, 0.3, 0.7); sp1.position.set(side * 4.6, 0.05, z + 1.8); scene.add(sp1);
+    var sp2 = new T.Mesh(new T.SphereGeometry(1, 14, 10), snowM); sp2.scale.set(1.1, 0.26, 0.8); sp2.position.set(side * 4.8, 0.03, z - 2.2); scene.add(sp2);
+  }
+// 灯笼串
+for (var zz = -2; zz >= -14; zz -= 6)
+  for (var lx = -3.6; lx <= 3.6; lx += 1.8) {
+    var lan = window.MODELS.buildLantern(0.21);
+    lan.position.set(lx, 3.55 - Math.abs(lx) * 0.06, zz);
+    scene.add(lan);
+  }
+// 远景
+var far = new T.Mesh(new T.PlaneGeometry(70, 16),
+  new T.MeshBasicMaterial({ map: tex("far-south"), transparent: true, fog: false }));
+far.position.set(0, 4.4, -26); scene.add(far);
+
+function shadow(x, z, w) {
+  var c = document.createElement("canvas"); c.width = c.height = 128;
+  var ctx = c.getContext("2d");
+  var gr = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
+  gr.addColorStop(0, "rgba(16,12,34,.62)"); gr.addColorStop(1, "rgba(16,12,34,0)");
+  ctx.fillStyle = gr; ctx.fillRect(0, 0, 128, 128);
+  var m = new T.Mesh(new T.PlaneGeometry(w, w * 0.55),
+    new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2; m.position.set(x, 0.012, z);
+  scene.add(m);
+}
+
+var focus = new T.Vector3(0, 0.95, 0), dist = 4.4, camY = 1.75;
+var tickFn = null;
+if (sceneName === "npc5a" || sceneName === "npc5b") {
+  var npc5 = window.MODELS.buildNPC5({ h: 1.62,
+    faceMode: sceneName === "npc5a" ? "gen" : "code" });
+  scene.add(npc5); shadow(0, 0, 1.15);
+  tickFn = npc5.userData.tick;
+  focus.set(0, 0.88, 0); dist = 2.85; camY = 1.55;
+} else if (sceneName === "npc4") {
+  var npc4 = window.MODELS.buildNPC4({ h: 1.62 });
+  scene.add(npc4); shadow(0, 0, 1.15);
+  tickFn = npc4.userData.tick;
+  focus.set(0, 0.88, 0); dist = 2.85; camY = 1.55;
+  window.__npc4 = npc4;
+} else if (sceneName === "npc3a" || sceneName === "npc3b") {
+  var npc3 = sceneName === "npc3a"
+    ? window.MODELS.buildNPC3A({ h: 1.62 })
+    : window.MODELS.buildNPC3B({ h: 1.62,
+        faceTex: "art-source/sample3-face.webp",
+        coatTex: "art-source/sample3-coat-fabric.webp" });
+  scene.add(npc3); shadow(0, 0, 1.15);
+  focus.set(0, 0.9, 0); dist = 2.75;
+} else if (sceneName === "npc") {
+  var npc = window.MODELS.buildNPC2({
+    h: 1.62, faceTex: "art-source/sample2-face.webp",
+    coatTex: "art-source/sample3-coat-fabric.webp",
+    scarfTex: "art-source/sample2-scarf.webp" });
+  scene.add(npc); shadow(0, 0, 1.15);
+  focus.set(0, 0.95, 0); dist = 3.3;
+} else if (sceneName === "props") {
+  var sm = window.MODELS.buildSnowman();
+  sm.position.set(-1.15, 0, 0); sm.rotation.y = 0.35; scene.add(sm);
+  shadow(-1.15, 0, 1.9);
+  var wp = window.MODELS.buildWoodpile(1.9, 1.25, 0.95);
+  wp.position.set(1.35, 0, -0.55); wp.rotation.y = -0.4; scene.add(wp);
+  shadow(1.35, -0.55, 2.6);
+  var jar = window.MODELS.buildJar();
+  jar.position.set(0.35, 0, 1.05); jar.scale.setScalar(0.95); scene.add(jar);
+  shadow(0.35, 1.05, 1.15);
+  var bench = window.MODELS.buildBench();
+  bench.position.set(-0.55, 0, -2.1); bench.rotation.y = 0.5; scene.add(bench);
+  shadow(-0.55, -2.1, 2.0);
+  focus.set(0.1, 0.85, -0.3); dist = 5.4; camY = 2.1;
+} else if (sceneName === "items") {
+  // 地上三件（商店形状）+ 手持对照在拼图里合成
+  var kinds = [2, 6, 10];
+  kinds.forEach(function (k, idx) {
+    var it = window.MODELS.buildItem(k);
+    it.position.set((idx - 1) * 1.35, 0, 0);
+    it.rotation.y = 0.45;
+    it.scale.setScalar(1.25);
+    scene.add(it); shadow((idx - 1) * 1.35, 0, 1.3);
+  });
+  focus.set(0, 0.55, 0); dist = 5.8; camY = 2.0;
+} else if (sceneName === "hand") {
+  // 拎着：捏绳手图 + 红绳 + 鞭炮垂在手下方轻摆（sway 参数控制摆角）
+  var kind = parseInt(q.get("kind") || "6", 10);
+  var sway = parseFloat(q.get("sway") || "0") * Math.PI / 180;
+  var handTex = new T.TextureLoader().load("art-source/sample2-hand-pinch.png");
+  var hand = new T.Mesh(new T.PlaneGeometry(1.28, 2.5),
+    new T.MeshBasicMaterial({ map: handTex, alphaTest: 0.35, transparent: true,
+      color: 0xd9dcea }));
+  hand.position.set(0.78, 0.82, -0.1);
+  scene.add(hand);
+  // 捏点约在手图 (0.30, 0.93) 处
+  var pinch = new T.Vector3(0.78 - 0.64 + 0.30 * 1.28, 0.82 - 1.25 + 0.93 * 2.5, 0);
+  var pivot = new T.Group();
+  pivot.position.copy(pinch);
+  pivot.rotation.z = sway;
+  scene.add(pivot);
+  var ropeLen = kind === 6 ? 0.3 : 0.58;
+  var rope = new T.Mesh(new T.CylinderGeometry(0.011, 0.011, ropeLen, 6),
+    new T.MeshBasicMaterial({ color: 0xb81f24 }));
+  rope.position.y = -ropeLen / 2;
+  pivot.add(rope);
+  var item = window.MODELS.buildItem(kind);
+  var hangY = { 2: -0.28, 6: -1.06, 10: -0.62 }[kind] || -0.6;
+  item.position.y = -ropeLen + hangY * 0.8;
+  item.rotation.y = 0.4;
+  item.scale.setScalar(0.68);
+  pivot.add(item);
+  focus.set(0.25, 0.95, 0); dist = 3.4; camY = 1.45;
+}
+if (q.get("fx")) focus.x = parseFloat(q.get("fx"));
+if (q.get("fy")) focus.y = parseFloat(q.get("fy"));
+if (q.get("fz")) focus.z = parseFloat(q.get("fz"));
+if (q.get("dist")) dist = parseFloat(q.get("dist"));
+if (q.get("camy")) camY = parseFloat(q.get("camy"));
+cam.position.set(focus.x + Math.sin(angle) * dist, camY,
+  focus.z + Math.cos(angle) * dist);
+cam.lookAt(focus);
+// 等贴图加载后渲染几帧（t 参数定格动画时刻）
+var frames = 0, animT = parseFloat(q.get("t") || "1.2");
+function loop() {
+  if (tickFn) tickFn(animT + frames * 0.016);
+  renderer.render(scene, cam);
+  if (++frames < 40) requestAnimationFrame(loop);
+  else window.__ready = true;
+}
+loop();
+</script>
+</body>
