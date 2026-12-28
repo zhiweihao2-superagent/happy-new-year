@@ -194,7 +194,16 @@ function buildVillage(host) {
   wallMap.repeat.set(2, 1);
   // 生图景物贴图（雪地路面 / 冰河），镜像平铺防接缝
   const tintMats = []; // 随黄昏->夜晚统一压暗的材质 {mat, base:Color, night:倍率}
+  const radiance={value:new T.Color(0)},origin={value:flash.position};
+  function reflectBurst(shader){
+    shader.uniforms.burstColor=radiance;shader.uniforms.burstOrigin=origin;
+    shader.vertexShader="varying vec3 surfacePos;\n"+shader.vertexShader.replace("#include <project_vertex>",
+      "#include <project_vertex>\n surfacePos=(modelMatrix*vec4(transformed,1.)).xyz;");
+    shader.fragmentShader="uniform vec3 burstColor,burstOrigin; varying vec3 surfacePos;\n"+shader.fragmentShader.replace("#include <fog_fragment>",
+      "vec3 delta=surfacePos-burstOrigin; gl_FragColor.rgb+=burstColor*(.18+gl_FragColor.rgb)/(1.+.064*dot(delta,delta));\n#include <fog_fragment>");
+  }
   function regTint(mat, night) {
+    if(mat.isMeshBasicMaterial&&!mat.transparent)mat.onBeforeCompile=reflectBurst;
     tintMats.push({ mat, base: mat.color.clone(), night });
     return mat;
   }
@@ -313,6 +322,7 @@ function buildVillage(host) {
     rz = 0,
     mat = solid,
   ) {
+    if(hanger)mat=mat===lit?lampShell:lampFrame;
     if (!groups.has(mat))
       groups.set(mat, { pos: [], normal: [], uv: [], cols: [], index: [] });
     let bucket = groups.get(mat),
@@ -324,6 +334,10 @@ function buildVillage(host) {
     for (let i = 0; i < g.attributes.position.count; i++) {
       v.fromBufferAttribute(g.attributes.position, i).applyMatrix4(m);
       bucket.pos.push(v.x, v.y, v.z);
+      if(hanger){
+        if(!bucket.pivot)bucket.pivot=[];
+        bucket.pivot.push(hanger[0],hanger[1],hanger[2]);
+      }
       v.fromBufferAttribute(g.attributes.normal, i)
         .applyMatrix3(normal)
         .normalize();
@@ -345,10 +359,11 @@ function buildVillage(host) {
   function shade(x, z, w, h) {
     put(plane, x, 0.009, z, w, h, 1, white, -Math.PI / 2, 0, 0, shadow);
   }
+  const halos=[];
   function light(x, y, z, r) {
     let s = new T.Sprite(glow);
     s.position.set(x, y, z);
-    s.scale.set(r, r, 1);
+    s.scale.set(r, r, 1);halos.push(s);
     scene.add(s);
   }
   // Batch small stationary props into the village geometry, in local metres.
@@ -459,7 +474,21 @@ function buildVillage(host) {
     }
     streetProp(name,x,z,height,yaw,baseY);
   }
+  // All hanging pieces rotate about their own rope anchor in two shared batches.
+  const wind={value:0},lampShell=lit.clone(),lampFrame=solid.clone();
+  let hanger=null;
+  function sway(shader){
+    shader.uniforms.breeze=wind;
+    shader.vertexShader="attribute vec3 suspension; uniform float breeze;\n"+shader.vertexShader.replace("#include <begin_vertex>",`
+      vec3 transformed=position;
+      float wave=.084*sin(breeze*1.36+suspension.x*.38+suspension.z*.24)+.025*sin(breeze*3.7);
+      vec2 rel=position.xy-suspension.xy;
+      transformed.xy=suspension.xy+mat2(cos(wave),sin(wave),-sin(wave),cos(wave))*rel;
+    `);
+  }
+  lampShell.onBeforeCompile=lampFrame.onBeforeCompile=sway;
   function lantern(x,y,z,r){
+    hanger=[x,y+r*2.63,z];
     cyl(x,y+r*1.95,z,.012,r*1.36,.012,brown);
     ball(x,y,z,r,r*1.18,r,0xf5340c,0,0,0,lit);
     for(let k=-3;k<=3;k++){
@@ -469,8 +498,9 @@ function buildVillage(host) {
     for(const d of [-1,1])cyl(x,y+d*r*1.17,z,r*.45,r*.2,r*.45,gold);
     cyl(x,y-1.76*r,z,.115*r,r,.115*r,red);
     ball(x,y-1.48*r,z,r*.173,r*.153,r*.173,gold);
-    light(x,y,z+.04,5.4*r);
+    light(x,y,z+.04,5.4*r);halos[halos.length-1].userData.sway=[x,z,r];
     for(let j=0;j<3;j++)cyl(x+(j-1)*r*.16,y-1.94*r,z,.039*r,r*.89,.039*r,gold,0,0,(j-1)*.08);
+    hanger=null;
   }
   const colliders = [];
   function block(x, z, w, d) {
@@ -549,6 +579,12 @@ function buildVillage(host) {
       0,
       facadeMats[houseCount++ % facadeMats.length],
     );
+    for(const side of [-1,1]){
+      const win=new T.Sprite(glow.clone());
+      win.position.set(X(side*2.07,2.18),1.59,Z(side*2.07,2.18));
+      win.scale.set(2.56,1.79,1);win.userData.at=.18+(houseCount*7%11)*.061;
+      scene.add(win);halos.push(win);
+    }
     for (let a of [-1, 1])
       lantern(X(a * 1.25, 2.6), 2.57, Z(a * 1.25, 2.6), 0.225);
     shade(x, z, 10, 10);
@@ -1143,6 +1179,7 @@ function buildVillage(host) {
           k === "uv" ? 2 : 3,
         ),
       );
+    if(d.pivot)g.setAttribute("suspension",new T.Float32BufferAttribute(d.pivot,3));
     g.setIndex(d.index);
     scene.add(new T.Mesh(g, entry[0]));
   }
@@ -1282,6 +1319,12 @@ function buildVillage(host) {
   let placedHi = null;
   const litSprites = {};
   const cracks = [];
+  const splinter=new T.ConeGeometry(.031,.088,5);
+  const iceChip=new T.MeshLambertMaterial({color:0xdcebf8});
+  function clearCrack(){
+    const mark=cracks.shift();
+    scene.remove(mark);mark.geometry.dispose();mark.material.map.dispose();mark.material.dispose();
+  }
   const ITEM_RED = 0xc92217, ITEM_GOLD = 0xfbbb44, ITEM_INK = 0x281626;
   const itemChars = ["", "", "蜂", "鼠", "★", "喜", "福", "泉", "羽", "炎", "春", "福"];
   const labelTex = {};
@@ -1470,16 +1513,17 @@ function buildVillage(host) {
     nightOverride = 0.85,
     bob = 0,
     kick = 0,
-    low = false;
+    low = false,quality=1,steady=false,brakeTime=0,lean=0,clock=30;
+  const traces=winterTracks(scene,groundY,onIce);
   function resize() {
     prev = null;
     const w = host.clientWidth,
       h = host.clientHeight;
     renderer.setPixelRatio(
       Math.min(
-        low ? 1 : 1.45,
+        low ? 1 : quality===2?1.8:1.45,
         devicePixelRatio,
-        Math.sqrt((low ? 1e6 : 2e6) / (w * h)),
+        Math.sqrt((low ? 1e6 : quality===2?3e6:2e6) / (w * h)),
       ),
     );
     renderer.setSize(w, h, false);
@@ -1519,6 +1563,8 @@ function buildVillage(host) {
     const m = Math.hypot(ix, iz), inv = m > 1 ? 1 / m : 1;
     ix *= inv; iz *= inv;
     const ice = onIce(pos.x, pos.z);
+    if(ice&&vel.x*ix+vel.z*iz<-.65)brakeTime=worldTime+.18;
+    lean+=((ice?(vel.x*a-vel.z*b)*-.009:0)-lean)*(1-Math.exp(-dt*5));
     const k = ice ? .65 : 6, acc = ice ? 3.2 : 24;
     if(pos.x>3.6&&pos.x<6.6&&pos.z< -41&&ix>0)vel.x+=dt*4;
     const damp = Math.exp(-k * dt);
@@ -1894,9 +1940,28 @@ function buildVillage(host) {
     fill.intensity = 0.82 + (0.62 - 0.82) * nightFactor;
     fill.color.lerpColors(FILL_DAY, FILL_NIGHT, nightFactor);
     sun.intensity = 0.61 + (0.13 - 0.61) * nightFactor;
+    const warm=Math.max(0,1-Math.abs(clock-206)/53);
+    const dawn=Math.max(0,1-clock/75);
+    sun.position.set(-9+Math.min(1,clock/220)*18,4+7*Math.max(0,Math.sin(clock/230*Math.PI)),-8);
+    sun.color.setRGB(1, .94-warm*.31, .92-warm*.52);
+    fill.color.r*=1+.16*warm-.09*dawn;
+    scene.fog.density=.022+.012*dawn;
+    glow.opacity=.13+.32*nightFactor;wind.value=time;
+    lampShell.color.setScalar(.8+.2*nightFactor);
+    radiance.value.copy(flash.color).multiplyScalar(Math.min(1.6,flash.intensity*.42));
+    for(const halo of halos){
+      const {x,z}=halo.position;
+      halo.visible=(x-pos.x)**2+(z-pos.z)**2<(low?240:840);
+      if(halo.visible&&halo.userData.sway){
+        const [x0,z0,r]=halo.userData.sway;
+        halo.position.x=x0+r*2.63*(.084*Math.sin(time*1.36+x0*.38+z0*.24)+.025*Math.sin(time*3.7));
+      }
+      if(halo.userData.at)halo.material.opacity=.5*Math.max(0,Math.min(1,(nightFactor-halo.userData.at)*6));
+
+    }
     for (const t of tintMats) {
       const k = 1 + (t.night - 1) * nightFactor;
-      t.mat.color.setRGB(t.base.r * k, t.base.g * k, t.base.b * Math.min(1, k * 1.06));
+      t.mat.color.setRGB(t.base.r * k*(1+.15*warm-.075*dawn), t.base.g * k, t.base.b * Math.min(1, k * 1.06)*(1-warm*.2));
     }
     for (const tr of treeBillboards)
       tr.g.rotation.y = Math.atan2(pos.x - tr.x, pos.z - tr.z);
@@ -1915,8 +1980,8 @@ function buildVillage(host) {
       flying.g.rotation.y = t * 5;
       if (t >= flying.flightT) clearFlying();
     }
-    cam.position.set(pos.x, groundY(pos.x, pos.z) + 1.55 + Math.sin(bob) * 0.028, pos.z);
-    cam.rotation.set(pos.pitch + kick, pos.yaw, 0, "YXZ");
+    cam.position.set(pos.x, groundY(pos.x, pos.z) + 1.55 + (steady||onIce(pos.x,pos.z)?0:Math.sin(bob)*.024), pos.z);
+    cam.rotation.set(pos.pitch + (steady?0:kick), pos.yaw, steady?0:lean, "YXZ");
     kick *= 0.72;
     // Keep the distant painted horizon beyond the whole skating area.
     for(const seg of panorama){
@@ -1924,8 +1989,9 @@ function buildVillage(host) {
       seg.position.z=-16+Math.min(0,pos.z+47);
     }
     sky.position.copy(cam.position);
-    hat.position.y=1.85+bounce;
-    hat.rotation.z=bounce*2.3;
+    const flight=hat.userData.flight||0;
+    hat.position.set(.96*flight,1.85+bounce+3.15*flight*(1-flight)-1.63*flight,.48*flight);
+    hat.rotation.z=bounce*2.3+flight*4.84;
     for (const npc of people) {
       const reacting = time < npc.reactUntil;
       if(npc.backAt!=null&&npc!==people[1]){
@@ -1935,14 +2001,15 @@ function buildVillage(host) {
       }
       const dx=pos.x-npc.x,dz=pos.z-npc.z;
       npc.g.visible = dx*dx+dz*dz < 23*23 && dx*Math.sin(pos.yaw)+dz*Math.cos(pos.yaw)>-1;
-      if (npc.g.visible) {
+      if (npc.g.visible && (dx*dx+dz*dz<64||reacting||time-(npc.updated||-1)>(low?.19:.09))) {
+        npc.updated=time;
         const turn=npc.faceUntil>time&&npc!==people[1];
         if(turn){
           const diff=Math.atan2(dx,dz)-npc.g.rotation.y;
           npc.g.rotation.y+=Math.atan2(Math.sin(diff),Math.cos(diff))*Math.min(1,seconds*4);
         }
         const angle=Math.atan2(dx,dz)-npc.g.rotation.y;
-        npc.model.userData.sweep(time,Math.atan2(Math.sin(angle),Math.cos(angle)),time<npc.talkUntil,reacting);
+        npc.model.userData.sweep(time,Math.atan2(Math.sin(angle),Math.cos(angle)),time<npc.talkUntil,reacting,npc.rest);
         if(npc.watching>time)npc.model.userData.head.rotation.x=-.5;
       }
     }
@@ -2028,6 +2095,15 @@ function buildVillage(host) {
       return { x: pos.x, y: groundY(pos.x, pos.z) + 1.55, z: pos.z,
         yaw: pos.yaw, pitch: pos.pitch };
     },
+    newSnow(){
+      while(cracks.length)clearCrack();
+      footPool.forEach(f=>f.visible=false);
+      traces.reset();
+    },
+    traces,night:()=>nightOverride,braking:()=>worldTime<brakeTime,
+    timeOfDay(value){clock=value%600;},
+    settings(q,still){steady=still;quality=q;low=q===0;resize();snowGeo.setDrawRange(0,[100,195,260][q]);},
+    obstacle(x,z){return colliders.some(b=>x>b[0]&&x<b[1]&&z>b[2]&&z<b[3]);},
     meal(on){mealTime=on;},river,groundY, onIce, brake(){vel.x=vel.z=0;},
     crackIce(x, z) {
       if (!onIce(x, z)) return false;
@@ -2063,15 +2139,13 @@ function buildVillage(host) {
       mesh.position.set(x, .345, z);
       scene.add(mesh);
       cracks.push(mesh);
-      if (cracks.length > 14) scene.remove(cracks.shift());
+      if(cracks.length>8)clearCrack();
       // 冰屑
       for (let j = 0; j < 16; j++) {
-        const chip = new T.Mesh(new T.ConeGeometry(0.05, 0.16, 5),
-          new T.MeshLambertMaterial({ color: 0xdcebf8 }));
-        chip.position.set(x + (rand() - 0.5) * 1.5, 1.08,
-          z + (rand() - 0.5) * 1.5);
-        chip.rotation.set(rand() * 3, rand() * 3, rand() * 3);
-        scene.add(chip); cracks.push(chip);
+        const chip=new T.Mesh(splinter,iceChip);
+        chip.position.set((rand()-.5)*1.45,(rand()-.5)*1.45,.01);
+        chip.rotation.set(rand()*3,rand()*3,rand()*3);
+        mesh.add(chip);
       }
       prev = null;
       return true;
@@ -2124,17 +2198,18 @@ function buildVillage(host) {
       return { name: best.name, line };
     },
     low() {
-      low = true;
+      low = true;snowGeo.setDrawRange(0,100);
       resize();
     },
     light(color, power, at) {
+      if(power<flash.intensity*.58)return;
       if (at) flash.position.set(at[0], at[1] + 0.4, at[2]);
       else {
         flash.position.copy(cam.position);
         flash.position.y += 1.6;
       }
       flash.color.set(color);
-      flash.intensity = power;
+      flash.distance=at&&at[1]>4?26:13;flash.intensity=power;
       prev = null;
     },
     recoil() {

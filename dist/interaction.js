@@ -35,7 +35,7 @@ function villageInteractions(w,s,v){
     for(const key of ["brick","wood","stand"]){
       const a=w.spot(key);if(a)offer(a[0],a[2],2.75,"station",key);
     }
-    offer(-1.12,-14.9,2.55,"dog",0);
+    if(w.village.dog)offer(w.village.dog.x,w.village.dog.z,2.55,"dog",0);
     return winner;
   }
   function describe({kind,id}){

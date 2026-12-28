@@ -25,9 +25,11 @@ function festivalFX(canvas) {
     max = 260,
     budget = 1, // 粒子预算自适应（DeepSeek 片段审查适配）
     peak = 0;
+  let ceiling=1;
+  const recycled=[];
   function adaptBudget(dtMs) { // DeepSeek 片段审查采用：更激进降预算
     if (dtMs > 20) budget = Math.max(0.25, budget * 0.8);
-    else if (dtMs < 12) budget = Math.min(1, budget + 0.04);
+    else if (dtMs < 12) budget = Math.min(ceiling, budget + 0.04);
     return budget;
   }
   const emit = (n) => Math.max(2, Math.round(n * budget));
@@ -56,7 +58,7 @@ function festivalFX(canvas) {
       if (audio.state === "suspended" && sound) audio.resume();
     } catch (_) {}
   }
-  function play(type, duration = 0.25, volume = 0.12, freq = 0, to = 0) {
+  function play(type, duration = 0.25, volume = 0.12, freq = 0, to = 0, pan=0) {
     if (!sound || !audio || document.hidden) return;
     let t = audio.currentTime,
       source = freq ? audio.createOscillator() : audio.createBufferSource(),
@@ -73,17 +75,20 @@ function festivalFX(canvas) {
     filter.frequency.value = type === "distant" ? 275 : type === "distantPop" ? 1450 : type === "crack" ? 5500 : 900;
     source.connect(filter);
     filter.connect(g);
-    g.connect(audio.destination);
+    if(pan&&audio.createStereoPanner){
+      const stereo=audio.createStereoPanner();stereo.pan.value=Math.max(-1,Math.min(1,pan));
+      g.connect(stereo);stereo.connect(audio.destination);
+    }else g.connect(audio.destination);
     g.gain.setValueAtTime(0.0001, t);
     g.gain.linearRampToValueAtTime(volume, t + 0.007);
     g.gain.exponentialRampToValueAtTime(0.0001, t + duration);
     source.start();
     source.stop(t + duration + 0.02);
   }
-  function boom(big) {
-    play("crack", 0.13, 0.18);
-    play("boom", big ? 0.96 : 0.38, big ? 0.55 : 0.23);
-    play("", 0.42, 0.15, big ? 125 : 225, 42);
+  function boom(big,pan=0) {
+    play("crack", 0.13, 0.18,0,0,pan);
+    play("boom", big ? 0.96 : 0.38, big ? 0.55 : 0.23,0,0,pan);
+    play("", 0.42, 0.15, big ? 125 : 225, 42,pan);
   }
   const maps = {};
   function glow(x, y, r, color, alpha) {
@@ -128,8 +133,10 @@ function festivalFX(canvas) {
   }
   function sparkW(o, vx, vy, vz, color, life, g, size) {
     if (wparticles.length >= max) return;
-    wparticles.push({ x: o[0], y: o[1], z: o[2], vx, vy, vz, color,
-      life, ttl: life, g, size: size || 0.012, floor: 0.025, seed:R()*tau });
+    const p=recycled.pop()||{};
+    p.x=o[0];p.y=o[1];p.z=o[2];p.vx=vx;p.vy=vy;p.vz=vz;p.color=color;
+    p.life=p.ttl=life;p.g=g;p.size=size||.012;p.floor=api.floor(o[0],o[2])+.025;
+    p.seed=R()*tau;wparticles.push(p);
   }
   function hazeW(o, n) {
     for (let i = 0; i < n; i++)
@@ -145,7 +152,7 @@ function festivalFX(canvas) {
     opts = opts || {};
     let big = n >= 60;
     n = emit(n);
-    if (opts.boom !== false) boom(big);
+    if (opts.boom !== false) boom(big,api.pan(o[0],o[2]));
     flashW(o, col, big ? 2 : 0.65);
     if (opts.haze !== false) hazeW(o, big ? 2 : 1);
     if (o[1] < 2.4 && opts.paper !== false) {
@@ -153,7 +160,7 @@ function festivalFX(canvas) {
       for (let j = 0; j < emit(5) && wpaper.length < 36; j++)
         wpaper.push({ x: o[0], y: o[1], z: o[2],
           vx: R() * 3.4 - 1.7, vy: 1 + R() * 2.6, vz: R() * 3.4 - 1.7,
-          age: 0, floor: Math.max(0.02, o[1] - 0.3) + R() * 0.05,
+          age: 0, floor: api.floor(o[0],o[2])+.022,
           angle: R() * 6, color: j % 5 ? "#cc1b0c" : "#ffbc43" });
     }
     if (opts.ring !== false && !big && o[1] < 1)
@@ -306,11 +313,19 @@ function festivalFX(canvas) {
       if (ready) { play("crack", 0.17, 0.033); once(0.09); }
     }
     if (i === 2 || i === 3) {
-      let a = i === 2
-        ? at(Math.cos(t * 10) * (0.15 + t * 0.22), 0.3 + t * 0.85,
-            Math.sin(t * 10) * (0.15 + t * 0.22))
-        : at(Math.asin(Math.sin(t * 5)) * 0.85, 0.16 + Math.abs(Math.sin(t * 7)) * 0.2,
-            Math.cos(t * 3.1) * 0.5);
+      let a;
+      if(i===2){
+        const phi=t*10+Math.sin(t*6),r=.15+t*.22;
+        a=at(Math.cos(phi)*r,.17+t*.8+.22*Math.abs(Math.sin(t*6)),Math.sin(phi)*r);
+      }else{
+        if(!s.runner)s.runner={x:o[0],z:o[2],angle:s.yaw||0};
+        const m=s.runner;
+        m.angle+=dt*(3.3*Math.sin(t*8)+1.5);
+        const x=m.x-Math.sin(m.angle)*dt*2.1,z=m.z-Math.cos(m.angle)*dt*2.1;
+        if(api.block(x,m.z))m.angle=-m.angle;else m.x=x;
+        if(api.block(m.x,z))m.angle=Math.PI-m.angle;else m.z=z;
+        a=[m.x,api.floor(m.x,m.z)+.075+.09*Math.abs(Math.sin(t*17)),m.z];
+      }
       let q = proj(a[0], a[1], a[2]);
       if (q && q.visible) glow(q.x, q.y, 0.14 * q.s, gold, 1);
       for (let j = 0; j < dt * 80 * budget; j++) {
@@ -329,7 +344,8 @@ function festivalFX(canvas) {
       once(4);
     }
     if (i === 6 && ready && t < 3.1) { // 一千响做小：不真做1000响，短促小爆
-      let a = at(Math.sin(t * 16) * 0.14, 0.5 - t * 0.06, 0);
+      let a=at(Math.sin(t*16)*.12,.25-t*.064,.38-t*.25);
+      if(ready)api.settle(a[0]+R()*.45-.225,a[2]+R()*.45-.225,t*7,"#d62516");
       const sparse = s.beat % 4 === 0;
       burstW(a, sparse?gold:colors[0], sparse?18:9, "", { boom: false, ring: false,
         paper: sparse, haze: sparse });
@@ -337,7 +353,7 @@ function festivalFX(canvas) {
         for(let j=0;j<emit(9);j++)
           sparkW(a,(R()-.5)*3,1+R()*2,R()-.5,"#ffba49",.49,6,.012);
       }
-      play("crack", 0.09, 0.1); // 合并音效：一声脆响代一串
+      play("crack", 0.09, 0.1,0,0,api.pan(a[0],a[2])); // 合并音效：一声脆响代一串
       once(t < 1.2 ? 0.17 : t < 2.2 ? 0.13 : 0.1);
     }
     if ((i === 7 || i === 8) && t < 4.75) {
@@ -358,7 +374,7 @@ function festivalFX(canvas) {
       }
       let q = proj(o[0], o[1] + 0.25, o[2]);
       if (q && q.visible) glow(q.x, q.y, 0.3 * q.s, i === 7 ? gold : ice, 0.85);
-      if (ready) { play("crack", 0.3, 0.047); hazeW(o, 1); once(0.19); }
+      if (ready) { if(api.light)api.light(i===7?gold:ice,.72,o); play("crack", 0.3, 0.047,0,0,api.pan(o[0],o[2])); hazeW(o, 1); once(0.19); }
     }
     if (i === 10 && ready && s.beat < 6) {
       launchW(o, at(s.beat % 2 ? 2.2 : -2.2, 6.5 + (s.beat % 3), 0),
@@ -752,7 +768,9 @@ function festivalFX(canvas) {
     for (let i = wpaper.length - 1; i >= 0; i--) {
       const p = wpaper[i];
       p.age += dt;
-      if (p.age > 3.5) { wpaper.splice(i, 1); continue; }
+      if(p.age>1.5&&p.y<=p.floor+.075||p.age>3.5){
+        api.settle(p.x,p.z,p.angle,p.color);wpaper.splice(i,1);continue;
+      }
       p.vy -= dt * 3.4;
       p.vx *= Math.exp(-1.8 * dt); p.vz *= Math.exp(-1.8 * dt);
       p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
@@ -828,7 +846,11 @@ function festivalFX(canvas) {
     for (let i = wparticles.length - 1; i >= 0; i--) {
       let p = wparticles[i];
       p.life -= dt;
-      if (p.life <= 0) { wparticles.splice(i, 1); continue; }
+      if (p.life <= 0) {
+        recycled.push(p);const tail=wparticles.pop();
+        if(i<wparticles.length)wparticles[i]=tail;
+        continue;
+      }
       // Fixed shutter interval avoids 60 Hz trails shrinking to pinpoints.
       const exposure=Math.min(p.ttl-p.life,p.ttl>1.5 ? .195 : p.ttl>=1 ? .135 : .091);
       const ox=p.x-p.vx*(exposure-dt), oy=p.y-p.vy*(exposure-dt), oz=p.z-p.vz*(exposure-dt);
@@ -881,7 +903,7 @@ function festivalFX(canvas) {
     play,
     stop,
     low() {
-      max = 160;
+      ceiling=.45;max = 160;
       budget = Math.min(budget, 0.45);
     },
     stats() {
@@ -921,6 +943,10 @@ function festivalFX(canvas) {
     },
     anchorPos() {
       return active && active.anchor ? active.anchor.slice() : null;
+    },
+    floor:()=>0,block:()=>false,settle(){},pan:()=>0,
+    quality(q){
+      max=[160,260,360][q];ceiling=[.45,.84,1][q];budget=ceiling;
     },
     project: null,
     fire(id, x, y, targets, done, station, anchor, yaw) {

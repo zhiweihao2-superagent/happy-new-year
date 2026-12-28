@@ -315,6 +315,7 @@
     greetedThisVisit = false; currentHost = null;
     resetMove();
     if (world) world.room(-1);
+    wake();
     $("hud").style.visibility = "";
     $("veil").hidden = true;
     refresh();
@@ -435,6 +436,71 @@
       3,
     );
   }
+  const options={quality:1,sense:1,steady:false,left:false,quiet:true};
+  const gains=[.68,1,1.42];
+  let lastInput=now,equipAt=-10,stride=0,pace=0,lagX=0,lagY=0,
+    prevYaw=0,prevPitch=0,nextStep=0,nextLocal=0,quiet=false;
+  let wakePointer=null;
+  function wake(e){
+    if(e&&e.type==="pointerdown")wakePointer=quiet?e.pointerId:null;
+    lastInput=now;
+    if(quiet){quiet=false;$("game").classList.remove("quietView");}
+  }
+  ["pointerdown","pointermove","keydown","wheel"].forEach(k=>window.addEventListener(k,wake,true));
+  function configure(){
+    const q=options.quality;
+    $("game").classList.toggle("southpaw",options.left);
+    slow=0;low=q===0;
+    if(world)world.settings(q,options.steady);
+    fx.quality(q);
+    if(gear)gear.quality(q);
+    wake();
+  }
+  function preferences(){
+    const row=(key,label,value)=>make("pref:"+key,label+"<b>"+value+" ›</b>","preference");
+    open("操作与画面",row("sense","视角灵敏度",["慢","标准","快"][options.sense])+
+      row("left","操作布局",options.left?"左手点火":"右手点火")+
+      row("steady","镜头晃动",options.steady?"关":"开")+
+      row("quiet","空闲时隐藏界面",options.quiet?"开":"关")+
+      row("quality","画质",["流畅",low&&options.quality===1?"均衡 · 已降载":"均衡","精致"][options.quality])+
+      small("均衡模式会根据帧率降低画质。轻触空白处唤回界面。")+make("pause","返回菜单","mini"));
+  }
+  function movement(mv,dt){
+    const p=world.pos,v=mv?mv.speed:0;
+    const yaw=prevYaw-p.yaw,pitch=prevPitch-p.pitch;
+    prevYaw=p.yaw;prevPitch=p.pitch;
+    pace+=(Math.min(1,v/3.6)-pace)*(1-Math.exp(-dt*7));
+    stride+=dt*v*2.7;
+    lagX=clip(lagX*Math.exp(-dt*8)+clip(yaw,-.15,.15)*58,-15,15);
+    lagY=clip(lagY*Math.exp(-dt*8)-clip(pitch,-.12,.12)*56,-13,13);
+    if(v>.25&&now>=nextStep){
+      const ice=mv.ice;
+      nextStep=now+(ice?.33:Math.min(.67,.95/v));
+      if(ice)fx.play("skate",.39,world.braking()?.072:.022*v/4);
+      else{
+        fx.play("crack",.105,.023*pace,0,0,Math.sin(stride)*.14);
+        fx.play("snow",.18,.041*pace);
+      }
+    }
+    if(now<nextLocal)return;
+    nextLocal=now+2+Math.random()*2;
+    const dog=world.village.dog;
+    if(Math.hypot(p.x-5,p.z+26)<4.5){
+      const pan=fx.pan(5,-26);
+      fx.play("fan",1.6,.016,96,93,pan);fx.play("crack",.048,.03,0,0,pan);
+    }else if(Math.hypot(p.x+5.7,p.z+21)<5){
+      const pan=fx.pan(-5.7,-21);
+      fx.play("radio",.7,.011,0,0,pan);
+      fx.play("",.32,.009,395,327,pan);
+    }else if(Math.hypot(p.x-2,p.z+16)<3){
+      fx.play("hen",.135,.036,680,390,fx.pan(2,-16));
+    }else if(dog&&Math.hypot(p.x-dog.x,p.z-dog.z)<4&&!$("game").classList.contains("onSled")){
+      const pan=fx.pan(dog.x,dog.z);
+      fx.play("woof",.19,.06,365,129,pan);fx.play("woof",.15,.051,0,0,pan);
+    }else if(Math.abs(p.x)>3.1&&p.z>-32&&p.z<-6){
+      fx.play("tap",.22,.018,1030,725,fx.pan(Math.sign(p.x)*6,p.z));
+    }
+  }
   function pauseMenu() {
     open(
       "村里菜单",
@@ -444,6 +510,7 @@
         make("bag",icon("bag")+"我的背包")+
         make("pauseSound",icon(s.sound?"sound":"mute")+(s.sound?"关闭声音":"打开声音"))+
       "</div>"+
+      make("preferences","操作与画面设置","choice")+
       (s.followUnlocked ? small("烟花秀已解锁") : make("follow","关注解锁烟花","mini"))+
       make("close","继续玩","red"),
       3,
@@ -786,7 +853,7 @@
     if (locked(i)) return unlockSheet(i);
     if (!quantity(i)) return grid(false);
     placed = "";
-    s.sel = i;
+    s.sel = i;equipAt=now;
     gun = false;
     save();
     if (
@@ -1093,7 +1160,10 @@
     const m = motion,
       i = m ? m.i : s.sel,
       t = m ? now - m.start : 0;
-    const bob = Math.sin(now * 2.5) * 2;
+    const sway=options.steady?0:pace;
+    const bob=options.steady?0:Math.sin(now*2.5)*2+Math.sin(stride)*5*sway+lagY;
+    const side=options.steady?0:Math.sin(stride*.5)*6*sway+lagX;
+    const lower=world?Math.max(0,-world.pos.pitch-.18)*33:0;
     const k = (v) => {
       v = clip(v, 0, 1);
       return v * v * (3 - 2 * v);
@@ -1265,8 +1335,8 @@
     }
     function drawLeftIncense() {
       if (gun) return;
-      const lx = W * 0.155,
-        ly = H * 0.775 + Math.sin(now * 2.1) * 2 * U;
+      const lx=W*.155+(side*.64)*U,
+        ly=H*.775+(bob*.68+lower)*U;
       glove(lx, ly, true, () =>
         line(0, 0, -52, -47, 4, "#ffd895"),
       );
@@ -1295,8 +1365,8 @@
       return;
     }
     if (i!==0 && !sparkler && !(m && m.stage === "light")) drawLeftIncense();
-    let x = W * 0.67,
-      y = H * 0.745 + bob * U,
+    let x = W * .67 + side*U,
+      y = H * .745 + (bob+lower+(!m?110*(1-k((now-equipAt)/.38)):0))*U,
       scale = 1;
     if (gun) {
       x = W * (0.64 + 0.16 * aim.x);
@@ -1314,7 +1384,9 @@
           134 * U -
           y) *
         blend;
-      fx.finger([(x - 42 * U) / W, (y - 134 * U) / H]);
+      const f=clip((now-litAt)/5,0,1);
+      if(gear)gear.burn(f);
+      fx.finger([(x-(42-21*f)*U)/W,(y-(134-78*f)*U)/H]);
     }
     if (m && m.fixed) {
       if (m.anchor && world) {
@@ -1861,6 +1933,12 @@
     }
     if (name === "map") return map();
     if (name === "stamps") return stampsPanel();
+    if(name==="preferences")return preferences();
+    if(name==="pref"&&Object.prototype.hasOwnProperty.call(options,arg)){
+      const old=options[arg];
+      options[arg]=typeof old==="boolean"?!old:(old+1)%3;
+      s.options=options;configure();save();return preferences();
+    }
     if (name === "pause") return pauseMenu();
     if (name === "pauseSound") {
       s.sound = !s.sound;
@@ -2102,9 +2180,9 @@
   $("action").onpointermove = (e) => {
     if (!charge || charge.id !== e.pointerId || !world) return;
     if (actionLook) {
-      world.pos.yaw -= (e.clientX - actionLook[0]) * 0.005;
+      world.pos.yaw -= (e.clientX - actionLook[0]) * .005*gains[options.sense];
       world.pos.pitch = clip(
-        world.pos.pitch - (e.clientY - actionLook[1]) * 0.003, -0.89, 1.15);
+        world.pos.pitch - (e.clientY - actionLook[1]) * .003*gains[options.sense], -0.89, 1.15);
     }
     actionLook = [e.clientX, e.clientY];
   };
@@ -2155,6 +2233,7 @@
     surface.setPointerCapture(e.pointerId);
     look = [e.pointerId, e.clientX, e.clientY];
     aimAt(e);
+    if(wakePointer===e.pointerId)return;
     if (motion && motion.stage === "wait") {
       // 点一下屏幕划火柴；拖动是转视角看地上的炮，不误点火
       pressPending = { id: e.pointerId, x: e.clientX, y: e.clientY, at: now, waitTap: true };
@@ -2188,9 +2267,9 @@
       pressPending = null; // 大幅快速拖动 = 看四周；蓄力中拖动转视角瞄准
     if (!gun && world && $("veil").hidden) {
       // 往右划往右看、往上划往上看（蓄力瞄准拖动同向）
-      world.pos.yaw -= (e.clientX - look[1]) * 0.005;
+      world.pos.yaw -= (e.clientX - look[1]) * .005*gains[options.sense];
       world.pos.pitch = clip(
-        world.pos.pitch - (e.clientY - look[2]) * 0.003,
+        world.pos.pitch - (e.clientY - look[2]) * .003*gains[options.sense],
         -0.89,
         1.15,
       );
@@ -2281,6 +2360,11 @@
     outing=winterOuting({s,w:world,open,close,make,save,refresh,toast,fx,fmt,cmd,
       use,busy:()=>blocked||!!motion||!!charge||gun,advance:advanceClock,
       wish:()=>quantity(11)&&!locked(11)?(s.sel=11,placed="",write()):item(11,true)});
+    if(s.options)Object.keys(options).forEach(k=>{
+      const n=s.options[k];
+      if(typeof n===typeof options[k]&&(typeof n==="boolean"||[0,1,2].includes(n)))options[k]=n;
+    });
+    s.options=options;configure();
     started = true;
     $("cover").hidden = true;
     $("sound").hidden=true;
@@ -2302,6 +2386,12 @@
     last = t;
     now += dt;
     if (started){
+      if(world)world.timeOfDay(s.clockT);
+      const idle=(now-lastInput)*1000;
+      const fade=options.quiet&&$("veil").hidden&&!motion&&!charge&&!gun&&!warning&&
+        !outing.hideHands()&&!holding&&!stick&&!look&&!Object.keys(buttons).some(k=>buttons[k])&&
+        idle>(burning&&world&&world.pos.pitch>.15?1400:6500);
+      if(quiet!==!!fade){quiet=!!fade;$("game").classList.toggle("quietView",quiet);}
       advanceClock(dt);
       outing.tick(now,dt);
       if(midnightWish&&s.clockT%600>=420&&!blocked&&!motion&&!charge&&$("veil").hidden){
@@ -2311,11 +2401,11 @@
       }
     }
     if (world && $("veil").hidden) {
-      if (!low) {
+      if (!low&&options.quality===1) {
         slow = dt > 0.041 ? slow + 1 : Math.max(0, slow - 1);
         if (slow > 55) {
           world.low();
-          fx.low();
+          fx.low();if(gear)gear.quality(0);
           low = true;
         }
       }
@@ -2327,6 +2417,7 @@
           forward = +!!buttons.KeyS - +!!buttons.KeyW;
         const mv = world.step(walk[0] + right, walk[1] + forward,
           Math.min(0.075, dt));
+        movement(mv,dt);
         if (mv && mv.ice && mv.speed > 1.5) awardStamp(12);
         world.pos.yaw +=
           ((buttons.ArrowLeft ? 1 : 0) - (buttons.ArrowRight ? 1 : 0)) *
@@ -2369,7 +2460,7 @@
       $("veil").className.indexOf("bg-") < 0
     )
       world.animateRoom(now);
-    if (gear) gear.reset(innerWidth, innerHeight);
+    if (gear) gear.reset(innerWidth, innerHeight,dt);
     if(started&&outing.hideHands()&&!motion&&!burning){
       pen.clearRect(0,0,hands.width,hands.height);
       if(gear)outing.drawGrip(gear);
@@ -2501,7 +2592,16 @@
     }
     fx.sound(!document.hidden && s.sound);
   });
+  fx.floor=(x,z)=>world?world.groundY(x,z):0;
+  fx.block=(x,z)=>world&&world.obstacle(x,z);
+  fx.settle=(x,z,a,c)=>{if(world)world.traces.paper(x,z,a,c);};
+  fx.pan=(x,z)=>{
+    if(!world)return 0;
+    const p=world.pos,dx=x-p.x,dz=z-p.z;
+    return (dx*Math.cos(p.yaw)-dz*Math.sin(p.yaw))/Math.max(1,Math.hypot(dx,dz));
+  };
   fx.light = (color, power, at) => {
+    if(gear&&world)gear.flash(color,power/(1+(at?Math.hypot(at[0]-world.pos.x,at[2]-world.pos.z):0)*.18));
     if (world) world.light(color, power, at);
   };
   // 世界坐标 -> 屏幕像素投影（特效锚定用），s 为每米像素数
