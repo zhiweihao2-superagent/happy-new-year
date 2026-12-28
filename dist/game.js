@@ -68,6 +68,7 @@
   const labels = {
     snow: "雪人",
     wood: "柴火垛",
+    bench: "长椅", jar: "缸口",
     brick: "砖台",
     street: "出门拜年",
     home: "回小院",
@@ -343,16 +344,18 @@
             : s.sel === 9
               ? "点引线"
               : large(s.sel)
-                ? "放地上"
-                : "按住点火"
+                ? "摆放"
+                : throwable(s.sel) ? "按住投掷" : "按住点火"
         : "挑鞭炮";
     const sheetOpen = !$("veil").hidden;
     const busy = blocked && !burning; // 燃放中仍可走动/摆下一排/点火
     $("setDown").hidden = busy || sheetOpen ||
       !(throwable(s.sel) || (large(s.sel) && s.sel !== 11)) || !quantity(s.sel);
+    const single = large(s.sel) && !$("setDown").hidden;
+    $("setDown").classList.toggle("primaryPlace",single);
     $("setDown").textContent = "摆地上";
     // Keep the pressed button mounted through ignition and zone changes.
-    $("action").hidden = (busy && !charge) || sheetOpen;
+    $("action").hidden = (busy && !charge) || sheetOpen || single;
     if (charge) $("action").textContent = "松手投掷";
     $("pad").hidden = !world || sheetOpen;
     $("nav").hidden = true;
@@ -860,7 +863,7 @@
     save();
     if (
       scene !== "night" && scene !== "river" &&
-      ([2, 4, 5, 7, 8, 10, 11].indexOf(i) >= 0 || (i === 9 && s.wood))
+      (i === 11 || (i === 9 && s.wood))
     )
       go("night");
     else close();
@@ -1015,7 +1018,6 @@
     if ((blocked && !burning) ||
       !(throwable(s.sel) || (large(s.sel) && s.sel !== 11)) ||
       !quantity(s.sel)) return;
-    if (scene === "street") go("night");
     beginMotion(s.sel, null, true); // 摆地上不点火，可摆一排
   };
   $("igniteBtn").onclick = () => igniteTarget();
@@ -1066,11 +1068,11 @@
       if (sp)
         return {
           x: sp[0],
-          y: placed === "brick" || placed === "stand" ? 0.64 : 0,
+          y: placed === "brick" || placed === "stand" ? .676 : 0,
           z: sp[2],
         };
     }
-    return anchorAhead(2.3);
+    return world.placementTop() || anchorAhead(2.3);
   }
   function dropAt(i, anchor) {
     if (anchor && world) {
@@ -1079,12 +1081,17 @@
     }
   }
   function placeFloor(i, anchor) {
+    if (anchor && floorItems.some(o=>Math.hypot(o.anchor.x-anchor.x,o.anchor.y-anchor.y,o.anchor.z-anchor.z)<.32)){
+      toast("这里已经摆了一盒，换个位置吧");
+      refresh();
+      return null;
+    }
     if (!anchor || !use(i)) return null; // 摆下即扣库存，点火不再扣
     const obj = { id: "f" + (++floorSeq), i: i, anchor: anchor,
       state: "placed", fuseAt: 0 };
     floorItems.push(obj);
     if (world) world.placeItem(i, anchor.x, anchor.y, anchor.z, obj.id);
-    toast(names[i] + "摆好了 · 再摆一个，或转视角准星对准它点火");
+    toast((anchor.surface ? "已摆在"+labels[anchor.surface]+"上" : "摆好了")+" · 对准鞭炮点火");
     refresh();
     return obj;
   }
@@ -1125,7 +1132,7 @@
     if (fixed) {
       motion.anchor = anchorForStation();
       motion.target = motion.anchor
-        ? world.projectPoint(motion.anchor.x, 0.45, motion.anchor.z)
+        ? world.projectPoint(motion.anchor.x, motion.anchor.y + 0.35, motion.anchor.z)
         : placed
           ? locate(placed)
           : null;
@@ -1395,7 +1402,7 @@
     }
     if (m && m.fixed) {
       if (m.anchor && world) {
-        const pr = world.projectPoint(m.anchor.x, 0.45, m.anchor.z);
+        const pr = world.projectPoint(m.anchor.x, m.anchor.y + 0.35, m.anchor.z);
         m.target = {
           x: clip(pr.x, 0.06, 0.94),
           y: clip(pr.y, 0.12, 0.9),
@@ -1570,7 +1577,7 @@
   function burn(i, points, free = false, floorObj = null) {
     if (blocked || (!free && !use(i))) return;
     let origin = placed ? locate(placed) : null,
-      station = placed;
+      station = placed || (floorObj && floorObj.anchor.surface) || "";
     placed = "";
     litAt = now;
     sparkler = i === 1 && !station;
@@ -2059,7 +2066,14 @@
       );
     }
     if (name === "confirmPlace" && placed) beginMotion(i);
-    if (name === "wood") toast("奶奶说，别碰烧炕的柴！");
+    if (name === "wood") {
+      if(world){
+        const p=world.pos,dx=2.9-p.x,dz=-1-p.z;
+        p.yaw=Math.atan2(-dx,-dz);
+        p.pitch=-.16;
+      }
+      toast("靠近柴垛，对准顶部，出现金圈后点摆放");
+    }
     if (name === "type" || name === "draw") {
       mode = name;
       write();
@@ -2518,10 +2532,22 @@
       speechUntil = 0;
       $("speech").hidden = true;
     }
+    const aiming=world&&started&&$("veil").hidden&&!motion&&!charge&&!outing.hideHands();
+    const preview=aiming&&!$("setDown").hidden;
+    const top=aiming&&(preview||floorItems.length)?world.placementTop():null;
+    const occupied=top&&floorItems.find(o=>o.state==="placed"&&
+      Math.hypot(o.anchor.x-top.x,o.anchor.y-top.y,o.anchor.z-top.z)<.32);
+    if(world)world.previewTop(preview&&!occupied?top:null);
+    $("crosshair").classList.toggle("support",!!(top&&preview));
+    $("game").classList.toggle("onSupport",!!occupied);
+    if(preview){
+      const label=top?"摆上"+labels[top.surface]:"摆地上";
+      if($("setDown").textContent!==label)$("setDown").textContent=label;
+    }
     // 第十轮自由视角点火：中心准星拾取地上鞭炮
     if (world && started && $("veil").hidden &&
         floorItems.some((o) => o.state === "placed")) {
-      const pick = world.pickPlaced();
+      const pick = occupied ? occupied.id : world.pickPlaced();
       const obj = floorItems.find((o) => o.id === pick &&
         o.state === "placed");
       targetedId = obj ? obj.id : null;
@@ -2533,7 +2559,8 @@
     } else {
       targetedId = null;
       if (world) world.highlightPlaced(null);
-      $("crosshair").hidden = true;
+      $("crosshair").classList.remove("on");
+      $("crosshair").hidden = !preview;
       $("igniteBtn").hidden = true;
     }
     for (const obj of floorItems.slice())
@@ -2667,7 +2694,7 @@
   window.__ny = { state: () => s, cmd, advanceClock, dayNightState,
     favorGain, greetCooldown,
     floor: () => floorItems.map((o) => ({ id: o.id, i: o.i, state: o.state,
-      x: o.anchor.x, z: o.anchor.z })),
+      x: o.anchor.x, y:o.anchor.y, surface:o.anchor.surface, z: o.anchor.z })),
     targeted: () => targetedId, ignite: igniteTarget,
     world: () => world };
   refresh();

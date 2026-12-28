@@ -903,3 +903,7 @@ nav button{min-height:44px}
 #game #sheet .grid .selected{border-color:#9b2c1f;background:#ffdfac}
 #game #sheet .grid button:active{filter:brightness(.93)}
 @media(prefers-reduced-motion:reduce){#hud,#sheet{transition:none;animation:none}}
+#game #setDown.primaryPlace{bottom:calc(42px + var(--safeB));min-height:52px;min-width:96px;padding:0 12px;font-size:15px;font-weight:700;border-radius:19px;color:#fff2d0;background:linear-gradient(#d6482b,#a32319);border:1px solid #ffc66b;box-shadow:0 4px 0 #6e2619}
+#crosshair.support{border-color:#ffcf56;box-shadow:0 0 0 2px #58260ba8,0 0 12px #ffc331}
+#game.onSupport #setDown{display:none}
+#game.onSupport #igniteBtn{bottom:calc(110px + var(--safeB))}
