@@ -325,6 +325,7 @@ function outingScene(w){
   const routine=villageRoutine(w);
   function push(t,riding){
     const p=w.pos,a=p.yaw;
+    kid.seated=riding;
     cart.visible=p.z< -30;gloves.visible=riding;
     if(!riding){
       if(seated){
@@ -480,13 +481,12 @@ function outingScene(w){
         x=p.x-1.32*Math.cos(p.yaw);z=p.z+1.32*Math.sin(p.yaw);
       }
       if(follow&&w.obstacle(x,z)){x=p.x+.64*Math.cos(p.yaw);z=p.z-.64*Math.sin(p.yaw);}
-      const k=Math.hypot(kid.x-x,kid.z-z)>8?1:1-Math.exp(-dt*3.2);
-      kid.x+=(x-kid.x)*k;kid.z+=(z-kid.z)*k;
-      const stride=Math.min(1,Math.hypot(x-kid.x,z-kid.z));
-      kid.g.position.set(kid.x,w.groundY(kid.x,kid.z)+.054*stride*Math.abs(Math.sin(t*9)),kid.z);
-      const look=running?Math.PI:Math.atan2(p.x-kid.x,p.z-kid.z);
-      kid.g.rotation.y+=wrap(look-kid.g.rotation.y)*k;
-      kid.model.userData.hips.forEach((h,k)=>h.rotation.x=.38*stride*Math.sin(11*t+k*Math.PI));
+      const dx=x-kid.x,dz=z-kid.z,d=Math.hypot(dx,dz);
+      const k=d<.018?0:Math.min(1-Math.exp(-dt*3.2),dt*(running?4.4:3.6)/d);
+      kid.x+=dx*k;kid.z+=dz*k;
+      kid.g.position.set(kid.x,w.groundY(kid.x,kid.z),kid.z);
+      const look=d>.15?Math.atan2(dx,dz):Math.atan2(p.x-kid.x,p.z-kid.z);
+      kid.g.rotation.y+=wrap(look-kid.g.rotation.y)*(1-Math.exp(-dt*10));
       kid.watching=state.friend?state.watchUntil:0;
       push(t,riding);
       w.traces.move(p,riding?cart:null,w.night(),w.braking());

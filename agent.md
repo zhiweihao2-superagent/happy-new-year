@@ -97,3 +97,7 @@
 - 在仓库根目录执行 `blender -b -t 2 -P scripts/sculpt_liu_body.py`，复用 art-source/liu.blend 的头部，生成静态全身源文件 art-source/liu-body.blend 和游戏分件 dist/liu-body.js。
 - dist/models.js 的 liuBody 负责花布纹理与动作衔接。保留双腿独立摆动，检查捂耳时手套随头移动、扫帚不穿身。其他村民继续使用原模型。
 - 构建后用 release/pages 启动静态服务，运行 `python tests/liu.py http://127.0.0.1:4055/villagers.html`，再检查正侧面、拜年、炮响和村内实际效果。
+
+### v46 村民脚步
+- 各活动负责更新人物位置和朝向。world.js 在渲染前统一调用 winter.js 的 villageFootsteps，根据实际位移交替落脚，支撑脚锁定在世界坐标。避免在活动中额外抬高角色或按时间摆腿。冰车坐姿用 seated 暂停步态。
+- 修改腿部模型后运行 node tests/gait.js，检查两种腿型在转弯、不同速度和停步时的脚底位置，并用 tests/winter.py 和 tests/rescue.py 回归冰车和救火。

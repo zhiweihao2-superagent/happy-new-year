@@ -77,7 +77,6 @@ function villageRoutine(w){
       const path=routes[i];
       if(!path)return;
       const r=n.walk||(n.walk={next:t+6+i,way:0,dir:1});
-      let moving=false;
       if(!occupied&&t>r.next){
         const [x,z]=path[r.way],dx=x-n.x,dz=z-n.z,d=Math.hypot(dx,dz);
         if(d<.03){
@@ -87,16 +86,69 @@ function villageRoutine(w){
           }
           r.way+=r.dir;
         }else{
-          moving=true;
           const f=Math.min(1,dt*(i===5?.44:.78)/d);
           n.x+=dx*f;n.z+=dz*f;
           const a=Math.atan2(dx,dz)-n.g.rotation.y;
           n.g.rotation.y+=Math.atan2(Math.sin(a),Math.cos(a))*Math.min(1,dt*7);
         }
       }
-      const swing=moving?Math.sin(t*(i===5?6:8)):0;
-      n.model.userData.hips.forEach((h,j)=>h.rotation.x=(j?1:-1)*swing*.33);
-      n.g.position.set(n.x,w.groundY(n.x,n.z)+Math.abs(swing)*.026,n.z);
+      n.g.position.set(n.x,w.groundY(n.x,n.z),n.z);
     });
   };
+}
+
+// Keep the supporting sole in world space. Both the sculpted boots and
+// the separate shoes have a sole plane 0.78 model units below the hip.
+function villageFootsteps(n,time){
+  const rig=n.model.userData,scale=n.model.scale.y;
+  const {x,z}=n.g.position,yaw=n.g.rotation.y,c=Math.cos(yaw),s=Math.sin(yaw);
+  let walk=n.gait;
+  if(n.seated||!n.g.visible){
+    if(walk)rig.hips.forEach(h=>{h.matrixAutoUpdate=true;h.updateMatrix();});
+    n.gait=null;
+    return;
+  }
+  if(!walk||Math.hypot(x-walk.x,z-walk.z)>1.4){
+    rig.hips.forEach(h=>{h.matrixAutoUpdate=true;h.updateMatrix();});
+    walk=n.gait={x,z,time,phase:0,side:0,feet:rig.hips.map((h,i)=>{
+      const u=(rig.tailored?h.position.x:(i? .087:-.087))*scale;
+      const v=(rig.tailored?0:(i?.048:.004))*scale;
+      return {u,v,x:x+c*u+s*v,z:z-s*u+c*v};
+    })};
+  }
+  const dx=x-walk.x,dz=z-walk.z,d=Math.hypot(dx,dz);
+  const dt=Math.max(.001,time-walk.time),speed=d/dt/scale;
+  walk.x=x;walk.z=z;walk.time=time;
+  const length=scale*Math.min(.65,.24+.105*speed);
+  const active=d>.0001;
+  const foot=walk.feet[walk.side];
+  if(!walk.phase&&!active){
+    // Turn in place or collect the trailing foot after stopping.
+    const off=f=>Math.hypot(f.x-x-c*f.u-s*f.v,f.z-z+s*f.u-c*f.v);
+    if(off(foot)<.003){
+      if(off(walk.feet[1-walk.side])<.003)return;
+      walk.side=1-walk.side;
+    }
+  }
+  const f=walk.feet[walk.side];
+  // Advance from the last foot position, even when stopping mid-stride.
+  const prev=walk.phase;
+  const p=walk.phase=Math.min(1,prev+(active?Math.max(d/length,dt*1.65):dt*6));
+  const ease=1-((1-p)/(1-prev))**2*(1+2*p)/(1+2*prev);
+  const lead=active?length*.5/d:0;
+  f.x+=(x+c*f.u+s*f.v+dx*lead-f.x)*ease;
+  f.z+=(z-s*f.u+c*f.v+dz*lead-f.z)*ease;
+  if(!prev)walk.height=Math.min(.155,.047+.029*speed);
+  const lift=Math.sin(Math.PI*p)*walk.height;
+  rig.hips.forEach((h,i)=>{
+    const a=walk.feet[i],X=a.x-x,Z=a.z-z;
+    // Shear from hip to ankle so the sole remains level through contact.
+    h.matrixAutoUpdate=false;
+    h.updateMatrix();
+    const m=h.matrix.elements;
+    m[4]=(a.u-c*X+s*Z)/(.78*scale);
+    m[6]=(a.v-s*X-c*Z)/(.78*scale);
+    m[5]=1-(i===walk.side?lift:0)/.78;
+  });
+  if(p===1){walk.side=1-walk.side;walk.phase=0;}
 }
