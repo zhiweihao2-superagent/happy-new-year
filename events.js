@@ -53,10 +53,10 @@ function yardRescue(w,root,group,part,bake,pipe){
       const angle=[-1.4,0,-2.68,2.85,1.29,2.1][j];
       const tx=2.86+1.85*Math.cos(angle),tz=-1+1.85*Math.sin(angle);
       const run=u>0&&u<1;
+      const oldX=n.x,oldZ=n.z;
       n.x=x+(tx-x)*u-Math.sin(u*Math.PI)*x*.77;n.z=z+(tz-z)*u;
-      n.g.position.set(n.x,run?.065*Math.abs(Math.sin(t*11)):0,n.z);
-      n.g.rotation.y=age>=14?yaw:run?(age>10?Math.PI:0):Math.atan2(2.86-n.x,-1-n.z);
-      n.model.userData.hips.forEach((h,k)=>h.rotation.x=run?.41*Math.sin(t*11+k*Math.PI):0);
+      n.g.position.set(n.x,w.groundY(n.x,n.z),n.z);
+      n.g.rotation.y=age>=14?yaw:run?Math.atan2(n.x-oldX,n.z-oldZ):Math.atan2(2.86-n.x,-1-n.z);
       can.visible=age>.7&&age<10;
       const pouring=age>arrival+1&&age<9.15;
       can.position.set(n.x+.26, pouring?1.12:.55,n.z+.23);

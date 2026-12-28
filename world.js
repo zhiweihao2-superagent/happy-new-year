@@ -2081,6 +2081,7 @@ function buildVillage(host) {
         npc.model.userData.sweep(time,Math.atan2(Math.sin(angle),Math.cos(angle)),time<npc.talkUntil,reacting,npc.rest);
         if(npc.watching>time)npc.model.userData.head.rotation.x=-.5;
       }
+      villageFootsteps(npc,time);
     }
     for (const sp of smoke) {
       const t = (time * 0.07 + sp.userData.off) % 1;
