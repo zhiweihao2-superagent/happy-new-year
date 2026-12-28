@@ -81,3 +81,9 @@
 
 - 移除村庄和小卖铺循环欢呼、无交互时的零钱声和街边提示音。雪地用左右脚交替的雪粒压实声，冰面区分滑行与刹车。脚步直接进入总线，不叠加爆竹的墙面回声。
 - 远处爆竹从不同位置截取短串并淡出，近处的一千响完整播放。tests/soundscape.py 生成 /tmp/newyear42.wav，最后两秒可试听轻脚步。
+
+### Blender 雪人和背景音（v43）
+
+- 在仓库根目录运行 blender -b -t 2 -P scripts/sculpt_snow.py 可重新生成 art-source/snowman.blend 和 dist/snowmesh.js。手工修改 .blend 后请先另存，脚本会覆盖生成文件。
+- 游戏使用三个网格，身体、帽子和鼻子的局部原点须与 world.js 和 village.js 动画一致。旧版模型用于独立图鉴和缺少网格数据时的回退。用 python tests/snow_model.py http://127.0.0.1:4053/ 验证动作与复位。
+- 背景鼓点不再自动敲锣和钹，敲钟、铁锅互动仍有声音。
