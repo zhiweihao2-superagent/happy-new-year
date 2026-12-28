@@ -475,6 +475,7 @@ function buildVillage(host) {
     streetProp(name,x,z,height,yaw,baseY);
   }
   // All hanging pieces rotate about their own rope anchor in two shared batches.
+  let lampBoost=0;
   const wind={value:0},lampShell=lit.clone(),lampFrame=solid.clone();
   let hanger=null;
   function sway(shader){
@@ -487,9 +488,11 @@ function buildVillage(host) {
     `);
   }
   lampShell.onBeforeCompile=lampFrame.onBeforeCompile=sway;
-  function lantern(x,y,z,r){
-    hanger=[x,y+r*2.63,z];
-    cyl(x,y+r*1.95,z,.012,r*1.36,.012,brown);
+  function lantern(x,y,z,r,hook){
+    const cap=y+r*1.23;
+    cyl(x,hook,z,.026,.047,.026,0x44251b);
+    hanger=[x,hook,z];
+    cyl(x,(cap+hook)/2,z,.012,hook-cap,.012,brown);
     ball(x,y,z,r,r*1.18,r,0xf5340c,0,0,0,lit);
     for(let k=-3;k<=3;k++){
       const radius=r*Math.sqrt(1-(k*.25)**2);
@@ -498,7 +501,7 @@ function buildVillage(host) {
     for(const d of [-1,1])cyl(x,y+d*r*1.17,z,r*.45,r*.2,r*.45,gold);
     cyl(x,y-1.76*r,z,.115*r,r,.115*r,red);
     ball(x,y-1.48*r,z,r*.173,r*.153,r*.173,gold);
-    light(x,y,z+.04,5.4*r);halos[halos.length-1].userData.sway=[x,z,r];
+    light(x,y,z+.04,5.4*r);halos[halos.length-1].userData.sway=[x,z,hook-y];
     for(let j=0;j<3;j++)cyl(x+(j-1)*r*.16,y-1.94*r,z,.039*r,r*.89,.039*r,gold,0,0,(j-1)*.08);
     hanger=null;
   }
@@ -585,8 +588,10 @@ function buildVillage(host) {
       win.scale.set(2.56,1.79,1);win.userData.at=.18+(houseCount*7%11)*.061;
       scene.add(win);halos.push(win);
     }
-    for (let a of [-1, 1])
-      lantern(X(a * 1.25, 2.6), 2.57, Z(a * 1.25, 2.6), 0.225);
+    for (let a of [-1, 1]){
+      beam(a*1.25,2.98,2.35,.09,.09,.7,white,woodMat);
+      lantern(X(a*1.25,2.6),2.48,Z(a*1.25,2.6),.225,2.98);
+    }
     shade(x, z, 10, 10);
   }
   for (let side of [-1, 1]) {
@@ -597,7 +602,8 @@ function buildVillage(host) {
     box(side * 3.8, 2.09, -6, 4.78, 0.19, 0.58, snow, 0, 0, 0, snowMat);
     box(side * 1.52, 1.54, -6, 0.55, 3.08, 0.75, white, 0, 0, 0, wallMat);
     box(side * 1.52, 1.52, -5.6, 0.26, 2.55, 0.06, red, 0, 0, 0, woodMat);
-    lantern(side * 1.52, 2.6, -5.21, 0.3);
+    box(side*1.52,2.96,-5.55,.1,.1,.87,white,0,0,0,woodMat);
+    lantern(side * 1.52, 2.49, -5.21, 0.3, 2.96);
     box(side * 1.21, 1.37, -6.46, 0.17, 2.74, 1.3, 0xb03a2a, 0, side * 0.19, 0, woodMat);
     for (let k = 0; k < 5; k++)
       box(
@@ -619,12 +625,9 @@ function buildVillage(host) {
   for (let sd of [-1, 1])
     for (let fx of [3.4, 5.6, 7.8]) prop("fence", sd * fx, -36.8, 1.15, 0);
   for (let sd of [-1, 1]) {
-    cyl(sd * 2.35, 1.25, -36.8, 0.09, 2.5, 0.09, brown);
-    lantern(sd * 2.35, 2.35, -36.55, 0.24);
+    postLamp(sd*2.35,2.35,-36.8,.24,sd);
     ball(sd * 2.6, 0.12, -36.4, 0.85, 0.34, 0.7, 0xb4c2da, 0, sd, 0, snowMat);
   }
-  put(plane, 0, 3.35, -36.75, 1.25, 0.42, 1, white, 0, 0, 0,
-    new T.MeshBasicMaterial({ map: sign("河边", 256), vertexColors: true }));
   for (let side of [-1, 1]) {
     let x = side * 2.55;
     block(x, -13, 0.12, 0.12);
@@ -646,19 +649,44 @@ function buildVillage(host) {
       );
     shade(x, -13, 0.8, 0.8);
   }
-  for (let i = -14; i <= 14; i++) {
-    let x = i * 0.36,
-      y = 3.95 + x * x * 0.057;
-    box(x, y, 0.3, 0.38, 0.019, 0.023, brown, 0, 0, x * 0.114);
-    if (i % 3 === 0 && i !== 0) lantern(x, y - 0.52, 0.3, 0.194);
+  // Snow-capped timber supports with a pair of rope lashings.
+  function post(x,z,top){
+    const foot=groundY(x,z)-.09;
+    cyl(x,(foot+top)/2,z,.078,top-foot,.078,white,0,0,0,woodMat);
+    for(const dy of [.12,.18])cyl(x,top-dy,z,.092,.038,.092,0x39211c);
+    ball(x,top,z,.095,.046,.095,snow,0,0,0,snowMat);
   }
-  for (let z of [-10, -17, -21]) {
-    for (let i = -5; i <= 5; i++) {
-      let h = 3.6 + 0.045 * i * i;
-      box(i, h, z, 1.05, 0.031, 0.032, brown, 0, 0, i * 0.09);
-      if (i % 2 === 0) lantern(i, h - 0.45, z, 0.22);
+  function postLamp(x,y,z,r,side){
+    const px=x+side*.48,hook=y+r*2.5;
+    post(px,z,hook+.15);
+    block(px,z,.15,.15);
+    box(x+side*.19,hook,z,.72,.087,.09,white,0,0,0,woodMat);
+    box(x+side*.32,hook-.17,z,.46,.065,.063,brown,0,0,side*.78);
+    lantern(x,y,z,r,hook);
+  }
+  // Sample the cable at the same knots used by the dangling lights.
+  function garland(z,low,sag,spacing,r,drop){
+    const edge=4.8, points=[-edge];
+    for(let j=-4;j<=4;j++)if(!spacing||j)points.push(j*(spacing||1));
+    points.push(edge);
+    const height=x=>low+sag*x*x;
+    for(const x of [-edge,edge]){
+      post(x,z,height(x)+.15);
+      block(x,z,.15,.15);
+    }
+    for(let j=1;j<points.length;j++){
+      const a=points[j-1],b=points[j],steps=Math.ceil((b-a)/.4);
+      let x=a;
+      for(let k=1;k<=steps;k++){
+        const end=a+(b-a)*k/steps,dy=height(end)-height(x);
+        box((x+end)/2,(height(x)+height(end))/2,z,Math.hypot(end-x,dy)+.003,.022,.024,0x432920,0,0,Math.atan2(dy,end-x));
+        x=end;
+      }
+      if(b<edge&&(spacing||b%2===0))lantern(b,height(b)-drop,z,r,height(b));
     }
   }
+  garland(.3,3.95,.044,1.08,.194,.52);
+  for(const z of [-10,-17,-23])garland(z,3.6,.045,0,.22,.45);
   // 第六轮：删掉深色锥体远山（穿模/色块感），远景靠羽化贴图+雾+冬树
   // 冬树立牌（生图抠图）在下方 NPC 段统一创建并朝向玩家
   const treeSpots = [];
@@ -888,8 +916,8 @@ function buildVillage(host) {
           new T.MeshBasicMaterial({map:price,vertexColors:true}));
       }
     }
-    lantern(x - 0.85, 1.95, z - 1.45, 0.2);
-    lantern(x - 0.85, 1.95, z + 1.45, 0.2);
+    lantern(x - 0.85, 1.95, z - 1.45, 0.2, 2.56);
+    lantern(x - 0.85, 1.95, z + 1.45, 0.2, 2.56);
   })();
   // 冰河 + 石桥（村口尽头，可走过桥）
   (function river() {
@@ -914,8 +942,8 @@ function buildVillage(host) {
       }
       box(side * 1.02, 0.86, -32.7, 0.07, 0.07, 2.5, white, 0.1, 0, 0, woodMat);
     }
-    lantern(-1.45, 1.65, -31.35, 0.21);
-    lantern(1.45, 1.65, -34.05, 0.21);
+    postLamp(-1.45,1.65,-31.35,.21,-1);
+    postLamp(1.45,1.65,-34.05,.21,1);
     lightPool(0, -31.2, 3.4, 1.6);
   })();
   // 沿街生活道具：立体模型（柴垛/水缸/长椅/自行车/晾衣绳）
@@ -1090,8 +1118,7 @@ function buildVillage(host) {
         ball(sd * 2.95, gy(z) + 0.02, z - 0.3, 0.8, 0.26, 0.7,
           0x9fb0cc, 0, j * 2, 0, snowMat);
       }
-      lantern(sd * 2.3, 2.5, -40.6, 0.23);
-      cyl(sd * 2.3, 1.95, -40.6, 0.05, 1.6, 0.05, white, 0, 0, 0, woodMat);
+      postLamp(sd*2.3,2.5,-40.6,.23,sd);
     }
     // Irregular snow banks break up the straight edge of the ice plane.
     for(let i=0;i<39;i++){
@@ -1109,8 +1136,7 @@ function buildVillage(host) {
       if(j%6===2)prop("reeds",river.east+1,z,1.2,null,.55);
     }
     for(const z of [-43.8,-48.3]){
-      cyl(6.1,1.48,z,.055,2.2,.055,white,0,0,0,woodMat);
-      lantern(6.1,2.56,z,.25);
+      postLamp(6.1,2.56,z,.25,-1);
     }
     // 冰面自然雪痕/冰裂细纹（无红黄线）
     for (let i = 0; i < 60; i++)
@@ -1127,14 +1153,12 @@ function buildVillage(host) {
     for (let j = 0; j < 10; j++)
       if(j<2||j>6)ball(6.25, .36, -41.6 - j * 1.12, 0.5, 0.2, 0.62,
         j % 2 ? 0xb4c2da : 0xa7b8d2, 0, j, 0, snowMat);
-    // 路西侧封死：立体栅栏+雪堆，挂牌
+    // 路西侧封死：立体栅栏+雪堆
     for (let fz of [-42.6, -45.1, -47.6, -50.1])
       prop("fence", -6.6, fz, 1.15, Math.PI / 2, 1.2);
     for (let j = 0; j < 9; j++)
       ball(-6.05, 1.3, -41.8 - j * 1.2, 0.7, 0.3, 0.75,
         j % 2 ? 0xa7b8d2 : 0xbcc9de, 0, j * 1.3, 0, snowMat);
-    put(plane, -6.45, 2.1, -44.5, 1.15, 0.5, 1, white, 0, Math.PI / 2, 0,
-      new T.MeshBasicMaterial({ map: sign("封路", 256), vertexColors: true }));
     // 河边空地道具：芦苇、雪橇、柴垛、灯笼杆
     for (let j = 0; j < 7; j++)
       if(j<2||j>4)prop("reeds", 6.05, -42.2 - j * 1.55, 1.25, null, .38);
@@ -1144,8 +1168,7 @@ function buildVillage(host) {
     }
     prop("wood", 3.6, -49.6, 1.05, null, 1.12);
     for (const [lx, lz] of [[3.2, -42.2], [3.46, -47.5], [3.4, -51]]) {
-      cyl(lx, 2.05, lz, 0.05, 1.9, 0.05, white, 0, 0, 0, woodMat);
-      lantern(lx, 3.15, lz, 0.24);
+      postLamp(lx,3.15,lz,.24,-1);
     }
     // 第七轮：背景墙环绕村子一周——8 段圆柱远景（北河/东荒地/南村庄/西村边，
     // 相邻段镜像复用），段间重叠羽化无硬线，顶部羽化融进夜空
@@ -1947,14 +1970,15 @@ function buildVillage(host) {
     fill.color.r*=1+.16*warm-.09*dawn;
     scene.fog.density=.022+.012*dawn;
     glow.opacity=.13+.32*nightFactor;wind.value=time;
-    lampShell.color.setScalar(.8+.2*nightFactor);
+    const baseLight=.8+.2*nightFactor;
+    lampShell.color.setRGB(baseLight+.55*lampBoost,baseLight+1.35*lampBoost,baseLight+.5*lampBoost);
     radiance.value.copy(flash.color).multiplyScalar(Math.min(1.6,flash.intensity*.42));
     for(const halo of halos){
       const {x,z}=halo.position;
       halo.visible=(x-pos.x)**2+(z-pos.z)**2<(low?240:840);
       if(halo.visible&&halo.userData.sway){
-        const [x0,z0,r]=halo.userData.sway;
-        halo.position.x=x0+r*2.63*(.084*Math.sin(time*1.36+x0*.38+z0*.24)+.025*Math.sin(time*3.7));
+        const [x0,z0,length]=halo.userData.sway;
+        halo.position.x=x0+length*(.084*Math.sin(time*1.36+x0*.38+z0*.24)+.025*Math.sin(time*3.7));
       }
       if(halo.userData.at)halo.material.opacity=.5*Math.max(0,Math.min(1,(nightFactor-halo.userData.at)*6));
 
@@ -2062,7 +2086,7 @@ function buildVillage(host) {
     return "";
   }
   return {
-    village:{scene,people,fade,kid:people[1],hat,nose:snowFigure.children[0].userData.nose},
+    village:{scene,people,fade,set lampBoost(v){lampBoost=v;},kid:people[1],hat,nose:snowFigure.children[0].userData.nose},
     pos,
     setNight(k) {
       const v = Math.max(0, Math.min(1, k));
