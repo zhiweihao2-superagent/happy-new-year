@@ -627,6 +627,10 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
       const j=+Object.keys(v.upset)[0];
       return tell("刚才吓到"+ui.names[j]+"了，点这里去道歉 ›","find:"+j);
     }
+    if(near<0&&!s.stamps[6]&&t<24){
+      tell("去小卖铺买鞭炮  ›\n"+(s.money<1?"先给长辈拜年领压岁钱":"有 "+s.money+" 元压岁钱，去挑一盒吧"),"go:shop");
+      return;
+    }
     if(firstStep&&near<0&&t<24){
       tell("怎么玩？  跟小虎去玩铁锅  ›","intro");return;
     }
@@ -1023,7 +1027,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
     art.hidden=false;
     if(returnAt&&t>returnAt){returnAt=0;v.friend=true;commit();toast("小虎：嘿嘿，没事了吧？咱们接着玩！");}
     if(!busy()&&ui&&t>4&&task<0&&!riding&&!match){
-      if(!s.money&&!v.tips.includes("money"))tip("money","压岁钱花光了？找长辈拜年或帮忙吧");
+      if(!s.money&&s.stamps[6]&&!v.tips.includes("money"))tip("money","压岁钱花光了？找长辈拜年或帮忙吧");
       else if(clock>390&&clock<410)tip("eve","快到零点啦，留一份烟花给新年吧");
       else if(w.onIce(w.pos.x,w.pos.z))tip("ice","松开摇杆还能滑一段，反方向推能减速");
       else if(context&&context.kind==="person")tip("meet","点上方提示接任务，随时能回来继续");

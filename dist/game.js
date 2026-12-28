@@ -271,6 +271,7 @@
           " · 再拜压岁钱约 " + fmt(visitReward(h)) + " 元")) +
         (kickedToday || cd !== 0 ? "" :
           make("greetHost:" + h, "拜年 · 祝您新年好", "red")) +
+        (cd!==0&&s.money>=1 ? make("shop","去小卖铺买鞭炮","red") : "") +
         make("chatHost:" + h, "聊聊小时候（好感+）") +
         make("close", "出门", "mini"),
       3,
@@ -356,8 +357,8 @@
     $("talk").hidden = busy || sheetOpen;
     $("buyBtn").hidden = true; // 第十轮底部减负：买鞭炮走说话/背包/鞭炮摊
     $("bagBtn").hidden = busy || sheetOpen;
-    $("bagBtn").innerHTML = icon("bag")+"背包";
-    $("bagBtn").setAttribute("aria-label","背包，当前"+names[s.sel]);
+    $("bagBtn").innerHTML = icon("bag")+"背包 · 买炮";
+    $("bagBtn").setAttribute("aria-label","背包和小卖铺，当前"+names[s.sel]);
     $("talk").innerHTML=icon("chat")+"说话";
     $("pause").hidden = busy;
     $("tags").hidden = busy || gun;
@@ -379,7 +380,7 @@
               : scene === "home"
                 ? "摇杆移动，拖动看四周"
                 : details[s.sel])
-        : "手上没鞭炮啦，点「去买鞭炮」或打开背包挑一盒";
+        : "手上没鞭炮啦，点「背包 · 买炮」去小卖铺";
     $("nav").innerHTML = [
       ["home", "院子"],
       ["visit", "拜年"],
@@ -798,7 +799,7 @@
         );
     });
     open(
-      stallShop ? "鞭炮摊 · 老周" : shop ? "小卖铺" : "我的背包",
+      stallShop ? "鞭炮摊 · 老周" : shop ? "小卖铺 · 买鞭炮" : "我的背包",
       small(
         stallShop
           ? "「随便挑，摊上十二样都有，价钱跟小卖铺一样。」压岁钱还剩 " +
@@ -807,15 +808,14 @@
           ? "压岁钱还剩 " + s.money + " 元 · 点商品看详情"
           : "点选一件，直接拿在手里",
       ) +
+        (!shop ? make("shop","去小卖铺买鞭炮","red")
+          : s.money<prices[0] ? make("visit","去拜年领压岁钱","red") : "")+
+        (list ? '<div class="grid">' + list + "</div>" : note("背包空了，去小卖铺看看吧。")) +
         make("ny:goods","零食和玩具","mini")+
-        (list
-          ? '<div class="grid">' + list + "</div>"
-          : note("背包空了，去小卖铺看看吧。")) +
         (shop
           ? make("bag", "打开背包", "mini") +
             make("close", stallShop ? "离开摊子" : "出门回村街", "mini")
-          : make("shop", "逛小卖铺", "red") +
-            make("stall", "去鞭炮摊", "mini")) +
+          : make("stall", "去鞭炮摊", "mini")) +
         (replay && !shop ? make("replay", "回看上次祝福", "mini") : ""),
       shop ? 2 : undefined,
       shop ? "shop" : undefined,
@@ -1992,11 +1992,8 @@
       open(
         "新年快乐",
         note("收到 " + fmt(amount) + " 元压岁钱") +
-          make(
-            s.visits.every((a) => a > 0) ? "shop" : "visit",
-            s.visits.every((a) => a > 0) ? "去小卖铺" : "继续串门",
-            "red",
-          ) +
+          make("shop","去小卖铺买鞭炮","red") +
+          make("visit","继续串门","mini") +
           make("bill", "看一眼账本", "mini") +
           (s.visits.every(a=>a>0)?make("ny:bank","妈妈：钱给我保管吧？","mini"):""),
         i,
