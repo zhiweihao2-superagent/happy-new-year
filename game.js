@@ -290,7 +290,8 @@
   }
   function open(title, body, artwork, bg) {
     resetMove();
-    const roomId = !bg && artwork < 3 ? artwork : -1;
+    if(world&&(bg==="shop"||bg==="in-cafe"))bg=null;
+    const roomId = !bg && artwork <= 3 ? artwork : -1;
     const veil = $("veil");
     veil.classList.toggle("inside", (!!world && roomId >= 0) || !!bg);
     for (const c of Array.from(veil.classList))
@@ -636,7 +637,7 @@
   }
   function drawPairs(line){
     const {cards,found,up,moves}=pairs;
-    open("局域网 · 新春翻翻乐",'<div class="crt">01 号机　'+found.length/2+'/4 对　已翻 '+moves+' 轮<div class="tiles">'+
+    open("局域网 · 新春翻翻乐",'<div class="crt">04 号机　'+found.length/2+'/4 对　已翻 '+moves+' 轮<div class="tiles">'+
       cards.map((ch,i)=>found.includes(i)?'<span>'+ch+'</span>':make("flip:"+i,up.includes(i)?ch:"？",up.includes(i)?"lit":"back")).join("")+
       '</div>'+line+'</div>'+make("pairs","重新洗牌","mini")+make("lobby","回网吧","mini"),3,"in-cafe");
   }
