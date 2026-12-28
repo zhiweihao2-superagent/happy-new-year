@@ -351,7 +351,9 @@
     $("setDown").hidden = busy || sheetOpen ||
       !(throwable(s.sel) || (large(s.sel) && s.sel !== 11)) || !quantity(s.sel);
     $("setDown").textContent = "摆地上";
-    $("action").hidden = busy || sheetOpen;
+    // Keep the pressed button mounted through ignition and zone changes.
+    $("action").hidden = (busy && !charge) || sheetOpen;
+    if (charge) $("action").textContent = "松手投掷";
     $("pad").hidden = !world || sheetOpen;
     $("nav").hidden = true;
     $("talk").hidden = busy || sheetOpen;
@@ -1008,6 +1010,7 @@
   const large = (i) => [5, 6, 7, 8, 10, 11].includes(i);
   let gear = null;
   const throwable = (i) => [2, 3, 4].includes(i);
+  const handThrow = (i) => i === 0 || throwable(i);
   $("setDown").onclick = () => {
     if ((blocked && !burning) ||
       !(throwable(s.sel) || (large(s.sel) && s.sel !== 11)) ||
@@ -1108,7 +1111,9 @@
     if ((blocked && !burning) || !quantity(i)) return;
     const fixed = putDown || !!placed || large(i);
     blocked = true;
-    close();
+    // A hand throw starts in the world. Closing a sheet here resets WASD and the stick.
+    if (!fixed && handThrow(i) && $("veil").hidden) refresh();
+    else close();
     motion = {
       i,
       points,
@@ -1593,7 +1598,9 @@
     }
     blocked = true;
     burning = true; // 响的时候人可以走动，炮钉在原地不动
-    close();
+    const thrown = !station && !floorObj && handThrow(i) && $("veil").hidden;
+    if (thrown) refresh();
+    else close();
     if (anchorIceCheck(i)) {}
     if (world && world.react && i !== 1 && !free) {
       const npc = world.react(floorItem&&floorItem.anchor);
@@ -1660,7 +1667,7 @@
         reach = null;
         sparkler = false;
         $("handItem").hidden = false;
-        resetMove();
+        if (!thrown) resetMove();
         refresh();
         if (i === 11 && world) world.pos.pitch = 0.26;
         if (i === 11)
@@ -2188,9 +2195,12 @@
     holding = false;
     if (charge && charge.id === e.pointerId) endCharge(false);
   };
-  $("action").onpointercancel = $("action").onlostpointercapture = () => {
+  $("action").onpointercancel = $("action").onlostpointercapture = (e) => {
     holding = false;
-    endCharge(true);
+    if (charge && charge.id === e.pointerId) {
+      actionLook = null;
+      endCharge(true);
+    }
   };
   function pointStick(e) {
     let r = $("pad").getBoundingClientRect(),
@@ -2203,6 +2213,7 @@
       "translate(" + walk[0] * radius + "px," + walk[1] * radius + "px)";
   }
   $("pad").onpointerdown = (e) => {
+    if (stick != null) return;
     stick = e.pointerId;
     $("pad").setPointerCapture(stick);
     pointStick(e);
@@ -2213,7 +2224,8 @@
   $("pad").onlostpointercapture =
     $("pad").onpointercancel =
     $("pad").onpointerup =
-      () => {
+      (e) => {
+        if (stick !== e.pointerId) return;
         stick = null;
         walk = [0, 0];
         $("pad").firstChild.style.transform = "";
@@ -2409,7 +2421,7 @@
       if (outing.inPot()){
         const p=world.pos;
         p.z=Math.min(5.79,p.z+dt*.34);p.pitch+=(-.24-p.pitch)*dt*2;
-      }else if (!blocked || burning) {
+      }else if (!blocked || burning || (motion && !motion.fixed && handThrow(motion.i))) {
         let right = +!!buttons.KeyD - +!!buttons.KeyA,
           forward = +!!buttons.KeyS - +!!buttons.KeyW;
         const mv = world.step(walk[0] + right, walk[1] + forward,
