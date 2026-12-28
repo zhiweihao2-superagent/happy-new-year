@@ -1335,8 +1335,8 @@
     }
     function drawLeftIncense() {
       if (gun) return;
-      const lx=W*.155+(side*.64)*U,
-        ly=H*.775+(bob*.68+lower)*U;
+      const lx=W*.204+(side*.64)*U,
+        ly=H*.729+(bob*.68+lower)*U;
       glove(lx, ly, true, () =>
         line(0, 0, -52, -47, 4, "#ffd895"),
       );

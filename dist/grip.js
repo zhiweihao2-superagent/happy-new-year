@@ -52,89 +52,59 @@ function winterGear(canvas) {
       -Math.atan2(a - x, b - y),
     );
   }
-  // One tile of interlocking yarn loops, shared by both hands.
-  function knitTile(){
-    const c=document.createElement("canvas");
-    c.width=c.height=256;
-    const ctx=c.getContext("2d");
-    ctx.fillStyle="#888";ctx.fillRect(0,0,256,256);
-    ctx.lineCap="round";
-    for(let y=-16;y<=256;y+=16)for(let x=0;x<=256;x+=16){
-      for(const side of [-1,1]){
-        for(const [dx,w,col] of [[0,8,"#888"],[0,6,"#ddd"],[-1,2,"#fff"]]){
-          ctx.strokeStyle=col;ctx.lineWidth=w;
-          ctx.beginPath();ctx.moveTo(x+side*2+dx,y+17);
-          ctx.quadraticCurveTo(x+side*6+dx,y+11,x+side*5+dx,y+3);
-          ctx.stroke();
-        }
-      }
-    }
-    let seed=23;
-    const rand=()=>((seed=seed*16807%2147483647)/2147483647);
-    for(let j=0;j<4800;j++){
-      ctx.fillStyle=rand()<.5?"#fff5":"#35192833";
-      ctx.fillRect(rand()*256,rand()*256,1,rand()*4);
-    }
-    const t=new T.CanvasTexture(c);
-    t.wrapS=t.wrapT=T.RepeatWrapping;
-    return t;
-  }
-  const yarn=knitTile();
-  function knitted(mesh,x,y){
-    const mat=mesh.material;
-    if(!mat.map){
-      mat.map=yarn.clone();mat.map.repeat.set(x,y);
-      mat.map.needsUpdate=true;
-      mat.bumpMap=mat.map;mat.bumpScale=.66;
-      mat.specular.setHex(0x080405);
-      mat.emissive.copy(mat.color).multiplyScalar(.09);
-    }
-    return mesh;
-  }
-  // Cotton mittens. The palm sits behind the grip and the thumb wraps over it.
+  // 五指毛线手套。左手捏香，右手拇指独立遮挡。
+  const handTex = {};
   function hand(left) {
-    const root=group(scene), side=left?-1:1;
-    const arm=group(root,side*28,-26,-43);
-    arm.rotation.z=side*(left ? .54 : .74);
-    const red=0xd52b38, wool=0xffebbc, trim=0xffac42;
-    const ball=(g,c,x,y,z,w,h,d,r=0)=>piece(g,sphere,c,x,y,z,w,h,d,r);
+    const root = group(scene);
+    const name = left ? "hand-left" : "hand-right";
+    if (!handTex[name])
+      handTex[name] = new T.TextureLoader().load(left ? "assets/wool-left.webp" : "assets/wool-right.webp");
+    // 左手捏香：原点=捏香处；右手握炮：原点=炮筒中心，炮道具叠在手前
+    const W = left ? 205 : 252, H = left ? 299 : 237;
+    const mesh = new T.Mesh(
+      new T.PlaneGeometry(W, H, 32, 32),
+      new T.MeshBasicMaterial({ map: handTex[name], alphaTest: 0.35,
+        transparent: true }),
+    );
+    // 右手为空拳（无烘焙炮筒）：拳心对原点，z 在道具前，手指压住道具底部
+    mesh.position.set(left ? -W * 0.39 : W * 0.3, left ? -H * 0.19 : -H * 0.3,
+      left ? 6 : -9);
+    // Extend the outer cuff along the forearm. Keep every finger UV unchanged.
+    const pos=mesh.geometry.attributes.position;
+    const shading=[];
+    for(let j=0;j<pos.count;j++){
+      const x=pos.getX(j),y=pos.getY(j);
+      const along=left?-.64*(x+mesh.position.x):x+mesh.position.x;
+      const edge=Math.max(0,along-y-mesh.position.y-(left?185:211));
+      const extra=edge*edge*.045;
+      const shade=.38+.62*Math.exp(-extra/153);
+      shading.push(shade,shade,shade);
+      pos.setXY(j,x+(left?-.64:1)*extra,y-extra);
+    }
+    mesh.geometry.setAttribute("color",new T.Float32BufferAttribute(shading,3));
+    mesh.material.vertexColors=true;
+    root.add(mesh);
     if(left){
-      // The flame is drawn in screen space at (+40,-101) from the grip.
-      rod(root,0,0,32,82,2.2,0x633c2b);
-      rod(root,32,82,40,101,2.3,0x9a7561);
-      ball(root,0xffad34,40,101,1,3,4,3);
+      rod(root,0,2,32,82,2.1,0x623623,10);
+      rod(root,32,82,40,101,2.1,0x986e52,10);
+    }else{
+      // A second, depth-separated thumb surface lets the wrapper pass under it.
+      const pad=new T.Shape();
+      pad.moveTo(-36,21);
+      pad.bezierCurveTo(-35,41,-8,35,16,29);
+      pad.lineTo(51,3);
+      pad.lineTo(42,-32);
+      pad.bezierCurveTo(18,-5,-35,-2,-36,21);
+      const geo=new T.ShapeGeometry(pad);
+      const {position,uv}=geo.attributes;
+      for(let j=0;j<position.count;j++)
+        uv.setXY(j,.5+(position.getX(j)-mesh.position.x)/W,.5+(position.getY(j)-mesh.position.y)/H);
+      geo.setAttribute("color",new T.Float32BufferAttribute(new Float32Array(position.count*3).fill(1),3));
+      const thumb=new T.Mesh(geo,mesh.material);
+      thumb.position.z=74;
+      root.add(thumb);
     }
-    piece(arm,tube,0x294063,0,-523,0,40,800,40);
-    ball(arm,0x39527a,0,-118,0,46,58,44);
-    ball(arm,0x30476c,0,-176,0,48,54,45);
-    knitted(ball(arm,red,0,-6,0,41,59,37),3,2);
-    // Ribbed elastic cuff with rounded hems.
-    const profile=[[36,-78],[42,-77],[44,-74],[43,-68],[42,-55],[43,-51],[40,-48],[36,-48]];
-    const cuff=new T.LatheGeometry(profile.map(p=>new T.Vector2(...p)),96);
-    const v=cuff.attributes.position;
-    for(let n=0;n<v.count;n++){
-      const r=1+.022*Math.cos(32*Math.atan2(v.getX(n),v.getZ(n)));
-      v.setXYZ(n,v.getX(n)*r,v.getY(n),v.getZ(n)*r);
-    }
-    cuff.computeVertexNormals();
-    knitted(piece(arm,cuff,0xefd6ab,0,0,0,1,1,1),4,.4);
-    knitted(piece(arm,tube,0x9c1525,0,-44,0,40,11,40),3,.2);
-    piece(arm,tube,trim,0,-43,0,40.5,2,40.5);
-    // Embroidered snowflake on the back of the glove.
-    for(let j=0;j<6;j++){
-      const spoke=group(arm,0,-14,36);
-      spoke.rotation.z=j*Math.PI/3;
-      ball(spoke,wool,0,8,0,1.6,10,1.6);
-      for(const s of [-1,1])ball(spoke,wool,s*2.5,12,0,1.4,4,1.5,-s*.8);
-    }
-    ball(arm,trim,0,-14,38,4,4,2);
-    const fingers=ball(root,0xb51e34,-side*8,left?-19:-9,-48,28,44,26,-side*.28);
-    const thumb=ball(root,0xe3353d,side*7,left?-9:14,30,36,18,19,-side*.55);
-    knitted(fingers,2,1.6);
-    knitted(thumb,1.6,1.3);
-    // Thumb gusset joins the curled thumb to the palm.
-    knitted(ball(root,red,side*27,left?-21:-1,1,21,27,33,-side*.5),3,2);
-    return {root,thumb,fingers};
+    return { root, mesh };
   }
   const right = hand(false),
     left = hand(true),
@@ -193,46 +163,7 @@ function winterGear(canvas) {
       pivot.rotation.z=.09;
       if(i===8)m.rotation.y=-.12;
     }
-    // One tile of interlocking yarn loops, shared by both hands.
-  function knitTile(){
-    const c=document.createElement("canvas");
-    c.width=c.height=256;
-    const ctx=c.getContext("2d");
-    ctx.fillStyle="#888";ctx.fillRect(0,0,256,256);
-    ctx.lineCap="round";
-    for(let y=-16;y<=256;y+=16)for(let x=0;x<=256;x+=16){
-      for(const side of [-1,1]){
-        for(const [dx,w,col] of [[0,8,"#888"],[0,6,"#ddd"],[-1,2,"#fff"]]){
-          ctx.strokeStyle=col;ctx.lineWidth=w;
-          ctx.beginPath();ctx.moveTo(x+side*2+dx,y+17);
-          ctx.quadraticCurveTo(x+side*6+dx,y+11,x+side*5+dx,y+3);
-          ctx.stroke();
-        }
-      }
-    }
-    let seed=23;
-    const rand=()=>((seed=seed*16807%2147483647)/2147483647);
-    for(let j=0;j<4800;j++){
-      ctx.fillStyle=rand()<.5?"#fff5":"#35192833";
-      ctx.fillRect(rand()*256,rand()*256,1,rand()*4);
-    }
-    const t=new T.CanvasTexture(c);
-    t.wrapS=t.wrapT=T.RepeatWrapping;
-    return t;
-  }
-  const yarn=knitTile();
-  function knitted(mesh,x,y){
-    const mat=mesh.material;
-    if(!mat.map){
-      mat.map=yarn.clone();mat.map.repeat.set(x,y);
-      mat.map.needsUpdate=true;
-      mat.bumpMap=mat.map;mat.bumpScale=.66;
-      mat.specular.setHex(0x080405);
-      mat.emissive.copy(mat.color).multiplyScalar(.09);
-    }
-    return mesh;
-  }
-  // Cotton wick and its singed end, in the same space as the live particles.
+    // Cotton wick and its singed end, in the same space as the live particles.
     const wick={
       2:[[-52,48],[-63,59],[-69,74]],
       3:[[-66,88],[-78,99],[-82,113]],
@@ -287,11 +218,9 @@ function winterGear(canvas) {
       const dx=l?0:-15+scale*(15*Math.cos(a)+29*Math.sin(a));
       const dy=l?0:29+scale*(15*Math.sin(a)-29*Math.cos(a));
       root.position.set(x+dx*u,-y+(dy-open*26)*u,l?95:0);
-      if(!l){
-        right.thumb.rotation.z=-.55-open*.75;
-        right.thumb.position.x=7+open*20;
-        right.fingers.position.y=-9+open*30;
-      }
+      const skin=l?left.mesh.material:right.mesh.material;
+      skin.color.setRGB(1-.23*nightK, .97-.25*nightK, .94-.14*nightK);
+      skin.color.r+=lum*bounceTint.r;skin.color.g+=lum*bounceTint.g;skin.color.b+=lum*bounceTint.b;
       if (l) {
         fire.position.set(x + 40 * u, -y + 101 * u, 100); // 香头尖端
         fire.intensity = 1.4;
@@ -300,7 +229,7 @@ function winterGear(canvas) {
     setNight(k) {
       nightK = Math.max(0, Math.min(1, k));
       sun.intensity = .95-.35*nightK+lum;
-      sun.color.setHex(nightK > 0.5 ? 0xffc9a0 : 0xffe3c2).lerp(bounceTint,lum*.6);
+      sun.color.setHex(nightK > 0.5 ? 0xffc9a0 : 0xffe3c2);
     },
     item(i, x, y, u, spin) {
       const o = props[i] || (props[i] = prop(i));
