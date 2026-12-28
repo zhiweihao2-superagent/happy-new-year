@@ -233,7 +233,35 @@ header{top:2%}
       }
     });
   }
+  // Blender export from scripts/sculpt_snow.py, in metres and Y-up.
+  function sculptedSnowman(data) {
+    const root=new T.Group(), material=new T.MeshLambertMaterial({vertexColors:true});
+    function bytes(str){
+      const raw=atob(str),b=new Uint8Array(raw.length);
+      for(let i=0;i<b.length;i++)b[i]=raw.charCodeAt(i);
+      return b.buffer;
+    }
+    for(const name of ["body","hat","nose"]){
+      const packed=new DataView(bytes(data[name][0])),count=packed.byteLength/9;
+      const xyz=new Float32Array(count*3),rgb=new Uint8Array(count*3);
+      for(let i=0;i<count;i++)for(let k=0;k<3;k++){
+        xyz[i*3+k]=packed.getInt16(i*9+2*k,true)/10000;
+        rgb[i*3+k]=packed.getUint8(i*9+6+k);
+      }
+      const geo=new T.BufferGeometry();
+      geo.setAttribute("position",new T.BufferAttribute(xyz,3));
+      geo.setAttribute("color",new T.BufferAttribute(rgb,3,true));
+      geo.setIndex(new T.BufferAttribute(new Uint16Array(bytes(data[name][1])),1));
+      geo.computeVertexNormals();
+      const part=new T.Mesh(geo,material);
+      root.add(part);root.userData[name]=part;
+    }
+    root.userData.hat.position.y=1.85;
+    root.userData.nose.position.set(0,1.66,.36);
+    return root;
+  }
   function buildSnowman() {
+    if(window.SNOW_MESH)return sculptedSnowman(window.SNOW_MESH);
     geos();
     var g = new T.Group();
     var snowM = new T.MeshLambertMaterial({ map: snowTex() });

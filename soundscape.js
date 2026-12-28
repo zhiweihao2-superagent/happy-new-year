@@ -142,9 +142,6 @@ function villageAudio(ctx){
       const step=.138+R()*.025;
       const pattern=turn%2?[0,2,3,6,8,9,10,12]:[0,3,4,6,7,8,10,12];
       pattern.forEach((n,j)=>cue("drum",j%3===0?.25:.14,side,n*step,.89+R()*.2,true));
-      cue("gong",.153,side*.78,.04,.87+R()*.18,true);
-      cue("clash",.105,side,step*6,1.07,true);
-      cue("clash",.16,side,step*12,.93,true);
     }
     if(!turn||mode===2||turn%3===1)cue("chain",.31,-side,.46,.93+R()*.17,true);
 
