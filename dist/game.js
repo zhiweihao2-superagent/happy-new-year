@@ -442,7 +442,7 @@
       3,
     );
   }
-  const options={quality:1,sense:1,steady:false,left:false,quiet:true};
+  const options={ambience:1,quality:1,sense:1,steady:false,left:false,quiet:true};
   const gains=[.68,1,1.42];
   let lastInput=now,equipAt=-10,stride=0,pace=0,lagX=0,lagY=0,
     prevYaw=0,prevPitch=0,nextStep=0,nextLocal=0,quiet=false;
@@ -468,6 +468,7 @@
       row("left","操作布局",options.left?"左手点火":"右手点火")+
       row("steady","镜头晃动",options.steady?"关":"开")+
       row("quiet","空闲时隐藏界面",options.quiet?"开":"关")+
+      row("ambience","年味环境音",["关闭","适中","热闹"][options.ambience])+
       row("quality","画质",["流畅",low&&options.quality===1?"均衡 · 已降载":"均衡","精致"][options.quality])+
       small("均衡模式会根据帧率降低画质。轻触空白处唤回界面。")+make("pause","返回菜单","mini"));
   }
@@ -488,7 +489,7 @@
         fx.play("snow",.18,.041*pace);
       }
     }
-    if(now<nextLocal)return;
+    if(!options.ambience||now<nextLocal)return;
     nextLocal=now+2+Math.random()*2;
     const dog=world.village.dog;
     if(Math.hypot(p.x-5,p.z+26)<4.5){
@@ -496,8 +497,8 @@
       fx.play("fan",1.6,.016,96,93,pan);fx.play("crack",.048,.03,0,0,pan);
     }else if(Math.hypot(p.x+5.7,p.z+21)<5){
       const pan=fx.pan(-5.7,-21);
-      fx.play("radio",.7,.011,0,0,pan);
-      fx.play("",.32,.009,395,327,pan);
+      fx.cue("crowd",.08,pan,0,.84,true);
+      fx.cue("coin",.09,pan,.34,1.14,true);
     }else if(Math.hypot(p.x-2,p.z+16)<3){
       fx.play("hen",.135,.036,680,390,fx.pan(2,-16));
     }else if(dog&&Math.hypot(p.x-dog.x,p.z-dog.z)<4&&!$("game").classList.contains("onSled")){
@@ -1102,7 +1103,7 @@
     obj.state = "lit";
     obj.fuseAt = now + 0.9; // 每根引线各自计时
     if (world) world.setPlacedLit(obj.id, true);
-    fx.play("crack", 0.12, 0.06);
+    fx.cue("fuse",.31);
     toast(names[obj.i] + "引线点着了，快退开！");
     refresh();
     return true;
@@ -1155,7 +1156,7 @@
     motion.stage = "light";
     motion.start = now;
     $("action").hidden = true;
-    fx.play("crack", 0.12, 0.06);
+    fx.cue("fuse",.31);
   }
   function drawHands() {
     const W = innerWidth,
@@ -1898,7 +1899,7 @@
       outing.record(amount);
       s.earned = Math.round((s.earned + amount) * 10) / 10;
       save(); refresh();
-      fx.play("", 0.38, 0.09, 510, 1080);
+      fx.cue("coin",.18);fx.cue("coin",.14,.2,.085,1.24);
       const mood = count === 0 ? "「好孩子，快上炕暖暖手！」"
         : count <= 2 ? "「又来拜年啦？嘴真甜。」"
         : count <= 4 ? "「……你咋又来了，橘子在桌上自己拿。」"
@@ -2002,7 +2003,7 @@
       awardStamp(i ? 5 : 4);
       save();
       refresh();
-      fx.play("", 0.38, 0.09, 510, 1080);
+      fx.cue("coin",.18);fx.cue("coin",.14,.2,.085,1.24);
       open(
         "新年快乐",
         note("收到 " + fmt(amount) + " 元压岁钱") +
@@ -2034,7 +2035,7 @@
       s.bag[i]++;
       save();
       refresh();
-      fx.play("", 0.24, 0.1, 430, 830);
+      fx.cue("coin",.18);
       open(
         "装进背包啦",
         '<div class="big">' +
@@ -2152,7 +2153,7 @@
       // 按下即点火：左手香立刻凑上引线，蓄力与点火同时进行
       beginMotion(s.sel);
       if (motion) motion.pressHeld = true;
-      fx.play("crack", 0.1, 0.05);
+      fx.cue("fuse",.26);
     }
     showCharge();
     return true;
@@ -2393,7 +2394,7 @@
     $("sound").hidden=true;
     $("hud").hidden = false;
     go("home");
-    fx.play("", 0.25, 0.1, 360, 720);
+    fx.cue("crack",.26,.38,0,1.22,true);
   };
   window.onresize = () => {
     if (world) world.resize();
@@ -2410,6 +2411,7 @@
     now += dt;
     if (started){
       if(world)world.timeOfDay(s.clockT);
+      fx.ambience(s.clockT,scene,!$("veil").hidden,!!(burning||charge||motion||gun),options.ambience);
       const idle=(now-lastInput)*1000;
       const fade=options.quiet&&$("veil").hidden&&!motion&&!charge&&!gun&&!warning&&
         !outing.hideHands()&&!holding&&!stick&&!look&&!Object.keys(buttons).some(k=>buttons[k])&&
