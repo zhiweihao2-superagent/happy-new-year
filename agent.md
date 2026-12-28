@@ -101,3 +101,8 @@
 ### v46 村民脚步
 - 各活动负责更新人物位置和朝向。world.js 在渲染前统一调用 winter.js 的 villageFootsteps，根据实际位移交替落脚，支撑脚锁定在世界坐标。避免在活动中额外抬高角色或按时间摆腿。冰车坐姿用 seated 暂停步态。
 - 修改腿部模型后运行 node tests/gait.js，检查两种腿型在转弯、不同速度和停步时的脚底位置，并用 tests/winter.py 和 tests/rescue.py 回归冰车和救火。
+
+### v47 五位邻居的 Blender 全身模型
+- 根目录执行 `blender -b -t 2 -P scripts/sculpt_neighbors.py` 重建 art-source/npc-*.blend 与 dist/neighbors.js。a1 老周、a2 小虎、b0 二婶、b1 孙爷爷、b2 李叔。生成前先另存手工修改过的源文件。
+- face_mesh.py 与 coat_mesh.py 也由刘奶奶的生成脚本使用。每人独立头部和衣着，索引去重。Blender 保留静态分件，游戏里由 tailoredBody 装配，动作、服装贴图和手持物由代码负责。
+- 更新后执行 python scripts/build.py、node tests/gait.js 和 python tests/liu.py http://127.0.0.1:4477/villagers.html（先在 4477 提供 release/pages），检查六人闭眼、捂耳与手持物。

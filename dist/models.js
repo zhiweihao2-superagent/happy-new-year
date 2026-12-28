@@ -1542,6 +1542,7 @@ scarfTailMat());
   function dressNeighbor(head,role,rig) {
     const cap=mat(neighbors[role][4]), gold=mat(0xffce72);
     const child=role==="npc-a2", aunt=role==="npc-b0", elder=role==="npc-b1";
+    if(!rig.tailored){
     head.scale.setScalar(child?1.38:1.09);
     if (aunt) {
       for(let s of [-1,1]){
@@ -1575,6 +1576,7 @@ scarfTailMat());
         mesh(head,BOX,mat(0x382924),0,.02,.12,.02,.004,.004);
       }
     }
+    }
     const hand=rig.arms[1];
     if(child){
       const wand=new T.Group();hand.add(wand);wand.position.set(.021,-.63,.084);
@@ -1597,16 +1599,17 @@ scarfTailMat());
     }
   }
 
-  function liuBody(height){
+  function tailoredBody(height,asset,palette){
     geos();
-    const root=new T.Group(),hips=[],arms=[],pieces=blenderParts(window.LIU_BODY).userData;
-    const head=blenderParts(window.LIU_MESH);
+    const root=new T.Group(),hips=[],arms=[],pieces=blenderParts(asset.body).userData;
+    const head=blenderParts(asset.head);
+    head.scale.setScalar(asset.size);
     head.userData.expression={eyes:head.userData.eyes,blink:head.userData.blink};
     head.userData.blink.visible=false;
     head.position.set(0,1.535,.055);
     root.add(head);
     // Cylindrical UVs, with the repeat seam hidden behind the coat.
-    const cloth=coatTex("#85243e","#68213a","#eaa784");
+    const cloth=coatTex(palette[1],palette[2],palette[3]);
     cloth.wrapS=cloth.wrapT=T.RepeatWrapping;
     cloth.anisotropy=4;
     const fabric=new T.MeshLambertMaterial({map:cloth,color:0xd3cadd});
@@ -1652,12 +1655,12 @@ scarfTailMat());
   }
   function sweeper(height,role="npc-a0") {
     const granny=role==="npc-a0", palette=neighbors[role];
-    var g = granny&&window.LIU_BODY&&window.LIU_MESH ? liuBody(height) : buildNPC4({h:height, faceMode:"code", village:true,role,palette});
+    const asset=granny?window.LIU_BODY&&window.LIU_MESH&&{body:window.LIU_BODY,head:window.LIU_MESH,size:1.13}:window.NEIGHBORS&&window.NEIGHBORS[role];
+    var g = asset ? tailoredBody(height,asset,palette) : buildNPC4({h:height, faceMode:"code", village:true,role,palette});
     var rig = g.userData, head = rig.head, arm = rig.arms[1];
     g.userData.role=role;
-    if(head.userData.expression)head.scale.setScalar(1.13);
-    else if(!granny)dressNeighbor(head,role,rig);
-    else {
+    if(!granny)dressNeighbor(head,role,rig);
+    else if(!head.userData.expression){
     head.scale.setScalar(1.13);
     var yarn = knitMat(), trim = mat(0xf1d3a4), frame = mat(0x58351b);
     mesh(head,SPH,yarn,0,.109,-.024,.12,.082,.135);
@@ -1733,7 +1736,7 @@ scarfTailMat());
           target.set(-.34+.09*wave,1.43,.31);
           if(shield){
             // Follow the ear even as the head ducks and tilts.
-            dir.set(side*(rig.spark ? .177 : .153),-.028,occupied ? .052 : .018).applyMatrix4(head.matrix);
+            dir.set(side*(rig.tailored?.142:rig.spark ? .177 : .153),-.028,occupied ? .052 : .018).applyMatrix4(head.matrix);
             target.lerp(dir,shield);
           }
         }

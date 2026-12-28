@@ -18,8 +18,17 @@ with sync_playwright() as p:
       return h.position.y<1.514&&f.blink.visible&&!f.eyes.visible;
     }''')
     a.wait_for_function('()=>g.userData.head.userData.expression.eyes.visible')
-    a.click('#next')
-    assert a.evaluate('!g.userData.head.userData.expression')
+    for i in range(1,6):
+        a.click('#next')
+        assert a.evaluate('''i=>{
+            const r=g.userData;
+            return r.role===cast[i] && r.tailored && r.head.userData.expression &&
+              !!r.spark===(i===2) && !!r.bag===(i===3) && r.hips.length===2;
+        }''',i)
+        a.click('#boom')
+        a.wait_for_function('()=>!g.userData.arms[0].visible && g.userData.head.userData.expression.blink.visible')
+        a.click('#hello')
+        a.wait_for_function('()=>g.userData.head.userData.expression.eyes.visible')
     assert not errors,errors
-    print('PASS Liu')
+    print('PASS six villagers')
     b.close()

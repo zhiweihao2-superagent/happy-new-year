@@ -22,7 +22,7 @@ entry.write_text(entry.read_text().replace('<script defer src="game.js','<script
 (site/'.nojekyll').touch()
 # Keep the character viewer independent of the mini tool and its asset cache.
 viewer = (base/'npc-preview.html').read_text()
-for name in ('dist/three.min.js', 'dist/liu.js', 'dist/liu-body.js', 'dist/models.js'):
+for name in ('dist/three.min.js', 'dist/liu.js', 'dist/liu-body.js', 'dist/neighbors.js', 'dist/models.js'):
     source = (base/name).read_text().replace('</script>', r'<\/script>')
     viewer = viewer.replace(f'<script src="{name}"></script>', f'<script>{source}</script>')
 (site/'villagers.html').write_text(viewer)
