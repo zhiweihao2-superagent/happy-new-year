@@ -560,7 +560,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
       interact(1,true);
       w.village.people.forEach(n=>{if(Math.hypot(n.x+2.2,n.z-2.6)<9)n.reactUntil=t+2;});
     }
-    if(age>3.57&&!pot.clang){pot.clang=true;fx.play("",.48,.1,720,327);}
+    if(age>3.57&&!pot.clang){pot.clang=true;fx.cue("clash",.36,0,0,.56);}
     if(age>4.26){
       pot=null;
       toast("铁锅落地！去试试踢罐子吧");
@@ -710,8 +710,8 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
         village.trigger(linked,t,1.3);
     }
     if((i===1&&!blast)||i===7){
-      fx.play("",i===7?2.3:.65,.12,i===7?294:677,i===7?289:333);
-      fx.play("",1.1,.06,i===7?587:902,i===7?579:490);
+      if(i===7)fx.cue("gong",.54,0,0,.74);else fx.play("",.65,.12,677,333);
+      if(i!==7)fx.play("",1.1,.06,902,490);
     }
     if(i===2){
       d=round(blast?4.5:1.2+3.1*(1-Math.abs(Math.sin((t-canAt)*3.4+1))));
@@ -1261,17 +1261,16 @@ function skylineShow(w,fx){
     }
     if(t>=crackle){
       crackle=t+(mode===3?1.8:5+random()*11);
-      for(let k=0;k<5;k++)echoes.push([t+k*.14+random()*.08,0]);
+      echoes.push([t,0]);
     }
     for(let i=echoes.length-1;i>=0;i--){
       const [due,d,x,z]=echoes[i];if(t<due)continue;
       echoes.splice(i,1);
       if(d){
         const pan=fx.pan(x,z);
-        fx.play("distant",.82,3.5/d,0,0,pan);
-        fx.play("",.36,1.05/d,94,41,pan);
+        fx.cue("boom",Math.min(.32,17/d),pan,0,.72+random()*.27,true);
       }
-      else fx.play("distantPop",.16,.018+random()*.017,0,0,Math.sin(due*.67));
+      else fx.cue("chain",.12+random()*.1,Math.sin(due*.67),0,1.11+random()*.3,true);
     }
     brightness=[.47,.74,.94,.96][mode];
     count=0;

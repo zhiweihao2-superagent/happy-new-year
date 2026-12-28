@@ -4,7 +4,7 @@ function festivalFX(canvas) {
     tau = Math.PI * 2,
     R = Math.random;
   let sound = true,
-    audio,
+    audio, mix,
     noise,
     w,
     h,
@@ -51,12 +51,16 @@ function festivalFX(canvas) {
       if (!audio) {
         let Audio = window.AudioContext || window.webkitAudioContext;
         audio = new Audio();
+        mix=villageAudio(audio);
         noise = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
         let v = noise.getChannelData(0);
         for (let i = 0; i < v.length; i++) v[i] = R() * 2 - 1;
       }
       if (audio.state === "suspended" && sound) audio.resume();
     } catch (_) {}
+  }
+  function cue(...args){
+    if(sound&&mix&&!document.hidden)mix.cue(...args);
   }
   function play(type, duration = 0.25, volume = 0.12, freq = 0, to = 0, pan=0) {
     if (!sound || !audio || document.hidden) return;
@@ -77,8 +81,8 @@ function festivalFX(canvas) {
     filter.connect(g);
     if(pan&&audio.createStereoPanner){
       const stereo=audio.createStereoPanner();stereo.pan.value=Math.max(-1,Math.min(1,pan));
-      g.connect(stereo);stereo.connect(audio.destination);
-    }else g.connect(audio.destination);
+      g.connect(stereo);stereo.connect(mix?mix.dry:audio.destination);
+    }else g.connect(mix?mix.dry:audio.destination);
     g.gain.setValueAtTime(0.0001, t);
     g.gain.linearRampToValueAtTime(volume, t + 0.007);
     g.gain.exponentialRampToValueAtTime(0.0001, t + duration);
@@ -86,9 +90,7 @@ function festivalFX(canvas) {
     source.stop(t + duration + 0.02);
   }
   function boom(big,pan=0) {
-    play("crack", 0.13, 0.18,0,0,pan);
-    play("boom", big ? 0.96 : 0.38, big ? 0.55 : 0.23,0,0,pan);
-    play("", 0.42, 0.15, big ? 125 : 225, 42,pan);
+    cue(big?"boom":"crack",big?.88:.62,pan,0,.87+R()*.24);
   }
   const maps = {};
   function glow(x, y, r, color, alpha) {
@@ -206,7 +208,7 @@ function festivalFX(canvas) {
   function launchW(o, e, col, shape, span, small) {
     wrockets.push({ x: o[0], y: o[1], z: o[2], ex: e[0], ey: e[1],
       ez: e[2], age: 0, span: span || 0.75, col, shape, small });
-    play("", span || 0.75, 0.025, 320, 1320);
+    cue("launch",small?.13:.26,api.pan(o[0],o[2]),0,1/(span||.75));
     hazeW(o, 1);
   }
   function sprayW(o, vx, vy, vz, color, life) {
@@ -268,7 +270,7 @@ function festivalFX(canvas) {
   }
   function launch(x, y, X, Y, col, shape, span = 0.75, small = false) {
     rockets.push({ x, y, endX: X, endY: Y, age: 0, span, col, shape, small });
-    play("", span, 0.025, 320, 1320);
+    cue("launch",.22,0,0,1/(span||.75));
     haze(x, y, 2);
   }
   function spray(x, y, angle, speed, color, life = 0.75) {
@@ -310,7 +312,7 @@ function festivalFX(canvas) {
       let q = proj(a[0], a[1], a[2]);
       if (q && q.visible) { glow(q.x, q.y, 0.16 * q.s, gold, 1);
         glow(q.x, q.y, 0.07 * q.s, "#ffffff", 1); }
-      if (ready) { play("crack", 0.17, 0.033); once(0.09); }
+      if (ready) { cue("fuse",.12,0,0,1.3); once(0.51); }
     }
     if (i === 2 || i === 3) {
       let a;
@@ -333,7 +335,7 @@ function festivalFX(canvas) {
         sprayW(a, Math.cos(th) * (0.7 + R()), R() * 1.2,
           Math.sin(th) * (0.7 + R()), i === 2 ? gold : colors[3], 0.43);
       }
-      if (ready) { play("", 0.18, 0.027, i === 2 ? 365 + t * 180 : 145, 690); once(0.16); }
+      if (ready) { cue("spin",.15,api.pan(a[0],a[2]),0,i===2?1+t*.18:.64+R()*.12); once(.32); }
       if (t > 2.8 && !s.end) { s.end = true;
         burstW(a, i === 2 ? gold : colors[3], 49); }
     }
@@ -353,7 +355,7 @@ function festivalFX(canvas) {
         for(let j=0;j<emit(9);j++)
           sparkW(a,(R()-.5)*3,1+R()*2,R()-.5,"#ffba49",.49,6,.012);
       }
-      play("crack", 0.09, 0.1,0,0,api.pan(a[0],a[2])); // 合并音效：一声脆响代一串
+
       once(t < 1.2 ? 0.17 : t < 2.2 ? 0.13 : 0.1);
     }
     if ((i === 7 || i === 8) && t < 4.75) {
@@ -374,7 +376,7 @@ function festivalFX(canvas) {
       }
       let q = proj(o[0], o[1] + 0.25, o[2]);
       if (q && q.visible) glow(q.x, q.y, 0.3 * q.s, i === 7 ? gold : ice, 0.85);
-      if (ready) { if(api.light)api.light(i===7?gold:ice,.72,o); play("crack", 0.3, 0.047,0,0,api.pan(o[0],o[2])); hazeW(o, 1); once(0.19); }
+      if (ready) { if(api.light)api.light(i===7?gold:ice,.72,o); cue("spray",.21,api.pan(o[0],o[2]),0,i===7?.95:1.26); hazeW(o, 1); once(.41); }
     }
     if (i === 10 && ready && s.beat < 6) {
       launchW(o, at(s.beat % 2 ? 2.2 : -2.2, 6.5 + (s.beat % 3), 0),
@@ -478,8 +480,8 @@ function festivalFX(canvas) {
       glow(a, b, 26, gold, 1);
       glow(a, b, 11, "#ffffff", 1);
       if (ready) {
-        play("crack", 0.17, 0.033);
-        once(0.09);
+        cue("fuse",.12,0,0,1.3);
+        once(0.51);
       }
     }
     if (i === 2 || i === 3) {
@@ -502,8 +504,8 @@ function festivalFX(canvas) {
           0.43,
         );
       if (ready) {
-        play("", 0.18, 0.027, i === 2 ? 365 + t * 180 : 145, 690);
-        once(0.16);
+        cue("spin",.15,0,0,i===2?1+t*.18:.64+R()*.12);
+        once(.32);
       }
       if (t > 2.8 && !s.end) {
         s.end = true;
@@ -529,7 +531,7 @@ function festivalFX(canvas) {
         for(let j=0;j<emit(9);j++)
           sparkW(a,(R()-.5)*3,1+R()*2,R()-.5,"#ffba49",.49,6,.012);
       }
-      play("crack", 0.09, 0.1);
+
       once(t < 1.2 ? 0.17 : t < 2.2 ? 0.13 : 0.1);
     }
     if ((i === 7 || i === 8) && t < 4.75) {
@@ -558,9 +560,9 @@ function festivalFX(canvas) {
       }
       glow(x, y, 48, i === 7 ? gold : ice, 0.85);
       if (ready) {
-        play("crack", 0.3, 0.047);
+        cue("spray",.21,0,0,i===7?.95:1.26);
         haze(x, y, 1);
-        once(0.19);
+        once(.41);
       }
     }
     if (i === 10 && ready && beat < 6) {
@@ -885,6 +887,7 @@ function festivalFX(canvas) {
     c.globalCompositeOperation = "source-over";
   }
   function stop() {
+    if(mix)mix.clear(true);
     paper.length = 0;
     particles = [];
     puffs = [];
@@ -900,7 +903,10 @@ function festivalFX(canvas) {
     tick,
     resize,
     unlock,
-    play,
+    play,cue,
+    ambience(clock,area,inside,busy,level){
+      if(sound&&mix&&!document.hidden)mix.scene(clock%600,area,inside,busy,level);
+    },
     stop,
     low() {
       ceiling=.45;max = 160;
@@ -914,7 +920,7 @@ function festivalFX(canvas) {
     sound(on) {
       sound = on;
       if (audio) {
-        if (!on) audio.suspend();
+        if (!on) {if(mix)mix.clear();audio.suspend();}
         else audio.resume();
       }
     },
@@ -950,6 +956,7 @@ function festivalFX(canvas) {
     },
     project: null,
     fire(id, x, y, targets, done, station, anchor, yaw) {
+      if(id===6)cue("chain",.84,anchor?api.pan(anchor[0],anchor[2]):0);
       active = {
         id,
         x,
@@ -966,7 +973,7 @@ function festivalFX(canvas) {
       };
     },
     shot(x, y, from, to) {
-      play("crack", 0.2, 0.16);
+      cue("crack",.4,(x-.5)*1.3,0,1.36+R()*.23);
       if (from && to && api.project) {
         flashW(from, gold, 0.105);
         for(let j=0;j<emit(13);j++){
