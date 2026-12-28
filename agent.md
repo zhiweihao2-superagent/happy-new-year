@@ -92,3 +92,8 @@
 
 - 从仓库根目录运行 blender -b -t 2 -P scripts/sculpt_liu.py 生成 art-source/liu.blend 和 dist/liu.js。请另存手工修改的原稿。scripts/blender_mesh.py 供雪人、刘奶奶共用。
 - 仅 npc-a0 使用 Blender 的脸、眼睛、闭眼和帽子网格。身体、扫帚、肩肘及双手继续使用原动作系统。预览页和主场景共用模型，在 villagers.html 依次检查近景、转动、拜年和听到炮响。
+
+### v45 刘奶奶全身
+- 在仓库根目录执行 `blender -b -t 2 -P scripts/sculpt_liu_body.py`，复用 art-source/liu.blend 的头部，生成静态全身源文件 art-source/liu-body.blend 和游戏分件 dist/liu-body.js。
+- dist/models.js 的 liuBody 负责花布纹理与动作衔接。保留双腿独立摆动，检查捂耳时手套随头移动、扫帚不穿身。其他村民继续使用原模型。
+- 构建后用 release/pages 启动静态服务，运行 `python tests/liu.py http://127.0.0.1:4055/villagers.html`，再检查正侧面、拜年、炮响和村内实际效果。

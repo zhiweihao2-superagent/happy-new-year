@@ -9,6 +9,7 @@ with sync_playwright() as p:
     a.on('pageerror',lambda e:errors.append(str(e)))
     a.goto(sys.argv[1] if len(sys.argv)>1 else 'http://127.0.0.1:4054/villagers.html')
     a.click('#zoom')
+    assert a.evaluate('g.userData.tailored && g.userData.hips.length===2 && g.userData.arms.every(a=>a.children[0].geometry.attributes.uv.count>0)')
     a.click('#hello')
     a.wait_for_function('()=>g.userData.head.userData.expression.eyes.visible')
     a.click('#boom')

@@ -1597,9 +1597,62 @@ scarfTailMat());
     }
   }
 
+  function liuBody(height){
+    geos();
+    const root=new T.Group(),hips=[],arms=[],pieces=blenderParts(window.LIU_BODY).userData;
+    const head=blenderParts(window.LIU_MESH);
+    head.userData.expression={eyes:head.userData.eyes,blink:head.userData.blink};
+    head.userData.blink.visible=false;
+    head.position.set(0,1.535,.055);
+    root.add(head);
+    // Cylindrical UVs, with the repeat seam hidden behind the coat.
+    const cloth=coatTex("#85243e","#68213a","#eaa784");
+    cloth.wrapS=cloth.wrapT=T.RepeatWrapping;
+    cloth.anisotropy=4;
+    const fabric=new T.MeshLambertMaterial({map:cloth,color:0xd3cadd});
+    function dress(part,side){
+      const geo=part.geometry.toNonIndexed(),v=geo.attributes.position,uv=[];
+      for(let i=0;i<v.count;i+=3){
+        let u0;
+        for(let j=i;j<i+3;j++){
+          const y=v.getY(j),t=Math.max(0,-y/.575);
+          const x=v.getX(j)-(side?side*(.011+.02*Math.sin(t*2.6)):0);
+          const z=v.getZ(j)-(side?(side>0?.085:.06)*t*t:.015);
+          let u=.5+Math.atan2(x,z)/(2*Math.PI);
+          if(j===i)u0=u;
+          u+=Math.round(u0-u);
+          uv.push(u*(side?1:3),y*1.85);
+        }
+      }
+      geo.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+      part.geometry.dispose();part.geometry=geo;part.material=fabric;
+    }
+    const torso=new T.Group();
+    dress(pieces.coat,0);
+    torso.add(pieces.coat,pieces.trim,pieces.scarf);
+    root.add(torso);
+    for(const side of [-1,1]){
+      const tag=side<0?"L":"R",arm=new T.Group(),sleeve=pieces["arm"+tag];
+      arm.position.set(side*.178,1.30,.017);arm.rotation.z=side*.105;
+      dress(sleeve,side);
+      const glove=pieces["mitten"+tag];
+      glove.position.set(side*.02,-.578,side>0?.085:.06);
+      arm.add(sleeve,glove);arms.push(arm);root.add(arm);
+      const hip=pieces["leg"+tag];
+      hip.position.set(side*.102,.78,0);hips.push(hip);root.add(hip);
+    }
+    root.scale.setScalar(height/1.62);
+    root.userData={hips,arms,head,torso,tailored:true,tick(t){
+      const breath=Math.sin(t*1.55);
+      torso.scale.z=1+.008*breath;
+      head.rotation.z=.025+.012*Math.sin(t*.7);
+      head.position.y=1.535+.002*breath;
+    }};
+    return root;
+  }
   function sweeper(height,role="npc-a0") {
     const granny=role==="npc-a0", palette=neighbors[role];
-    var g = buildNPC4({h:height, faceMode:"code", village:true,role,palette});
+    var g = granny&&window.LIU_BODY&&window.LIU_MESH ? liuBody(height) : buildNPC4({h:height, faceMode:"code", village:true,role,palette});
     var rig = g.userData, head = rig.head, arm = rig.arms[1];
     g.userData.role=role;
     if(head.userData.expression)head.scale.setScalar(1.13);
@@ -1684,7 +1737,10 @@ scarfTailMat());
             target.lerp(dir,shield);
           }
         }
-        else target.set(side*.154,1.425,-.008);
+        else if(rig.tailored){
+          head.updateMatrix();
+          target.set(side*.144,-.068,.009).applyMatrix4(head.matrix);
+        }else target.set(side*.154,1.425,-.008);
         wrist.lerp(target,p);
         const arc=Math.sin(p*Math.PI);
         wrist.z+=(granny?.39:.21)*arc;
