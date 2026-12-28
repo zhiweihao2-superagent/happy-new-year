@@ -19,7 +19,7 @@ with sync_playwright() as p:
       m.cue("boom",.88,-.36,9.7);
       m.cue("launch",.26,.45,10.8);
       m.cue("boom",.84,.45,11.8);
-      m.cue("crowd",.09,-.27,12,1,true);
+      for(let j=0;j<6;j++)m.cue(j%2?"snowR":"snowL",.006,j%2?.13:-.13,12.8+j*.33);
       const b=await c.startRendering(),l=b.getChannelData(0),r=b.getChannelData(1);
       const pcm=new Int16Array(b.length*2);
       let max=0,diff=0;
@@ -34,7 +34,7 @@ with sync_playwright() as p:
     }''')
     print('peak, stereo difference',result[:2],flush=True)
     assert .1<result[0]<1 and result[1]>.001
-    with wave.open('/tmp/newyear41.wav','wb') as f:
+    with wave.open('/tmp/newyear42.wav','wb') as f:
         f.setparams((2,2,24000,0,'NONE','NONE'))
         f.writeframes(base64.b64decode(result[2]))
     if len(sys.argv)>1:

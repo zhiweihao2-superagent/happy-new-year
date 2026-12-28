@@ -16,7 +16,7 @@ function villageAudio(ctx){
   function bake(key){
     if(cache[key])return cache[key];
     const length={chain:3.55,boom:2.1,crack:.65,launch:1,spin:.43,fuse:.9,
-      spray:.62,drum:.64,gong:2.8,clash:1.25,crowd:2.6,coin:.58};
+      spray:.62,drum:.64,gong:2.8,clash:1.25,snowL:.26,snowR:.26,glide:.61,brake:.34,coin:.58};
     const buf=ctx.createBuffer(1,Math.floor(length[key]*sr),sr),a=buf.getChannelData(0);
     function layer(start,duration,fn){
       const k=Math.floor(start*sr),n=Math.min(a.length-k,Math.floor(duration*sr));
@@ -61,16 +61,27 @@ function villageAudio(ctx){
         return (.09*h+(key==="spray"?.24:.04)*z)*(.78+.21*Math.sin(38*t))*Math.min(1,t*26);
       });
       for(let j=0;j<44;j++)layer(R()*.6,.024,t=>(R()-.5)*Math.exp(-t*290));
-    }else if(key==="crowd"){
-      // Short overlapping vowel-like calls, with independent pitch contours.
-      for(let j=0;j<24;j++){
-        const f=125+R()*250,at=R()*1.65,d=.28+R()*.64;
-        let phase=0;
-        layer(at,d,t=>{
-          phase+=tau/sr*f*(1+.19*Math.sin(t*6)-.23*t+.018*Math.sin(t*37));
-          return Math.sin(Math.PI*t/d)**2*(Math.sin(phase)+.52*Math.sin(phase*2)+.34*Math.sin(phase*3)+.28*Math.sin(phase*5));
-        });
-      }
+    }else if(key==="snowL"||key==="snowR"){
+      // A boot compresses powder, then rolls forward over a few ice grains.
+      let low=0,mid=0;
+      const roll=key==="snowL"?.072:.083;
+      layer(0,.26,t=>{
+        const z=R()*2-1;
+        low+=.075*(z-low);mid+=.34*(z-mid);
+        const heel=Math.min(1,t/.016)*Math.exp(-t*26);
+        const toe=Math.exp(-(((t-roll)/.042)**2));
+        return low*heel*2.6+(mid-low)*(.25*heel+.33*toe);
+      });
+      for(let j=0;j<22;j++)layer(.018+R()*.11,.014,t=>(R()-.5)*.19*Math.exp(-t*280));
+    }else if(key==="glide"||key==="brake"){
+      const brake=key==="brake",len=length[key];
+      let low=0,mid=0;
+      layer(0,len,t=>{
+        const z=R()*2-1;
+        low+=.09*(z-low);mid+=(brake?.53:.27)*(z-mid);
+        const env=brake?Math.min(1,t*40)*Math.exp(-t*10):Math.sin(Math.PI*t/len)**2;
+        return (mid-low)*env*(.84+.16*Math.sin(t*39));
+      });
     }else{
       const drum=key==="drum",metal=key==="clash",coin=key==="coin";
       const modes=drum?[94,157,207,292]:coin?[1460,2254,3879]:metal?[1362,1940,2439,3080,4570,6321]:[253,269,384,583,844,1221,1729,2614];
@@ -101,9 +112,17 @@ function villageAudio(ctx){
       const p=ctx.createStereoPanner();p.pan.value=Math.min(1,Math.max(-1,pan));
       out.connect(p);out=p;
     }
-    out.connect(far?street:dry);
+    const foot=key==="snowL"||key==="snowR"||key==="glide"||key==="brake";
+    out.connect(foot?master:far?street:dry);
     src.far=far;sources.add(src);src.onended=()=>sources.delete(src);
-    src.start(ctx.currentTime+delay);
+    if(far&&key==="chain"){
+      // Neighbours light different lengths of crackers on either side.
+      const offset=R()*.95,span=.82+R()*1.49;
+      const end=ctx.currentTime+delay+span/rate;
+      g.gain.setValueAtTime(vol,end-.14);
+      g.gain.linearRampToValueAtTime(0,end);
+      src.start(ctx.currentTime+delay,offset,span);
+    }else src.start(ctx.currentTime+delay);
   }
   function clear(localOnly){
     sources.forEach(src=>{if(!localOnly||!src.far){src.stop();sources.delete(src);}});
@@ -128,7 +147,7 @@ function villageAudio(ctx){
       cue("clash",.16,side,step*12,.93,true);
     }
     if(!turn||mode===2||turn%3===1)cue("chain",.31,-side,.46,.93+R()*.17,true);
-    if(area!=="river")cue("crowd",.064,side*.6,1.24+R(),.9+R()*.23,true);
+
     next=t+(mode===2?4:mode===1?10:15)+R()*(mode===2?.5:7);
     turn++;
   }
