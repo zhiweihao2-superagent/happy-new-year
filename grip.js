@@ -52,59 +52,34 @@ function winterGear(canvas) {
       -Math.atan2(a - x, b - y),
     );
   }
-  // 五指毛线手套。左手捏香，右手拇指独立遮挡。
-  const handTex = {};
   function hand(left) {
-    const root = group(scene);
-    const name = left ? "hand-left" : "hand-right";
-    if (!handTex[name])
-      handTex[name] = new T.TextureLoader().load(left ? "assets/wool-left.webp" : "assets/wool-right.webp");
-    // 左手捏香：原点=捏香处；右手握炮：原点=炮筒中心，炮道具叠在手前
-    const W = left ? 205 : 252, H = left ? 299 : 237;
-    const mesh = new T.Mesh(
-      new T.PlaneGeometry(W, H, 32, 32),
-      new T.MeshBasicMaterial({ map: handTex[name], alphaTest: 0.35,
-        transparent: true }),
-    );
-    // 右手为空拳（无烘焙炮筒）：拳心对原点，z 在道具前，手指压住道具底部
-    mesh.position.set(left ? -W * 0.39 : W * 0.3, left ? -H * 0.19 : -H * 0.3,
-      left ? 6 : -9);
-    // Extend the outer cuff along the forearm. Keep every finger UV unchanged.
-    const pos=mesh.geometry.attributes.position;
-    const shading=[];
-    for(let j=0;j<pos.count;j++){
-      const x=pos.getX(j),y=pos.getY(j);
-      const along=left?-.64*(x+mesh.position.x):x+mesh.position.x;
-      const edge=Math.max(0,along-y-mesh.position.y-(left?185:211));
-      const extra=edge*edge*.045;
-      const shade=.38+.62*Math.exp(-extra/153);
-      shading.push(shade,shade,shade);
-      pos.setXY(j,x+(left?-.64:1)*extra,y-extra);
+    const root=group(scene);
+    const map=new T.TextureLoader().load(left?"assets/wool-left.webp":"assets/wool-right.webp");
+    const fabric=new T.MeshPhongMaterial({map,alphaTest:.34,side:T.DoubleSide,
+      emissiveMap:map,shininess:3,specular:0x040303,vertexColors:true});
+    function glove(name){
+      const m=MODELS.sculpt(name);
+      m.geometry=m.geometry.clone();
+      const pos=m.geometry.attributes.position,uv=[],color=[];
+      const W=left?205:252,H=left?299:237;
+      for(let j=0;j<pos.count;j++){
+        const x=pos.getX(j)*100,y=pos.getY(j)*100,z=pos.getZ(j)*100;
+        uv.push(x/W+(left?.89:.2),y/H+(left?.69:.8));
+        const edge=Math.max(0,(left?-.64:1)*x-y-(left?185:211));
+        const extra=.045*edge*edge,shade=.36+.57*Math.exp(-extra/153);
+        color.push(shade,shade,shade);
+        pos.setXYZ(j,x+(left?-.64:1)*extra,y-extra,z);
+      }
+      m.geometry.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+      m.geometry.setAttribute("color",new T.Float32BufferAttribute(color,3));
+      m.geometry.computeVertexNormals();m.material=fabric;root.add(m);return m;
     }
-    mesh.geometry.setAttribute("color",new T.Float32BufferAttribute(shading,3));
-    mesh.material.vertexColors=true;
-    root.add(mesh);
+    const mesh=glove(left?"left":"right"),thumb=left?null:glove("thumb");
     if(left){
       rod(root,0,2,32,82,2.1,0x623623,10);
       rod(root,32,82,40,101,2.1,0x986e52,10);
-    }else{
-      // A second, depth-separated thumb surface lets the wrapper pass under it.
-      const pad=new T.Shape();
-      pad.moveTo(-36,21);
-      pad.bezierCurveTo(-35,41,-8,35,16,29);
-      pad.lineTo(51,3);
-      pad.lineTo(42,-32);
-      pad.bezierCurveTo(18,-5,-35,-2,-36,21);
-      const geo=new T.ShapeGeometry(pad);
-      const {position,uv}=geo.attributes;
-      for(let j=0;j<position.count;j++)
-        uv.setXY(j,.5+(position.getX(j)-mesh.position.x)/W,.5+(position.getY(j)-mesh.position.y)/H);
-      geo.setAttribute("color",new T.Float32BufferAttribute(new Float32Array(position.count*3).fill(1),3));
-      const thumb=new T.Mesh(geo,mesh.material);
-      thumb.position.z=74;
-      root.add(thumb);
     }
-    return { root, mesh };
+    return {root,mesh,thumb};
   }
   const right = hand(false),
     left = hand(true),
@@ -134,6 +109,8 @@ function winterGear(canvas) {
         const f=j/14;
         piece(g,sphere,j%2?0x61584d:0xc4b089,-21-21*f+1.3*Math.sin(j*5),56+78*f,-13,1,1.6,.7);
       }
+      const grip=MODELS.sculpt("spark");
+      grip.position.set(-9,10,-16);grip.rotation.z=.26;grip.scale.setScalar(116);g.add(grip);
       g.userData.ember=piece(g,sphere,0xff8e36,-42,134,-15,2.6,3,3);
       return g;
     }
@@ -212,6 +189,10 @@ function winterGear(canvas) {
       const angle = l ? 0 : heavy ? -.33 : pinch ? -.15 : id===9 ? .16 : -.05;
       const scale = l ? 1 : pinch ? .84 : heavy ? .94 : .91;
       root.rotation.z=angle+open*.52;
+      if(!l){
+        right.thumb.position.set(0,open*9,heavy?28:id===9?17:pinch?5:-13);
+        right.thumb.rotation.z=-.32*open;
+      }
       root.scale.setScalar(u*scale);
       // Pivot around the thumb pad, including during the throw follow-through.
       const a=root.rotation.z;
@@ -220,7 +201,11 @@ function winterGear(canvas) {
       root.position.set(x+dx*u,-y+(dy-open*26)*u,l?95:0);
       const skin=l?left.mesh.material:right.mesh.material;
       skin.color.setRGB(1-.23*nightK, .97-.25*nightK, .94-.14*nightK);
-      skin.color.r+=lum*bounceTint.r;skin.color.g+=lum*bounceTint.g;skin.color.b+=lum*bounceTint.b;
+      // The wool already contains fibre shadows. Soften direct light without
+      // losing the moving reflection from a lit fuse.
+      skin.emissive.copy(skin.color).multiplyScalar(.64);
+      skin.color.multiplyScalar(.30);
+      skin.color.r+=lum*bounceTint.r*.4;skin.color.g+=lum*bounceTint.g*.4;skin.color.b+=lum*bounceTint.b*.4;
       if (l) {
         fire.position.set(x + 40 * u, -y + 101 * u, 100); // 香头尖端
         fire.intensity = 1.4;

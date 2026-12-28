@@ -92,21 +92,9 @@ function outingScene(w){
   for(const j of [1,2,3,4,6,7]){
     const [,x,z]=outingSpots[j];shadow(root,x,z,[0,1.32,.51,2.4,1.9,0,3,2.4][j]);
   }
-  // Rolled steel rim, enamel basin and inset base.
-  const iron=finish(["#394049","#666461","#292832","#535257","#363b41"],c=>{
-    for(let j=0;j<2200;j++){
-      c.fillStyle=j%2?"#d09f6847":"#160f0d48";
-      c.fillRect(Math.random()*512,Math.random()*256,2,2);
-    }
-  },13);
-  lathe(pan,[[0,.019],[.28,.019],[.319,.046],[.427,.213],[.448,.225],[.451,.236],[.439,.244],[.415,.237],[.398,.217],[.299,.065],[.265,.049],[0,.049]],iron);
-  band(pan,.436,.234,.013,finish(["#112956","#376390","#102448"]));
-  for(const side of [-1,1])pipe(pan,0x586570,.014,[[.4*side,.196,-.105],[.514*side,.217,-.09],[.514*side,.217,.09],[.4*side,.196,.105]]);
-  for(const side of [-1,1]){
-    part(pan,1,0x6e3519,side*.513,.217,0,.029,.163,.029).rotation.x=1.57;
-    for(const sign of [-1,1])part(pan,0,0xbfb5a5,side*.384,.191,sign*.095,.016,.016,.016);
-  }
-  bake(pan);
+  const basin=MODELS.sculpt("pan");
+  basin.material=new T.MeshPhongMaterial({vertexColors:true,shininess:26,specular:0x625855});
+  pan.add(basin);
   const wrapCan=finish(["#6c090a","#c12b17","#f65127","#c41f10","#620809"],c=>{
     c.textAlign="center";c.fillStyle="#ffe4a0";c.font="bold 67px serif";
     c.fillText("橘子汽水",256,143);c.font="22px serif";c.fillText("北 方 • 一 九 九 八",256,180);
@@ -145,29 +133,21 @@ function outingScene(w){
   const birds=[];
   for(let j=0;j<4;j++){
     const g=group(flock,0,0,0);birds.push(g);
-    const body=j%2?0xbb6328:0xffe8bf,light=j%2?0xf8ad4c:0xfff3d8;
     const neck=group(g,0,.344,.125),legs=[];
-    part(g,0,body,0,.272,0,.168,.175,.257).rotation.x=.22;
-    part(neck,0,light,0,.052,.023,.103,.162,.101).rotation.x=.32;
-    part(neck,0,light,0,.18,.074,.093,.099,.099);
-    for(let k=0;k<5;k++){
-      part(neck,0,0xc22115,0,.272-.006*Math.abs(2-k),.014+.029*k,.021,.04-.006*Math.abs(k-2),.024);
-      part(g,0,k%2?0x344439:0x202a31,(k-2)*.033,.397,-.24,.043,.159,.038).rotation.set(-.69,(2-k)*.16,.09*(k-2));
+    g.add(MODELS.sculpt("hen"+j%2));
+    neck.add(MODELS.sculpt("beak"+j%2));
+    if(!j){
+      part(neck,1,red,0,.052,.022,.112,.057,.112);
+      part(neck,0,red,.082,.012,.088,.032,.094,.032).rotation.z=.45;
+      bake(neck);
     }
-    part(neck,3,0xe99221,0,.17,.195,.034,.095,.025).rotation.x=1.7;
-    part(neck,0,0xbf2416,0,.121,.154,.026,.044,.021);
-    if(!j){part(neck,1,red,0,.052,.022,.112,.057,.112);part(neck,0,red,.082,.012,.088,.032,.094,.032).rotation.z=.45;}
     for(const side of [-1,1]){
-      part(neck,0,0xee9028,.075*side,.198,.126,.022,.022,.019);
-      part(neck,0,0x171419,.084*side,.2,.134,.014,.015,.013);
-      part(neck,0,white,.09*side,.205,.144,.004,.004,.004);
-      for(let k=0;k<6;k++)part(g,0,k%2?body:light,.135*side,.254+.019*k,-.028*k,.048,.061,.138-k*.007).rotation.x=-.25;
       const leg=group(g,.065*side,.185,0);legs.push(leg);
       part(leg,1,0xd69325,0,-.08,0,.014,.174,.014);
       for(let k=-1;k<=1;k++)part(leg,0,0xe4952c,k*.019,-.17,.04,.009,.009,.056).rotation.y=k*.48;
       bake(leg);
     }
-    bake(neck);bake(g);shadow(g,0,0,.66);
+    shadow(g,0,0,.66);
     g.userData={neck,legs};g.scale.setScalar(j===0?1.12:.82+j*.06);
   }
   // A single wind-shaped bank with small surface ripples and a hollow.
@@ -255,53 +235,21 @@ function outingScene(w){
     m.rotation.y=Math.PI/2;m.position.set(0,j===2?2.76:1.4,j===2?0:j===0?-1.04:1.04);
     strips.add(m);
   });
-  const dog=group(root,-1.12,0,-14.9),fur=0xbb6b32;
-  const head=group(dog,0,.66,.3);
-  part(dog,0,fur,0,.408,0,.203,.228,.424);
-  part(dog,0,fur,0,.525,.231,.187,.237,.212);
-  part(dog,0,0xffe2b9,0,.448,.32,.147,.213,.15);
-  part(head,0,fur,0,.063,.026,.207,.192,.201);
-  for(const side of [-1,1]){
-    for(const z of [-.243,.223]){
-      part(dog,0,fur,.123*side,.279,z,.073,.151,.083);
-      part(dog,0,0xe6ab6c,.123*side,.15,z,.048,.146,.048);
-      part(dog,0,0xffe4ba,.123*side,.054,z+.025,.065,.047,.089);
-    }
-    const ear=part(head,3,0x733d20,.138*side,.239,.016,.103,.228,.092);
-    ear.rotation.z=-side*.24;
-    part(head,3,0xc58065,.142*side,.241,.066,.063,.153,.039).rotation.z=-side*.24;
-    part(head,0,0xffdfad,.085*side,.008,.143,.11,.083,.072);
-    part(head,0,0x351f13,.089*side,.093,.202,.033,.026,.018).rotation.z=side*.17;
-    part(head,0,white,.083*side,.101,.219,.007,.007,.005);
-    part(head,0,0xf8c687,.108*side,.145,.168,.04,.014,.016).rotation.z=side*.22;
+  const dog=group(root,-1.12,0,-14.9),legs=[];
+  const head=group(dog,0,.66,.3),tail=group(dog,0,.47,-.285);
+  dog.add(MODELS.sculpt("dog"));
+  head.add(MODELS.sculpt("pup"));tail.add(MODELS.sculpt("curl"));
+  for(const side of [-1,1])for(const end of [-1,1]){
+    const leg=MODELS.sculpt("paw");
+    leg.position.set(.116*side,.39,end>0?.211:-.22);
+    dog.add(leg);legs.push({leg,diagonal:side*end});
   }
-  part(head,0,0x402522,0,-.023,.215,.085,.061,.071);
-  part(head,0,0xfe8c86,0,-.065,.259,.043,.062,.021);
-  part(head,0,0xffdeb3,0,.029,.221,.112,.065,.097);
-  part(head,0,0x241916,0,.055,.302,.061,.042,.031);
-  part(head,0,0xbbabaa,-.014,.074,.328,.021,.008,.007);
-  part(dog,1,0x9c130e,0,.561,.261,.183,.067,.19);
-  part(dog,0,gold,0,.521,.461,.039,.051,.015);
-  const tail=group(dog,0,.47,-.285);
-  pipe(tail,fur,.056,[[0,0,0],[0,.14,-.163],[0,.29,-.116],[0,.31,.057]]);
-  part(tail,0,0xffe9c0,0,.299,.067,.056,.058,.085);
-  bake(dog);bake(head);shadow(dog,0,0,1.21);
+  let trot=0,pace=0;
+  shadow(dog,0,0,1.21);
   const cart=group(root,10,.32,-46);
   cart.rotation.y=Math.PI/2;
-  for(const side of [-1,1]){
-    const x=.42*side;
-    pipe(cart,0x474851,.028,[[x,.032,-.84],[x,.032,.48],[x,.06,.83],[x,.22,.99],[x,.32,.87]]);
-    for(const z of [-.55,.55])part(cart,2,0x88472a,x,.18,z,.085,.3,.086);
-    pipe(cart,red,.033,[[x,.26,-.55],[x,.68,-.77],[x,1,-.95]]);
-    part(cart,2,0x964828,x,.27,0,.085,.11,1.68);
-  }
-  part(cart,2,0x64301b,0,1,-.95,.95,.079,.075);
-  for(let n=-5;n<=5;n++){
-    part(cart,2,n%2?0xc7854a:0xe1ac69,0,.35,n*.148,.99,.06,.14);
-    for(const x of [-.42,.42])part(cart,1,0x493326,x,.385,n*.148,.015,.01,.015);
-  }
-  part(cart,2,red,0,.412,-.28,.89,.06,.61);
-  bake(cart);shadow(cart,0,0,1.87);
+  cart.add(MODELS.sculpt("sled"));
+  shadow(cart,0,0,1.87);
   // Padded mittens and sleeves share the handle transform, including on turns.
   const gloves=group(cart,0,1,-.95);
   for(const side of [-1,1]){
@@ -392,7 +340,13 @@ function outingScene(w){
         let x=meet?p.x+1.41*Math.cos(p.yaw)-.92*Math.sin(p.yaw):-1.12-away*2;
         let z=meet?p.z-1.41*Math.sin(p.yaw)-.92*Math.cos(p.yaw):-14.9-away*3;
         if(!meet&&!away){x+=.46*Math.sin(t*.54);z+=.42*Math.cos(t*.77);}
-        const k=1-Math.exp(-dt*(away?6:2.1));
+        const vx=x-dog.position.x,vz=z-dog.position.z;
+        const k=Math.min(1-Math.exp(-dt*(away?6:2.1)),dt*4/Math.max(.001,Math.hypot(vx,vz)));
+        const distance=k*Math.hypot(vx,vz);
+        trot+=distance*Math.PI/.34;
+        pace+=(Math.min(1,distance/Math.max(dt,.001)/.65)-pace)*Math.min(1,dt*10);
+        const facing=pace>.42?Math.atan2(vx,vz):Math.atan2(p.x-dog.position.x,p.z-dog.position.z);
+        dog.rotation.y+=wrap(facing-dog.rotation.y)*Math.min(1,dt*9);
         dog.position.x+=(x-dog.position.x)*k;dog.position.z+=(z-dog.position.z)*k;
         const dx=dog.position.x-pawX,dz=dog.position.z-pawZ;
         if(Math.hypot(dx,dz)>.28&&Math.hypot(p.x-pawX,p.z-pawZ)<13){
@@ -404,7 +358,11 @@ function outingScene(w){
         w.village.dog=dog.position;
       }
       dog.visible=Math.hypot(p.x-dog.position.x,p.z-dog.position.z)<13;
-      dog.rotation.y=Math.atan2(p.x-dog.position.x,p.z-dog.position.z);
+      if(riding)pace=0;
+      for(const {leg,diagonal} of legs){
+        leg.rotation.x=diagonal*.42*pace*Math.sin(trot);
+        leg.position.y=.39+.051*pace*Math.max(0,-diagonal*Math.cos(trot));
+      }
       dog.position.y=t-started[4]<2?Math.abs(Math.sin(t*9))*.14:0;
       head.rotation.z=Math.sin(t*2.4)*.095;
       head.rotation.x=-.22+.091*Math.cos(t*3);
