@@ -87,3 +87,8 @@
 - 在仓库根目录运行 blender -b -t 2 -P scripts/sculpt_snow.py 可重新生成 art-source/snowman.blend 和 dist/snowmesh.js。手工修改 .blend 后请先另存，脚本会覆盖生成文件。
 - 游戏使用三个网格，身体、帽子和鼻子的局部原点须与 world.js 和 village.js 动画一致。旧版模型用于独立图鉴和缺少网格数据时的回退。用 python tests/snow_model.py http://127.0.0.1:4053/ 验证动作与复位。
 - 背景鼓点不再自动敲锣和钹，敲钟、铁锅互动仍有声音。
+
+### 刘奶奶（v44）
+
+- 从仓库根目录运行 blender -b -t 2 -P scripts/sculpt_liu.py 生成 art-source/liu.blend 和 dist/liu.js。请另存手工修改的原稿。scripts/blender_mesh.py 供雪人、刘奶奶共用。
+- 仅 npc-a0 使用 Blender 的脸、眼睛、闭眼和帽子网格。身体、扫帚、肩肘及双手继续使用原动作系统。预览页和主场景共用模型，在 villagers.html 依次检查近景、转动、拜年和听到炮响。

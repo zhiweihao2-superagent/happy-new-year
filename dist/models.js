@@ -213,14 +213,14 @@
     });
   }
   // Blender export from scripts/sculpt_snow.py, in metres and Y-up.
-  function sculptedSnowman(data) {
+  function blenderParts(data) {
     const root=new T.Group(), material=new T.MeshLambertMaterial({vertexColors:true});
     function bytes(str){
       const raw=atob(str),b=new Uint8Array(raw.length);
       for(let i=0;i<b.length;i++)b[i]=raw.charCodeAt(i);
       return b.buffer;
     }
-    for(const name of ["body","hat","nose"]){
+    for(const name of Object.keys(data)){
       const packed=new DataView(bytes(data[name][0])),count=packed.byteLength/9;
       const xyz=new Float32Array(count*3),rgb=new Uint8Array(count*3);
       for(let i=0;i<count;i++)for(let k=0;k<3;k++){
@@ -235,12 +235,16 @@
       const part=new T.Mesh(geo,material);
       root.add(part);root.userData[name]=part;
     }
-    root.userData.hat.position.y=1.85;
-    root.userData.nose.position.set(0,1.66,.36);
+
     return root;
   }
   function buildSnowman() {
-    if(window.SNOW_MESH)return sculptedSnowman(window.SNOW_MESH);
+    if(window.SNOW_MESH){
+      const root=blenderParts(window.SNOW_MESH);
+      root.userData.hat.position.y=1.85;
+      root.userData.nose.position.set(0,1.66,.36);
+      return root;
+    }
     geos();
     var g = new T.Group();
     var snowM = new T.MeshLambertMaterial({ map: snowTex() });
@@ -1369,7 +1373,9 @@ scarfTailMat());
       arm.position.set(i * 0.178, 1.3, 0.002);
       arm.rotation.z = i * 0.1;
       g.add(arm); arms.push(arm);
-      mesh(arm, SPH, sleeveM, i * 0.004, -0.01, 0, 0.058, 0.066, 0.062); // 肩头
+      if(opt.role==="npc-a0")
+        mesh(arm, SPH, sleeveM, i*.014, .011, 0, .081, .063, .078);
+      else mesh(arm, SPH, sleeveM, i * 0.004, -0.01, 0, 0.058, 0.066, 0.062);
       var bend = i > 0 ? 0.055 : 0.03;
       arm.add(limbTube([
         new T.Vector3(i * 0.014, 0.02, 0),
@@ -1425,6 +1431,12 @@ scarfTailMat());
     g.add(head);
     mesh(head, new T.CylinderGeometry(0.045, 0.052, 0.13, 16), skinDark,
       0, -0.125, -0.004); // 脖子
+    if(opt.village && opt.role==="npc-a0" && window.LIU_MESH){
+      const liu=blenderParts(window.LIU_MESH);
+      head.add(liu);
+      head.userData.expression=liu.userData;
+      liu.userData.blink.visible=false;
+    }else{
     mesh(head, SPH, skin, 0, -0.085, 0.018, 0.062, 0.05, 0.055); // 下颌/双下巴
     var skull = ringSurface([
       { y: -0.115, rx: 0.048, rz: 0.05, cz: 0.012 },
@@ -1496,6 +1508,7 @@ scarfTailMat());
       0, 0.1, -0.118, 1, 1, 1, 0.5, 0.3, 0.4); // 发髻扭纹
     mesh(head, new T.CylinderGeometry(0.0035, 0.0035, 0.11, 8), mat(0x2c2622),
       0.01, 0.105, -0.125, 1, 1, 1, Math.PI / 2.3, 0, 1.25); // 发簪
+    }
     }
     g.rotation.z = 0.01;
     g.scale.setScalar((opt.h || 1.62) / 1.62);
@@ -1589,7 +1602,8 @@ scarfTailMat());
     var g = buildNPC4({h:height, faceMode:"code", village:true,role,palette});
     var rig = g.userData, head = rig.head, arm = rig.arms[1];
     g.userData.role=role;
-    if(!granny)dressNeighbor(head,role,rig);
+    if(head.userData.expression)head.scale.setScalar(1.13);
+    else if(!granny)dressNeighbor(head,role,rig);
     else {
     head.scale.setScalar(1.13);
     var yarn = knitMat(), trim = mat(0xf1d3a4), frame = mat(0x58351b);
@@ -1696,6 +1710,11 @@ scarfTailMat());
       cover=Math.max(0,Math.min(1,cover+dt*(startled ? speed : -release)));
       const pose=cover*cover*(3-2*cover);
 
+      if(head.userData.expression){
+        const face=head.userData.expression;
+        face.blink.visible=pose>.32||t%4.9<.135;
+        face.eyes.visible=!face.blink.visible;
+      }
       phase+=dt*2.8*(1-attention)*(1-pose)*(rest?0:1);
       var swing=Math.sin(phase);
       rig.tick(t);
