@@ -806,20 +806,30 @@ function buildVillage(host) {
   block(2.9, -1, 1.92, 1.3);
   shade(2.9, -1, 3.4, 2.4);
   prop("wood", 2.9, -1, 1.3, null); // 写实柴垛
+  // Share one fired-clay texture instead of modelling every grain as a sphere.
+  const clayBlock=MODELS.sculpt("brick");
+  const grit=canvas(256,(c,n)=>{
+    c.fillStyle="#dfd6cd";c.fillRect(0,0,n,n);
+    for(let i=0;i<6400;i++){
+      const w=i%19?1.7:5;
+      c.fillStyle=i%3?"#40211946":"#fff6dc7a";
+      c.fillRect(Math.random()*n,Math.random()*n,w,w*.72);
+    }
+  });
+  grit.wrapS=grit.wrapT=T.RepeatWrapping;
+  const clayUV=[],coords=clayBlock.geometry.attributes.position;
+  for(let i=0;i<coords.count;i++){
+    const z=coords.getZ(i);
+    clayUV.push(coords.getX(i)*1.7+z,coords.getY(i)*1.7-z*.6);
+  }
+  clayBlock.geometry.setAttribute("uv",new T.Float32BufferAttribute(clayUV,2));
+  clayBlock.material=new T.MeshLambertMaterial({map:grit,vertexColors:true});
   for (let z of [1.2, -26]) {
     shade(1, z, 2, 1.5);
     block(1, z, 1.05, 0.66);
     support(z>0?"brick":"stand",1,z,.56,.35,()=>.676);
-    for (let j = 0; j < 3; j++)
-      for (let i = 0; i < 2; i++)
-        box(
-          0.73 + i * 0.54,
-          0.096 + j * 0.2,
-          z,
-          0.53,
-          0.185,
-          0.66,
-          white, 0, 0, 0, wallMat);
+    const stack=clayBlock.clone();
+    stack.position.set(1,0,z);scene.add(stack);
     box(1, 0.639, z, 1.12, 0.074, 0.7, snow, 0, 0, 0, snowMat);
   }
 

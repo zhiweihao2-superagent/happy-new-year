@@ -283,28 +283,20 @@
   function buildWoodpile(w, h, d) {
     geos();
     var g = new T.Group();
-    var bark = new T.MeshLambertMaterial({ map: woodTex("#6b4a30", "rgba(40,24,14,.55)") });
-    var endM = new T.MeshLambertMaterial({ map: canvasTex(128, 128, function (c) {
-      c.fillStyle = "#a87e4e"; c.fillRect(0, 0, 128, 128);
-      for (var r = 8; r < 64; r += 8) {
-        c.strokeStyle = "rgba(120,80,40,.55)"; c.lineWidth = 2;
-        c.beginPath(); c.arc(64, 64, r, 0, 6.29); c.stroke();
-      }
-    }) });
-    var rows = Math.max(3, Math.round(h / 0.21));
-    for (var r = 0; r < rows; r++) {
-      var n = Math.max(3, Math.round(w / 0.23) - (r % 2));
-      for (var i = 0; i < n; i++) {
-        var x = -w / 2 + (i + 0.5 + (r % 2) * 0.5) * (w / (n + (r % 2) * 0.5));
-        var y = 0.11 + r * 0.2;
-        var log = mesh(g, CYL, bark, x, y, (Math.random() - 0.5) * 0.05,
-          0.105, d, 0.105, Math.PI / 2, 0, 0);
-        mesh(g, CYL, endM, x, y, d / 2 + 0.006, 0.1, 0.014, 0.1,
-          Math.PI / 2, 0, 0);
-        mesh(g, CYL, endM, x, y, -d / 2 - 0.006, 0.1, 0.014, 0.1,
-          Math.PI / 2, 0, 0);
+    const rows=Math.max(3,Math.round(h/.21)),count=Math.max(3,Math.round(w/.23));
+    const log=sculpt("log"),offset=new T.Object3D();
+    const stack=new T.InstancedMesh(log.geometry,log.material,rows*count-Math.floor(rows/2));
+    let k=0;
+    for(let r=0;r<rows;r++){
+      for(let i=0;i<count-r%2;i++){
+        offset.position.set(-w/2+(i+.5+.5*(r%2))*w/count,.11+.2*r,.024*Math.sin(k*17));
+        offset.rotation.z=k*2.4;
+        offset.scale.set(1,1,d/.95);
+        offset.updateMatrix();stack.setMatrixAt(k++,offset.matrix);
       }
     }
+    stack.frustumCulled=false;
+    g.add(stack);
     var snowM = new T.MeshLambertMaterial({ map: snowTex() });
     mesh(g, SPH, snowM, 0, rows * 0.2 + 0.05, 0, w * 0.5, 0.09, d * 0.52);
     return g;
@@ -398,20 +390,17 @@
     mesh(g, tube, mat(0xc9a24e), 0, 0, 0);
   }
   // A single folded-paper snap, separate from the shop carton.
-  function snap(){
-    geos();
-    const g=new T.Group();
-    const paper=mat(0xffebc5);
-    mesh(g,SPH,paper,0,.23,0,.226,.258,.215);
-    for(let j=0;j<8;j++){
-      const a=j*Math.PI/4;
-      mesh(g,SPH,mat(j%2?0xf7dbb9:0xffedd0),.15*Math.cos(a),.28,.15*Math.sin(a),.084,.198,.084);
+  // Decode only the prop in use. Instances share immutable geometry.
+  const propMeshes=new Map();
+  function sculpt(name){
+    if(!propMeshes.has(name)){
+      const part=blenderParts({[name]:window.WINTER_PROPS[name]}).userData[name];
+      part.name=name;
+      propMeshes.set(name,part);
     }
-    mesh(g,CYL,mat(0xc0291b),0,.453,0,.107,.062,.107);
-    for(let j=-1;j<=1;j++)
-      mesh(g,BOX,paper,j*.054,.56,0,.075,.19,.086,0,j*.5,-j*.44);
-    return g;
+    return propMeshes.get(name).clone();
   }
+  function snap(){return sculpt("snap");}
   function buildItem(i,held=false) {
     geos();
     var g = new T.Group();
@@ -439,7 +428,7 @@
       for (var k = 0; k < 5; k++) {
         var a = (k - 2) * 0.16;
         var rod = new T.Group();
-        rod.rotation.z = a; g.add(rod);
+        rod.rotation.z = a; g.add(rod);rod.add(sculpt("spark"));
         mesh(rod, CYL, mat(0x5a4632), 0, 0.42, 0, 0.013, 0.84, 0.013);
         mesh(rod, CYL, mat(0xb81f24), 0, 0.14, 0, 0.017, 0.16, 0.017);
         mesh(rod, SPH, mat(0xf4c95a, { emissive: 0x8a5a08 }), 0, 0.87, 0,
@@ -496,7 +485,7 @@
         star(c, w / 2, h * 0.4, 42, "#f4c95a");
         c.fillStyle = "#d8a83c"; c.fillRect(0, 8, w, 16); c.fillRect(0, h - 30, w, 18);
       }) });
-      var rk = new T.Group(); rk.rotation.z = 0.5; g.add(rk);
+      var rk = new T.Group(); rk.add(sculpt("rocket"));rk.rotation.z = 0.5; g.add(rk);
       mesh(rk, CYL, mat(0xa87c4e), 0, 0.18, 0, 0.02, 0.5, 0.02);
       mesh(rk, CYL, rocketM, 0, 0.62, 0, 0.14, 0.52, 0.14);
       mesh(rk, CONE, mat(0x2a9a58), 0, 1.02, 0, 0.145, 0.3, 0.145);
@@ -581,8 +570,8 @@
         c.fillStyle = "#33241c"; c.fillRect(0, h * 0.55, w, h * 0.45);
         star(c, w / 2, h * 0.3, 30, "#f4c95a");
       }) });
-      var spots = [[0, 0], [0.21, 0.1], [-0.21, 0.1], [0.11, -0.17],
-        [-0.11, -0.17], [0.22, -0.12], [-0.22, -0.12]];
+      const spots=[[0,0]];
+      for(let k=0;k<6;k++)spots.push([.218*Math.sin(k*Math.PI/3),.218*Math.cos(k*Math.PI/3)]);
       spots.forEach(function (p) {
         mesh(g, CYL, gatM, p[0], 0.42, p[1], 0.105, 0.84, 0.105);
         mesh(g, CYL, mat(0x1c1410), p[0], 0.845, p[1], 0.088, 0.02, 0.088);
@@ -652,6 +641,8 @@
       }
       fuse(g, 0.12, 0.63, 0.1, 0.14);
     }
+    const detail=[null,null,"bee","mouse",null,"drum","chain","fountain","fan","gatling","spring","fortune"][i];
+    if(detail)g.add(sculpt(detail));
     return g;
   }
 
@@ -1824,6 +1815,7 @@ scarfTailMat());
     return g;
   }
   window.MODELS = {
+    sculpt,
     sweeper: sweeper, villager:sweeper, neighbors,
     snap,
     buildNPC5: function (opt) { // v5: v4 身体 + 风格化脸（gen/code）

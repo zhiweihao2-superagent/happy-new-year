@@ -106,3 +106,9 @@
 - 根目录执行 `blender -b -t 2 -P scripts/sculpt_neighbors.py` 重建 art-source/npc-*.blend 与 dist/neighbors.js。a1 老周、a2 小虎、b0 二婶、b1 孙爷爷、b2 李叔。生成前先另存手工修改过的源文件。
 - face_mesh.py 与 coat_mesh.py 也由刘奶奶的生成脚本使用。每人独立头部和衣着，索引去重。Blender 保留静态分件，游戏里由 tailoredBody 装配，动作、服装贴图和手持物由代码负责。
 - 更新后执行 python scripts/build.py、node tests/gait.js 和 python tests/liu.py http://127.0.0.1:4477/villagers.html（先在 4477 提供 release/pages），检查六人闭眼、捂耳与手持物。
+
+### v48 第一人称与院子里的 Blender 分件
+- 根目录分别执行 `blender -b -t 2 -P scripts/sculpt_props.py` 和 `blender -b -t 2 -P scripts/sculpt_yard.py`，源稿在 art-source/winter-props.blend 和 art-source/yard.blend。dist/props.js 先于 dist/yard.js 加载。MODELS.sculpt 按需解码并共享几何，变形前先克隆。
+- grip.js 将已有毛线纹理映射到手套曲面，右手拇指独立。保留 CSS 像素握点、点火尖端和投掷坐标。摔炮用独立模型，其余烟花共用 Blender 细节件和程序生成的包装、图案及特效。
+- 铁锅、砖台、冰车保留原互动位置。柴火垛复用原木实例。狗腿按位移对角摆动，乘车停步。鸡群的头颈和腿继续独立动画。
+- 在 release/pages 启动服务后执行 `python tests/props.py http://127.0.0.1:4848/` 检查 12 种握持和院内模型。另跑 gear.py、placement.py、winter.py 检查点火、摆放、冰车。
