@@ -881,3 +881,25 @@ nav button{min-height:44px}
   #game #bagBtn{left:20px}
   #game #nyGuide{max-width:55%}
 }
+
+/* Keep the canvas and camera available when the overlays fade out. */
+#hud{transition:opacity .38s ease}
+#game.quietView #hud{opacity:0}
+#game.quietView #hud button,#game.quietView #hud #pad{pointer-events:none}
+#sheet .preference{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:50px;background:#fff9e9;color:#54262a;border:1px solid #dfb986;border-radius:13px;margin:7px 0;padding:10px 14px;font-size:15px}
+.preference b{color:#962d20}
+#game.southpaw #pad{left:auto;right:14px}
+#game.southpaw #bagBtn{left:auto;right:24px}
+#game.southpaw #action,#game.southpaw #setDown,#game.southpaw #igniteBtn,
+#game.southpaw.nyPlaying #nyTouch,#game.southpaw.nyPlaying #nyCancel{left:12px;right:auto}
+@media(max-width:360px){#game.southpaw #pad{right:8px}}
+#game #sheet{
+  background-color:#fff3db;
+  background-image:linear-gradient(115deg,#fffaf184,#fff4e000 55%,#cd773410),
+    repeating-linear-gradient(3deg,#9c4e1604 0 1px,transparent 1px 4px);
+  box-shadow:0 12px 32px #2b0f1a56,inset 0 0 0 5px #ffefd4,inset 0 0 0 6px #c6905555
+}
+#game #sheet .grid button{background:linear-gradient(#fff9ec,#f8e7ca);border-color:#d0a976;color:#662f26}
+#game #sheet .grid .selected{border-color:#9b2c1f;background:#ffdfac}
+#game #sheet .grid button:active{filter:brightness(.93)}
+@media(prefers-reduced-motion:reduce){#hud,#sheet{transition:none;animation:none}}

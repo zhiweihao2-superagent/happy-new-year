@@ -237,6 +237,10 @@ function outingScene(w){
     }
     bake(drift);shadow(drift,0,0,.66);return drift;
   });
+  const paving=group(root,-1.63,.017,.5);
+  for(let j=-2;j<=2;j++)for(let i=-1;i<=1;i++)
+    part(paving,2,(i+j)%2?0x766967:0x847673,j*.324+(i===0?.065:0),0,i*.178,.314,.018,.166);
+  bake(paving);
   const broom=group(root,0,0,0);
   for(let k=-10;k<=10;k++){
     part(broom,1,k%2?0xc68c47:0xdcb464,k*.013,.144,0,.014,.31,.025).rotation.z=k*.061;
@@ -306,10 +310,30 @@ function outingScene(w){
   }
   part(cart,2,red,0,.412,-.28,.89,.06,.61);
   bake(cart);shadow(cart,0,0,1.87);
-  let seated=false,scared=-90;
+  // Padded mittens and sleeves share the handle transform, including on turns.
+  const gloves=group(cart,0,1,-.95);
+  for(const side of [-1,1]){
+    const x=side*.265;
+    pipe(gloves,0x8e211f,.089,[[x,-.012,-.073],[side*.33,-.09,-.225],[side*.49,-.17,-.5]]);
+    for(let k=0;k<5;k++){
+      const ring=part(gloves,4,k===0?0xeac68c:0x691c21,x+side*k*.006,-.012-k*.006,-.068-k*.014,.083,.083,.079);
+      ring.rotation.set(-.42,-side*.38,0);
+    }
+    part(gloves,0,0x76242b,x,.02,-.027,.076,.066,.101);
+    part(gloves,0,0x962f32,x,.042,.034,.073,.047,.063);
+    part(gloves,0,0x74212a,x,.004,.072,.071,.047,.044);
+    part(gloves,0,0xb03d37,x-side*.065,.017,-.006,.029,.042,.068).rotation.y=side*.54;
+    for(let j=-2;j<=2;j++){
+      part(gloves,0,0xffda98,x+.012*j,.086-.001*j*j,-.025,.005,.004,.005);
+      part(gloves,0,0xffda98,x,.086-.001*j*j,-.025+.012*j,.005,.004,.005);
+    }
+  }
+  bake(gloves);gloves.visible=false;
+  let seated=false,scared=-90,pawX=-1.12,pawZ=-14.9,pawStep=1;
+  const routine=villageRoutine(w);
   function push(t,riding){
     const p=w.pos,a=p.yaw;
-    cart.visible=p.z< -30;
+    cart.visible=p.z< -30;gloves.visible=riding;
     if(!riding){
       if(seated){
         kid.model.userData.hips.forEach(h=>h.rotation.x=0);
@@ -332,6 +356,8 @@ function outingScene(w){
     dog.rotation.y=a+Math.sin(t*2)*.32;
   }
   const rescue=yardRescue(w,root,group,part,bake,pipe);
+  const flurry=group(root,-2.6,0,-11);
+  for(let i=0;i<15;i++)part(flurry,0,white,Math.sin(i*7)*.84,0,Math.cos(i*7)*.84,.025,.031,.026);
   const home=[kid.x,kid.z], started=items.map(()=>-99);
   // A small game prop tucked under the inverted pot. The lid pivots on its rim.
   const pellet=MODELS.snap();
@@ -352,6 +378,8 @@ function outingScene(w){
     flee(t){flee=t;},
     frame(t,dt,state,clock,task,progress,riding){
       drifts.forEach((g,j)=>g.visible=task===0&&j>=progress);
+      paving.visible=state.jobs[0]===state.today||state.pending===0;
+
       broom.visible=task===0;
       if(broom.visible){
         broom.position.set(drifts[progress].position.x+.14*Math.sin(t*6),.096,.58);
@@ -359,6 +387,7 @@ function outingScene(w){
       }
       strips.children.forEach((m,j)=>m.visible=task===1?j<progress:!!state.jobs[1]||state.pending===1||j<state.steps[1]);
       birds[0].visible=state.pending!==2;
+      routine(t,dt,state,rescue.active());
       const active=clock>=245&&clock<445;
       w.village.people.forEach((n,j)=>{
         if(n!==kid&&active&&clock%36<1.8)n.talkUntil=t+.6;
@@ -366,19 +395,34 @@ function outingScene(w){
       const p=w.pos;
       if(!riding){
         const away=Math.max(0,Math.min(1,(t-scared)*1.4,(10-t+scared)/3));
-        dog.position.set(-1.12-away*2,0,-14.9-away*3);
+        const meet=Math.hypot(p.x+1.12,p.z+14.9)<4.7&&t-scared>10;
+        let x=meet?p.x+1.41*Math.cos(p.yaw)-.92*Math.sin(p.yaw):-1.12-away*2;
+        let z=meet?p.z-1.41*Math.sin(p.yaw)-.92*Math.cos(p.yaw):-14.9-away*3;
+        if(!meet&&!away){x+=.46*Math.sin(t*.54);z+=.42*Math.cos(t*.77);}
+        const k=1-Math.exp(-dt*(away?6:2.1));
+        dog.position.x+=(x-dog.position.x)*k;dog.position.z+=(z-dog.position.z)*k;
+        const dx=dog.position.x-pawX,dz=dog.position.z-pawZ;
+        if(Math.hypot(dx,dz)>.28&&Math.hypot(p.x-pawX,p.z-pawZ)<13){
+          const a=Math.atan2(dx,dz);pawStep*=-1;
+          w.traces.paw(pawX+.08*pawStep*Math.cos(a),pawZ-.08*pawStep*Math.sin(a),a);
+          pawX=dog.position.x;pawZ=dog.position.z;
+        }
+        dog.userData.rest=(!meet&&!away&&t%22>16);
+        w.village.dog=dog.position;
       }
       dog.visible=Math.hypot(p.x-dog.position.x,p.z-dog.position.z)<13;
       dog.rotation.y=Math.atan2(p.x-dog.position.x,p.z-dog.position.z);
       dog.position.y=t-started[4]<2?Math.abs(Math.sin(t*9))*.14:0;
       head.rotation.z=Math.sin(t*2.4)*.095;
       head.rotation.x=-.22+.091*Math.cos(t*3);
-      dog.scale.y=1+.012*Math.sin(t*4);
+      dog.scale.y+=((dog.userData.rest?.62:1)+.012*Math.sin(t*4)-dog.scale.y)*Math.min(1,dt*4);
       tail.rotation.y=Math.cos(t*11)*.7;
       const wave=(j,span)=>Math.sin(Math.PI*Math.min(1,(t-started[j])/span));
       const up=wave(0,1.65);
       nose.position.y=1.66-1.48*up;nose.position.z=.36+.67*up;nose.rotation.z=up*3;
-      hat.position.y+=up*.94;hat.rotation.x=up*.64;
+      const elapsed=t-started[0];
+      hat.userData.flight=Math.max(0,Math.min(1,elapsed/1.32,(7-elapsed)/.86));
+      hat.rotation.x=up*.64;
       const age=t-flight;
       const u=Math.min(1,age/1.2),v=Math.min(1,Math.max(0,(age-1.2)/.52));
       const rock=Math.max(0,1-(t-tiltAt)/.65)*Math.sin((t-tiltAt)*18);
@@ -400,7 +444,15 @@ function outingScene(w){
       can.position.x=1.55-.19*along;
       can.position.y=.22*wave(2,1.85)+Math.abs(Math.sin(a*Math.PI*3))*(1-a)*1.85;
       can.rotation.x=a*6*Math.PI;
-      tree.rotation.z=wave(3,1.5)*Math.cos(t*18)*.09;
+      const shower=Math.min(t-started[3],(t+6)%29);
+      flurry.visible=shower<1.26&&tree.visible;
+      if(flurry.visible)flurry.children.forEach((piece,j)=>{
+        const age=Math.max(0,shower-.02*j);
+        piece.position.y=Math.max(.01,2.43-.055*j-2.94*age*age);
+        piece.position.x=Math.sin(j*7)*.84+.21*age;
+        piece.visible=piece.position.y>.04;
+      });
+      tree.rotation.z=wave(3,1.5)*Math.cos(t*18)*.09+.009*Math.sin(t*1.36);
       birds.forEach((g,j)=>{
         const r=(state.scattered?1.17:.6)+wave(4,4)*(1.25+.12*j),b=j*1.57+.3*Math.sin(t+j);
         g.position.set(r*Math.sin(b),Math.abs(Math.sin(t*10+j))*(r-.55)*.1,r*Math.cos(b));
@@ -420,8 +472,14 @@ function outingScene(w){
         lamp.target.position.set(p.x-6*Math.sin(p.yaw),lamp.position.y+6*Math.tan(p.pitch),p.z-6*Math.cos(p.yaw));
       }
       const running=t-flee<3,follow=state.friend||running;
-      const angle=p.yaw-.65-.18*Math.sin(t*.8);
+      const angle=p.yaw-.65-.32*Math.sin(t*.8);
       let x=follow?p.x-2.15*Math.sin(angle):home[0],z=follow?p.z-2.15*Math.cos(angle):home[1];
+      if(!follow){
+        x+=.62*Math.sin(t*.43);z+=.93*Math.sin(t*.34);
+      }
+      if(follow&&!running&&task<0&&clock%17>13){
+        x=p.x-3.3*Math.sin(angle);z=p.z-3.3*Math.cos(angle);
+      }
       if(running){x=p.x-1.9;z=p.z-6;}
       else if(state.friend&&task>=0){
         [x,z]=[[-.54,-.3],[-4.9,-11.66],[.94,-16]][task];
@@ -429,6 +487,7 @@ function outingScene(w){
       }else if(state.friend&&t<state.watchUntil){
         x=p.x-1.32*Math.cos(p.yaw);z=p.z+1.32*Math.sin(p.yaw);
       }
+      if(follow&&w.obstacle(x,z)){x=p.x+.64*Math.cos(p.yaw);z=p.z-.64*Math.sin(p.yaw);}
       const k=Math.hypot(kid.x-x,kid.z-z)>8?1:1-Math.exp(-dt*3.2);
       kid.x+=(x-kid.x)*k;kid.z+=(z-kid.z)*k;
       const stride=Math.min(1,Math.hypot(x-kid.x,z-kid.z));
@@ -438,6 +497,7 @@ function outingScene(w){
       kid.model.userData.hips.forEach((h,k)=>h.rotation.x=.38*stride*Math.sin(11*t+k*Math.PI));
       kid.watching=state.friend?state.watchUntil:0;
       push(t,riding);
+      w.traces.move(p,riding?cart:null,w.night(),w.braking());
       for(const obj of items)obj.visible=Math.hypot(obj.position.x-p.x,obj.position.z-p.z)<18;
     }
   };
@@ -941,7 +1001,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
     if(riding&&!w.onIce(w.pos.x,w.pos.z))riding=false;
     if(village){
       w.meal(clock>=80&&clock<130);
-      village.frame(t,dt,v,clock,task,progress,riding);
+      v.today=s.day;village.frame(t,dt,v,clock,task,progress,riding);
       village.rescue.frame(t,s.wood);
     }
     const phaseName=phase();
@@ -1134,7 +1194,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
       return true;
     },angry(name){return ui&&v.upset[ui.names.indexOf(name)]>=2;},
     inPot:()=>!!pot,handle,tick,drawGrip,purchase,record,fire,trouble,hideHands:()=>riding||!!pot||canAt!==null||item>=0&&item<5||!!match||task>=0||duet===1&&t<showUntil,
-    dawn(){task=-1;v.steps=[0,0,0];v.upset={};v.scattered=false;v.morning=true;v.pending=null;v.greeting=null;},snow(){interact(0,true);},
+    dawn(){if(w)w.newSnow();task=-1;v.steps=[0,0,0];v.upset={};v.scattered=false;v.morning=true;v.pending=null;v.greeting=null;},snow(){interact(0,true);},
     shot(){v.lit++;save();}};
 }
 
@@ -1185,7 +1245,7 @@ function skylineShow(w,fx){
     }
     shells.push({x,z,top:height,kind,stars,rise,born:t+delay,
       drift:random()*3-1.5,radius:3.6+random()*3.2,color:palette[Math.floor(random()*palette.length)]});
-    echoes.push([t+delay+rise+range/343,range]);
+    echoes.push([t+delay+rise+range/343,range,x,z]);
   }
   return function(t,clock,pause){
     const mode=clock>=420&&clock<432?3:clock>=240&&clock<570?2:clock>=210&&clock<580?1:0;
@@ -1208,10 +1268,14 @@ function skylineShow(w,fx){
       for(let k=0;k<5;k++)echoes.push([t+k*.14+random()*.08,0]);
     }
     for(let i=echoes.length-1;i>=0;i--){
-      const [due,d]=echoes[i];if(t<due)continue;
+      const [due,d,x,z]=echoes[i];if(t<due)continue;
       echoes.splice(i,1);
-      if(d){fx.play("distant",.82,3.5/d);fx.play("",.36,1.05/d,94,41);}
-      else fx.play("distantPop",.16,.018+random()*.017);
+      if(d){
+        const pan=fx.pan(x,z);
+        fx.play("distant",.82,3.5/d,0,0,pan);
+        fx.play("",.36,1.05/d,94,41,pan);
+      }
+      else fx.play("distantPop",.16,.018+random()*.017,0,0,Math.sin(due*.67));
     }
     brightness=[.47,.74,.94,.96][mode];
     count=0;

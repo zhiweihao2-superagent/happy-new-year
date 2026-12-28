@@ -69,5 +69,5 @@ function yardRescue(w,root,group,part,bake,pipe){
     });
     if(age>=14)start=null;
   }
-  return {begin(t){start=t;steam.forEach((m,j)=>m.material.color.setHex(j%2?0x494040:0x9c9391));},frame};
+  return {active:()=>start!==null,begin(t){start=t;steam.forEach((m,j)=>m.material.color.setHex(j%2?0x494040:0x9c9391));},frame};
 }

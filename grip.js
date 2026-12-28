@@ -125,13 +125,13 @@ function winterGear(canvas) {
     }
     if(i===1){
       rod(g,-12,21,-42,134,1.65,0x51463b,-16);
-      rod(g,-21,56,-42,134,2.7,0x80796b,-16);
+      g.userData.coating=rod(g,-21,56,-42,134,2.7,0x80796b,-16);
       rod(g,-20,55,-22,63,2.8,gold,-16);
       for(let j=0;j<14;j++){
         const f=j/14;
         piece(g,sphere,j%2?0x61584d:0xc4b089,-21-21*f+1.3*Math.sin(j*5),56+78*f,-13,1,1.6,.7);
       }
-      piece(g,sphere,0xffcd76,-42,134,-15,2.6,3,3);
+      g.userData.ember=piece(g,sphere,0xff8e36,-42,134,-15,2.6,3,3);
       return g;
     }
     const pivot=group(g,-15,32,-12);
@@ -176,16 +176,21 @@ function winterGear(canvas) {
     }
     return g;
   }
-  let nightK = 0.25;
+  let nightK = 0.25,lum=0,burn=0,density=1.5;
+  const bounceTint=new T.Color();
   let w,
     h,
     was = false;
   return {
-    reset(W, H) {
+    quality(q){density=[1,1.35,1.65][q];w=0;},
+    burn(f){burn=f;},
+    flash(color,power){if(power*.26>=lum){bounceTint.set(color);lum=Math.min(.8,power*.26);}},
+    reset(W, H,dt=0) {
+      burn=0;lum*=Math.exp(-dt*5);
       if (W !== w || H !== h) {
         w = W;
         h = H;
-        renderer.setPixelRatio(Math.min(1.5, devicePixelRatio));
+        renderer.setPixelRatio(Math.min(density, devicePixelRatio));
         renderer.setSize(w, h, false);
         eye.right = w;
         eye.bottom = -h;
@@ -212,6 +217,7 @@ function winterGear(canvas) {
       root.position.set(x+dx*u,-y+(dy-open*26)*u,l?95:0);
       const skin=l?left.mesh.material:right.mesh.material;
       skin.color.setRGB(1-.23*nightK, .97-.25*nightK, .94-.14*nightK);
+      skin.color.r+=lum*bounceTint.r;skin.color.g+=lum*bounceTint.g;skin.color.b+=lum*bounceTint.b;
       if (l) {
         fire.position.set(x + 40 * u, -y + 101 * u, 100); // 香头尖端
         fire.intensity = 1.4;
@@ -219,12 +225,19 @@ function winterGear(canvas) {
     },
     setNight(k) {
       nightK = Math.max(0, Math.min(1, k));
-      sun.intensity = 0.95 - 0.35 * nightK;
+      sun.intensity = .95-.35*nightK+lum;
       sun.color.setHex(nightK > 0.5 ? 0xffc9a0 : 0xffe3c2);
     },
     item(i, x, y, u, spin) {
       const o = props[i] || (props[i] = prop(i));
       o.visible = true;
+      if(i===1){
+        const {coating,ember}=o.userData;
+        coating.position.set(-31.5+10.5*burn,95-39*burn,-16);
+        coating.scale.y=Math.hypot(21,78)*(1-burn);
+        ember.position.set(-42+21*burn,134-78*burn,-15);
+        for(let j=0;j<14;j++)o.children[3+j].visible=j/14<=1-burn;
+      }
       o.position.set(x,-y,0);
       o.scale.setScalar(u);
       o.rotation.z=spin;
