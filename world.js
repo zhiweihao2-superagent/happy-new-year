@@ -451,6 +451,45 @@ function buildVillage(host) {
       }
     }
   }
+  // Use the same dimensions and transforms as the prop builders. Select the
+  // nearest visible support in front of the player, then inset from its edge.
+  const supports=[];
+  function support(kind,x,z,rx,rz,height){
+    supports.push({kind,x,z,rx,rz,height});
+  }
+  function placementTop(){
+    const dx=-Math.sin(pos.yaw),dz=-Math.cos(pos.yaw);
+    const eye=groundY(pos.x,pos.z)+1.55;
+    let best=null,limit=3.4;
+    for(const a of supports){
+      const u=a.x-pos.x,v=a.z-pos.z,d=u*dx+v*dz;
+      if(d<.25||d>limit)continue;
+      const x=pos.x+dx*d,z=pos.z+dz*d;
+      const side=Math.abs(u*dz-v*dx);
+      if(side>Math.abs(dz)*a.rx+Math.abs(dx)*a.rz+.06)continue;
+      const px=a.x+Math.max(0,a.rx-.21)*Math.max(-1,Math.min(1,(x-a.x)/a.rx));
+      const pz=a.z+Math.max(0,a.rz-.21)*Math.max(-1,Math.min(1,(z-a.z)/a.rz));
+      const y=a.height(px-a.x,pz-a.z);
+      const angle=Math.atan2(y-eye,d);
+      if(pos.pitch>angle+.18||pos.pitch<Math.atan2(y-eye-.55,d)-.15)continue;
+      best={x:px,y,z:pz,surface:a.kind};
+      limit=d;
+    }
+    return best;
+  }
+  let targetRing;
+  function previewTop(at){
+    if(at&&!targetRing){
+      targetRing=new T.Mesh(new T.RingGeometry(.145,.17,32),new T.MeshBasicMaterial({
+        color:0xffdc70,side:T.DoubleSide,transparent:true,opacity:.95,depthWrite:false}));
+      targetRing.rotation.x=-Math.PI/2;
+      scene.add(targetRing);
+    }
+    if(targetRing){
+      targetRing.visible=!!at;
+      if(at)targetRing.position.set(at.x,at.y+.018,at.z);
+    }
+  }
   function prop(name, x, z, height, yaw, baseY = 0) {
     // 第九轮：雪人/柴垛/水缸/长椅换真 3D 模型（models.js），不再薄片
     if (window.MODELS && ["snowman", "wood", "jar", "bench"].includes(name)) {
@@ -461,6 +500,11 @@ function buildVillage(host) {
       else if (name === "wood") { m3 = MODELS.buildWoodpile(1.9, 1.25, 0.95); sc = height / 1.25; }
       else if (name === "jar") { m3 = MODELS.buildJar(); sc = height / 0.95; }
       else { m3 = MODELS.buildBench(); sc = height / 0.85; }
+      if(name==="wood")support("wood",x,z,.95*sc,.494*sc,(u,v)=>
+        baseY+sc*(1.25+.09*Math.sqrt(Math.max(0,1-(u/(.95*sc))**2-(v/(.494*sc))**2))));
+      if(name==="jar")support("jar",x,z,.31*sc,.31*sc,()=>baseY+.975*sc);
+      if(name==="bench")support("bench",x,z,.23*sc,.75*sc,(u,v)=>
+        baseY+sc*(-v*Math.sin(yaw)<.1*sc?.5175:.485));
       m3.scale.setScalar(sc);
       if (yaw != null) m3.rotation.y = yaw;
       g3.add(m3);
@@ -765,6 +809,7 @@ function buildVillage(host) {
   for (let z of [1.2, -26]) {
     shade(1, z, 2, 1.5);
     block(1, z, 1.05, 0.66);
+    support(z>0?"brick":"stand",1,z,.56,.35,()=>.676);
     for (let j = 0; j < 3; j++)
       for (let i = 0; i < 2; i++)
         box(
@@ -1411,7 +1456,7 @@ function buildVillage(host) {
     const g = id != null && placedMeshes[id];
     placedHi.visible = !!g;
     if (g) placedHi.position.set(g.position.x,
-      groundY(g.position.x, g.position.z) + 0.035, g.position.z);
+      g.position.y + 0.035, g.position.z);
     prev = null;
   }
   function setPlacedLit(id, on) {
@@ -2180,6 +2225,7 @@ function buildVillage(host) {
       const p = ray.ray.at(dist, new T.Vector3());
       return [p.x, Math.max(0.15, p.y), p.z];
     },
+    placementTop,previewTop,
     placeItem,
     clearPlaced,
     highlightPlaced,
