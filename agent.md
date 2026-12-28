@@ -45,3 +45,8 @@
 - dist/grip.js 负责手部动作和仙女棒燃烧位置，粒子从同一燃点发出。修改光照时同时检查手部、建筑和雪地。冰车手套随车把移动。
 - 右上菜单的操作与画面设置保存在 options。检查左右手布局、灵敏度、减少晃动、界面淡出及画质切换。静置计时使用游戏时间，唤醒时不能误放鞭炮。
 - 运行 python scripts/build.py 后用 python -m http.server 4032 --bind 127.0.0.1 -d release/pages 提供本地试玩页。运行 python tests/winter.py 检查设置持久化、冰车、痕迹与着色器报错。另用 tests/gear.py 和 tests/world_fx.py 检查点火动作与不同帧率下的烟花。
+
+### 第一人称针织手套（v35）
+
+- dist/grip.js 使用三维连指手套，保留旧手部素材作为原稿。knitTile 生成针织颜色和凹凸纹理。左手香头须与 game.js 中的火光坐标一致，右手道具夹在掌心和拇指之间。
+- 修改握姿后用 tests/gear.py 检查仙女棒、点火、投掷和地面燃放。检查纹理在手机视口的清晰度及袖口衔接。
