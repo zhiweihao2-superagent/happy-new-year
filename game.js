@@ -445,7 +445,7 @@
   const options={ambience:1,quality:1,sense:1,steady:false,left:false,quiet:true};
   const gains=[.68,1,1.42];
   let lastInput=now,equipAt=-10,stride=0,pace=0,lagX=0,lagY=0,
-    prevYaw=0,prevPitch=0,nextStep=0,nextLocal=0,quiet=false;
+    prevYaw=0,prevPitch=0,nextStep=0,footSide=1,wasBraking=false,nextLocal=0,quiet=false;
   let wakePointer=null;
   function wake(e){
     if(e&&e.type==="pointerdown")wakePointer=quiet?e.pointerId:null;
@@ -480,32 +480,29 @@
     stride+=dt*v*2.7;
     lagX=clip(lagX*Math.exp(-dt*8)+clip(yaw,-.15,.15)*58,-15,15);
     lagY=clip(lagY*Math.exp(-dt*8)-clip(pitch,-.12,.12)*56,-13,13);
-    if(v>.25&&now>=nextStep){
-      const ice=mv.ice;
-      nextStep=now+(ice?.33:Math.min(.67,.95/v));
-      if(ice)fx.play("skate",.39,world.braking()?.072:.022*v/4);
-      else{
-        fx.play("crack",.105,.023*pace,0,0,Math.sin(stride)*.14);
-        fx.play("snow",.18,.041*pace);
+    const brake=mv&&mv.ice&&world.braking();
+    if(v>.25&&(now>=nextStep||(brake&&!wasBraking))){
+      if(mv.ice){
+        nextStep=now+(brake?.29:.34);
+        fx.cue(brake?"brake":"glide",brake?.012:.004*Math.min(v/4,1),0,0,.88+Math.random()*.16);
+      }else{
+        footSide=-footSide;
+        nextStep=now+clip(1.06/v,.31,.75);
+        fx.cue(footSide<0?"snowL":"snowR",.006*pace,footSide*.13,0,.91+Math.random()*.16);
       }
     }
+    wasBraking=brake;
     if(!options.ambience||now<nextLocal)return;
     nextLocal=now+2+Math.random()*2;
     const dog=world.village.dog;
     if(Math.hypot(p.x-5,p.z+26)<4.5){
       const pan=fx.pan(5,-26);
       fx.play("fan",1.6,.016,96,93,pan);fx.play("crack",.048,.03,0,0,pan);
-    }else if(Math.hypot(p.x+5.7,p.z+21)<5){
-      const pan=fx.pan(-5.7,-21);
-      fx.cue("crowd",.08,pan,0,.84,true);
-      fx.cue("coin",.09,pan,.34,1.14,true);
     }else if(Math.hypot(p.x-2,p.z+16)<3){
       fx.play("hen",.135,.036,680,390,fx.pan(2,-16));
     }else if(dog&&Math.hypot(p.x-dog.x,p.z-dog.z)<4&&!$("game").classList.contains("onSled")){
       const pan=fx.pan(dog.x,dog.z);
       fx.play("woof",.19,.06,365,129,pan);fx.play("woof",.15,.051,0,0,pan);
-    }else if(Math.abs(p.x)>3.1&&p.z>-32&&p.z<-6){
-      fx.play("tap",.22,.018,1030,725,fx.pan(Math.sign(p.x)*6,p.z));
     }
   }
   function pauseMenu() {
