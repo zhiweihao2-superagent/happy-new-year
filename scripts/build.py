@@ -13,7 +13,9 @@ with ZipFile(out/'new-year-v1.zip','w',ZIP_DEFLATED) as bundle:
             bundle.write(f,f.relative_to(src))
 with ZipFile(out/'new-year-v1.zip') as bundle:
     assert not bundle.testzip() and 'index.html' in bundle.namelist()
-    assert (out/'new-year-v1.zip').stat().st_size <= 10*1024**2
+size = (out/'new-year-v1.zip').stat().st_size / 1024**2
+print(f'ZIP {size:.2f} MiB / 10 MiB, remaining {10-size:.2f} MiB')
+subprocess.run(['node',str(base/'.codex/skills/minitool-zip-builder/scripts/audit_artifact.mjs'),str(out/'new-year-v1.zip')], check=True)
 site = out / 'pages'
 shutil.copytree(src,site,dirs_exist_ok=True)
 shutil.copyfile(base/'scripts/preview-store.js',site/'preview-store.js')

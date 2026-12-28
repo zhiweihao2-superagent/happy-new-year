@@ -596,6 +596,37 @@ function buildVillage(host) {
     box(x, h + d * 0.125 + 0.11, z, w + 0.25, 0.23, 0.22, 0x463236, 0, yaw);
     box(x, h + d * 0.125 + 0.24, z, w + 0.27, 0.1, 0.22, snow, 0, yaw, 0, snowMat);
   }
+  function inscription(parent,text,w,h,x,y,z,back="#8d1917",ink="#ffe0a0"){
+    const tile=document.createElement("canvas");
+    tile.width=768;tile.height=Math.round(768*h/w);
+    const p=tile.getContext("2d"),H=tile.height;
+    p.fillStyle=back;p.fillRect(0,0,768,H);
+    p.strokeStyle=ink;p.lineWidth=3;p.strokeRect(7,7,754,H-14);
+    p.fillStyle=ink;p.font="bold "+Math.floor(Math.min(635/text.length,H*.78))+"px serif";
+    p.textAlign="center";p.textBaseline="middle";p.fillText(text,384,H*.535);
+    const tex=new T.CanvasTexture(tile);tex.minFilter=T.LinearFilter;tex.generateMipmaps=false;
+    const panel=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex}));
+    panel.position.set(x,y,z);parent.add(panel);
+    return panel;
+  }
+  function detail(parent,key,x,y,z,scale=1){
+    const mesh=MODELS.sculpt(key);
+    mesh.position.set(x,y,z);mesh.scale.setScalar(scale);parent.add(mesh);
+    return mesh;
+  }
+  function shopfront(x,z,yaw){
+    const shop=new T.Group();
+    shop.rotation.y=yaw;shop.position.set(x,0,z);scene.add(shop);
+    detail(shop,"awning",0,0,0);
+    inscription(shop,"迎 春 小 卖 铺",3.08,.47,0,2.505,.566);
+    inscription(shop,"糖果 · 汽水",.805,.38,-1.042,.668,.781);
+    inscription(shop,"烟 花 爆 竹",.805,.38,0,.668,.781);
+    inscription(shop,"年货 · 零食",.805,.38,1.042,.668,.781);
+    for(const s of [-1,1])detail(shop,s<0?"stock":"tins",s*.965,1.17,.474);
+    detail(shop,"scale",0,1.167,.46,.93);
+    block(x+.43,z,.73,3.25);
+    shade(x+.55,z,1.6,4);
+  }
   function house(x, z, yaw) {
     const s = Math.sin(yaw),
       c = Math.cos(yaw),
@@ -626,6 +657,8 @@ function buildVillage(host) {
       0,
       facadeMats[houseCount++ % facadeMats.length],
     );
+    detail(scene,"porch",X(0,2.04),0,Z(0,2.04)).rotation.y=yaw;
+    if(x===-8&&z===-21)shopfront(X(0,2.04),Z(0,2.04),yaw);
     for(const side of [-1,1]){
       const win=new T.Sprite(glow.clone());
       win.position.set(X(side*2.07,2.18),1.59,Z(side*2.07,2.18));
@@ -633,8 +666,9 @@ function buildVillage(host) {
       scene.add(win);halos.push(win);
     }
     for (let a of [-1, 1]){
-      beam(a*1.25,2.98,2.35,.09,.09,.7,white,woodMat);
-      lantern(X(a*1.25,2.6),2.48,Z(a*1.25,2.6),.225,2.98);
+      const anchor=a*(x===-8&&z===-21?1.87:1.25);
+      beam(anchor,2.98,2.35,.09,.09,.7,white,woodMat);
+      lantern(X(anchor,2.6),2.48,Z(anchor,2.6),.225,2.98);
     }
     shade(x, z, 10, 10);
   }
@@ -749,6 +783,7 @@ function buildVillage(host) {
     else {
       // 墙边雪堆：多瓣不规则堆叠，雪面纹理+蓝灰阴影+脏雪层次，与地面衔接
       const px = Math.sign(x) * (4.35 + rand() * 1.15);
+      if((px<0 && Math.abs(z+21)<2.65)||(px>0 && Math.abs(z+26)<2.24))continue;
       if((px<0 && [-28.4,-24.6,-15.6].some(road=>Math.abs(z-road)<1.85)) || (px>0 && Math.abs(z+19.3)<2.25))continue;
       for (let j = 0; j < 4; j++)
         ball(px + (rand() - 0.5) * 0.85, 0.02 + j * 0.045,
@@ -1066,17 +1101,15 @@ function buildVillage(host) {
       box(5.795,1.22,z+side*.13,.09,.16,.108,0x322924);
       put(ring,5.73,1.16,z+side*.13,1,1,1,0xbb9062,0,face,0);
     }
+    detail(scene,"meter",5.91,1.73,z+1.349).rotation.y=face;
     box(5.81,2.5,z,.16,.128,2.48,0x492c20);
-    const plaque=canvas(512,(c,n)=>{
-      c.fillStyle="#d1bc91";c.fillRect(0,0,n,n);
-      c.strokeStyle="#563928";c.lineWidth=10;c.strokeRect(12,12,488,488);
-      c.scale(1,4);c.font="bold 94px serif";c.textAlign="center";
-      c.fillStyle="#422e25";c.fillText("电脑维修",256,96);
-    });
     box(5.67,2.84,z,.78,.56,2.97,0x47342b);
     box(5.61,3.15,z,.95,.105,3.07,white,0,0,0,snowMat);
-    put(plane,5.26,2.83,z,1.43,.36,1,white,0,face,0,
-      regTint(new T.MeshBasicMaterial({map:plaque,vertexColors:true}),.9));
+    inscription(scene,"电 脑 维 修",1.61,.382,5.26,2.83,z,"#dfc99f","#372418").rotation.y=face;
+    for(const side of [-1,1]){
+      box(5.252,2.825,z+side*1.127,.05,.146,.412,0x302322);
+      box(5.22,2.79,z+side*1.127,.038,.038,.298,0xffd091,0,0,0,lit);
+    }
     lightPool(x - 3.4, z, 3, 4);
     // 小路：从村街东侧踩实的雪路通到网吧门口，两侧雪堆+脚印
     for (let i = 0; i < 26; i++) {
@@ -1679,17 +1712,112 @@ function buildVillage(host) {
     };
   }
   // Reuse the village renderer for conversations at the counter and indoors.
+  // Counter and computer desks are composed for the visible area above the sheet.
+  function businessRoom(n,hall){
+    const cafe=n===3;
+    const paints=new Map(),cube=new T.BoxGeometry();
+    function timber(x,y,z,w,h,d,color){
+      if(!paints.has(color))paints.set(color,new T.MeshLambertMaterial({color}));
+      const m=new T.Mesh(cube,paints.get(color));
+      m.position.set(x,y,z);m.scale.set(w,h,d);hall.add(m);
+      return m;
+    }
+    hall.background=new T.Color(cafe?0x112434:0x582912);
+    hall.add(new T.HemisphereLight(cafe?0xbdd4ff:0xffe6bf,cafe?0x455078:0xc07555,cafe?.55:.83));
+    const light=new T.DirectionalLight(cafe?0x95cfff:0xffdfba,cafe?.39:.68);
+    light.position.set(-3,4,3);hall.add(light);
+    timber(0,1,-1.8,19,8,.1,cafe?0x405354:0x88482e);
+    timber(0,-.064,.04,16,.128,2.24,cafe?0x563928:0x884525);
+    timber(0,-1,1.09,16,1.82,.09,0x60301c);
+    timber(0,-.035,1.16,16,.024,.015,0xbc8950);
+    if(cafe){
+      for(let i=-3;i<=3;i++){
+        const desk=new T.Group();desk.position.x=i*1.71;hall.add(desk);
+        detail(desk,"crt",-.22,0,0);
+        detail(desk,"tower",.6,0,-.17);
+        const screen=document.createElement("canvas");screen.width=384;screen.height=288;
+        const p=screen.getContext("2d");
+        const sky=p.createLinearGradient(0,0,0,288);
+        sky.addColorStop(0,"#082663");sky.addColorStop(.62,i%2?"#de786e":"#58b5d5");sky.addColorStop(1,"#0d437a");
+        p.fillStyle=sky;p.fillRect(0,0,384,288);
+        p.fillStyle="#ffdfa2";p.beginPath();p.arc(290,124,39,0,Math.PI*2);p.fill();
+        for(let j=0;j<3;j++){
+          p.fillStyle=["#5572a1","#244774","#112d5d"][j];
+          for(let k=0;k<96;k++){
+            const h=151+j*29+Math.floor(6*Math.sin(k*.117+j*3)+3*Math.cos(k*.29+j))*4;
+            p.fillRect(k*4,h,4,288-h);
+          }
+        }
+        p.textAlign="center";p.fillStyle="#ffeaab";p.font="bold 44px serif";p.fillText("新 春 快 乐",192,84);
+        p.fillStyle="#d2f9ff";p.font="bold 21px monospace";p.fillText("老街网吧   /   0"+(4+i)+" 号机",192,239);
+        p.fillStyle="#09163838";for(let k=0;k<288;k+=4)p.fillRect(0,k,384,1);
+        const picture=new T.Mesh(new T.PlaneGeometry(.899,.671),new T.MeshBasicMaterial({map:new T.CanvasTexture(screen)}));
+        picture.position.set(-.22,.634,.33);desk.add(picture);
+        timber(i*1.71+.89,.65,-.35,.038,1.3,1.46,0x28302a);
+      }
+      for(let i=-2;i<=2;i++){
+        timber(i*2.7,2.24,-1.45,2,.13,.24,0x1e272a);
+        const tube=timber(i*2.7,2.16,-1.39,1.85,.056,.12,0xc3fbff);
+        tube.material=new T.MeshBasicMaterial({color:0xade6fc});
+      }
+      inscription(hall,"上机  2 元 / 小时     包宿  10 元",2.45,.366,0,1.636,-1.598,"#183843","#d1f1d5");
+      for(let j=-3;j<=3;j++){
+        const x=j*1.71;
+        timber(x+.876,-.74,1.13,.055,1.32,.052,0x321c17);
+        timber(x,-.37,1.158,1.35,.406,.04,0x3b251c);
+        timber(x,-.37,1.182,1.29,.358,.018,0x503527);
+        const loop=new T.CatmullRomCurve3([new T.Vector3(x+.612,.066,.76),new T.Vector3(x+.67,.011,1.15),
+          new T.Vector3(x+.533,-.33,1.242),new T.Vector3(x+.316,-.11,1.19)]);
+        hall.add(new T.Mesh(new T.TubeGeometry(loop,14,.009,5),paints.get(0x321c17)));
+      }
+      const glow=new T.PointLight(0x579dff,.99,2.5);
+      glow.position.set(-.25,.51,.93);hall.add(glow);
+      return;
+    }
+    for(let j=-3;j<=3;j++){
+      timber(j*1.12,1,-1.44,.054,4,.51,0x502414);
+      for(let k=0;k<4;k++){
+        const y=k*.495+.134;
+        timber(j*1.12+.56,y,-1.426,1.12,.065,.6,0x522313);
+        timber(j*1.12+.56,y,-1.11,1.12,.019,.04,0xcf8447);
+        detail(hall,(j+k)%2?"stock":"tins",j*1.12+.56,y+.033,-1.31,1.08);
+      }
+    }
+    inscription(hall,"迎 春 小 卖 铺",2.27,.395,0,1.97,-.86);
+    for(const side of [-1,1]){
+      const lamp=new T.Mesh(new T.SphereGeometry(.22,18,12),new T.MeshBasicMaterial({color:0xda3425}));
+      lamp.position.set(side*1.28,1.592,-.19);hall.add(lamp);
+      for(let k=-2;k<3;k++){
+        const rim=new T.Mesh(new T.TorusGeometry(Math.sqrt(.22*.22-k*k*.0064),.005,4,20),new T.MeshBasicMaterial({color:0xfc9748}));
+        rim.rotation.x=Math.PI/2;rim.position.set(side*1.28,1.59+k*.08,-.19);hall.add(rim);
+      }
+      timber(side*1.28,1.347,-.19,.115,.06,.118,0xffb43b);
+      timber(side*1.28,1.207,-.19,.026,.224,.026,0xce201a);
+      timber(side*1.28,2.49,-.19,.02,1.42,.02,0xdb9f4a);
+      inscription(hall,"福",.211,.211,side*1.28,1.59,.037);
+    }
+    detail(hall,"scale",-.49,0,.43,1.13);
+    detail(hall,"stock",-1.28,0,.44,.92);
+    detail(hall,"tins",1.31,0,.28,.94);
+    for(const [i,x,z,k] of [[5,.11,.45,.69],[7,.47,.31,.73],[11,.754,.659,.55]]){
+      const item=MODELS.buildItem(i);item.position.set(x,0,z);item.scale.setScalar(k);hall.add(item);
+    }
+    for(let i=-9;i<=9;i++)
+      timber(i*.415,-.754,1.16,.028,1.34,.04,0x48251b);
+  }
   const rooms = [];
   let indoors = -1;
   function room(n) {
     if (indoors === n) return;
     indoors = n;
+    if(rooms[n])rooms[n].frame=null;
     prev = null;
     if (n < 0) return;
     if (rooms[n]) return;
     const hall = new T.Scene(),
       eye = new T.PerspectiveCamera(52, 1, 0.1, 30);
     rooms[n] = { hall, eye };
+    if(n===2||n===3){businessRoom(n,hall);return;}
     hall.background = new T.Color(0x903c26);
     hall.add(new T.HemisphereLight(0xfff6e3, 0xe09273, 0.74));
     const light = new T.DirectionalLight(0xffead3, 0.52);
@@ -1713,33 +1841,7 @@ function buildVillage(host) {
     part(hall, 0, 0, -2, 20, 15, 0.2, 0xf4bb83);
     for (let j = -6; j <= 6; j++)
       part(hall, j * 1.2, 0, -1.8, 0.12, 12, 0.1, wood);
-    if (n === 2) {
-      for (let j = 0; j < 6; j++) {
-        part(hall, 0, j * 0.56 - 0.6, -1.4, 12, 0.08, 0.75, wood);
-        for (let k = -14; k <= 14; k++) {
-          part(
-            hall,
-            k * 0.37,
-            j * 0.56 - 0.34,
-            -1.4,
-            0.32,
-            0.44,
-            0.36,
-            [red, gold, 0x227477, 0xbd3121][(k + j + 16) % 4],
-          );
-          part(
-            hall,
-            k * 0.37,
-            j * 0.56 - 0.34,
-            -1.19,
-            0.21,
-            0.15,
-            0.02,
-            0xffdf90,
-          );
-        }
-      }
-    } else {
+    {
       part(hall, 0, 1, -1.6, 2.3, 2, 0.1, 0x413b66);
       for (let k = -3; k <= 3; k++) {
         part(hall, k * 0.36, 1, -1.5, 0.045, 2, 0.07, wood);
@@ -1761,7 +1863,7 @@ function buildVillage(host) {
       hall.add(mesh);
       return mesh;
     };
-    if (n !== 2) {
+    {
       panel(0, 1.32, -1.34, 0.59, 0.59, sign("福")).rotation.z = 0.785;
       for (let d of [-1, 1]) {
         for (let a = 0; a < 5; a++)
@@ -1774,18 +1876,6 @@ function buildVillage(host) {
             sign((d < 0 ? "新春迎百福" : "佳节纳千祥")[a]),
           );
       }
-    } else {
-      const goods = new T.TextureLoader().load("assets/items.webp", () => {
-        for (let j = 0; j < 6; j++)
-          for (let k = -6; k <= 6; k++) {
-            let tex = goods.clone(),
-              id = (j * 13 + k + 6) % 12;
-            tex.repeat.set(0.25, 1 / 3);
-            tex.offset.set((id % 4) / 4, (2 - Math.floor(id / 4)) / 3);
-            tex.needsUpdate = true;
-            panel(k * 0.37, j * 0.56 - 0.34, -1.16, 0.34, 0.34, tex);
-          }
-      });
     }
     for (let x of [-1.07, 1.07]) {
       for (let j = -2; j <= 2; j++)
@@ -1802,7 +1892,7 @@ function buildVillage(host) {
         );
       part(hall, x, 1.98, 0.2, 0.25, 0.1, 0.25, gold);
       part(hall, x, 2.57, 0.2, 0.022, 1.15, 0.022, red);
-      panel(x, 1.64, 0.49, 0.26, 0.26, sign(n === 2 ? "旺" : "春"));
+      panel(x, 1.64, 0.49, 0.26, 0.26, sign("春"));
     }
     const grain = canvas(512, (c, w) => {
       c.fillStyle = "#812c1b";
@@ -1824,12 +1914,12 @@ function buildVillage(host) {
       }
     });
     for (let j = -1; j <= 1; j++) panel(j * 4, -1.34, 1.13, 4, 2, grain);
-    panel(0, -0.84, 1.16, 0.65, 0.65, sign(n === 2 ? "财" : "福")).rotation.z =
+    panel(0, -0.84, 1.16, 0.65, 0.65, sign("福")).rotation.z =
       0.785;
-    for (let side of n === 2 ? [0] : [-1, 1]) {
+    for (let side of [-1, 1]) {
       const head = new T.Group(),
         x = side * 0.54,
-        hair = n === 2 ? 0x392324 : 0x978885;
+        hair = 0x978885;
       hall.add(head);
       head.position.set(x, 0.72, 0);
       rooms[n].head = head;
@@ -1935,19 +2025,7 @@ function buildVillage(host) {
     }
     part(hall, 0, -0.25, 0.66, 14, 0.23, 0.96, wood);
     part(hall, 0, -0.23, 1.15, 14, 0.023, 0.02, gold);
-    if (n === 2) {
-      for (let j = -1; j <= 1; j++) {
-        part(hall, j * 0.36, 0.015, 0.81, 0.31, 0.3, 0.26, red);
-        panel(
-          j * 0.36,
-          0.015,
-          0.95,
-          0.26,
-          0.26,
-          sign(["喜", "福", "春"][j + 1]),
-        );
-      }
-    } else {
+    {
       part(hall, 0, -0.105, 0.81, 0.82, 0.09, 0.39, 0xffe4c1, true);
       for (let j = -1; j <= 1; j++) {
         part(hall, j * 0.21, -0.028, 0.81, 0.215, 0.188, 0.21, 0xff8300, true);
@@ -1969,6 +2047,17 @@ function buildVillage(host) {
     if (indoors < 0 || !rooms[indoors]) return;
     const { hall, eye, head } = rooms[indoors];
     eye.aspect = host.clientWidth / host.clientHeight;
+    if(indoors===2||indoors===3){
+      const r=rooms[indoors];
+      if(r.frame!=null&&time-r.frame<.1&&r.aspect===eye.aspect)return;
+      r.frame=time;r.aspect=eye.aspect;
+      const depth=Math.max(4.68,3.28/eye.aspect);
+      eye.position.set(.18*Math.sin(time*.35),1.52,depth);
+      eye.lookAt(0,.77,0);
+      eye.setViewOffset(host.clientWidth,host.clientHeight,0,host.clientHeight*.283,host.clientWidth,host.clientHeight);
+      renderer.render(hall,eye);
+      return;
+    }
     eye.position.set(
       Math.sin(time) * 0.052,
       0.5,

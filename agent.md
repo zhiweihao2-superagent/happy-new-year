@@ -112,3 +112,8 @@
 - grip.js 将已有毛线纹理映射到手套曲面，右手拇指独立。保留 CSS 像素握点、点火尖端和投掷坐标。摔炮用独立模型，其余烟花共用 Blender 细节件和程序生成的包装、图案及特效。
 - 铁锅、砖台、冰车保留原互动位置。柴火垛复用原木实例。狗腿按位移对角摆动，乘车停步。鸡群的头颈和腿继续独立动画。
 - 在 release/pages 启动服务后执行 `python tests/props.py http://127.0.0.1:4848/` 检查 12 种握持和院内模型。另跑 gear.py、placement.py、winter.py 检查点火、摆放、冰车。
+
+### v49 村街、小卖铺和网吧
+- 运行 `blender -b -t 2 -P scripts/sculpt_street.py` 导出 art-source/street.blend 和 dist/street.js。门窗按旧立面上的开口定位。小卖铺保留柜台碰撞，网吧保留双木门与电脑维修牌。
+- world.js 中 businessRoom 复用主渲染器，室内画面按每秒最多 10 帧更新。game.js 只在有 3D 场景时切换小卖铺和网吧，其他情况保留原图。运行 tests/street.py 检查两间室内及翻牌奖励。
+- 原图独立放在 dist/assets 下。scripts/embed-art.py 生成本地路径清单。scripts/build.py 审计目录和实际 ZIP。10 MiB 是打包工具硬上限，2 MiB 是建议值。不要将 .blend 或预览页加入离线包。

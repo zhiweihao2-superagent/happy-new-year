@@ -1,7 +1,4 @@
-"""把第三轮写实素材内嵌为 data URI 生成 dist/real-assets.js。
-GitHub 连接器只能推 UTF-8 文本，二进制 webp 无法直推（上一轮同理内嵌 style.css）。
-运行版图片源文件在 art-source/processed/（process-art.py 产出）。"""
-import base64
+"""Copy processed artwork into the offline package and write its URL manifest."""
 import json
 from pathlib import Path
 
@@ -15,8 +12,13 @@ names = (
 )
 data = {}
 for name in names:
-    raw = (assets / f"{name}.webp").read_bytes()
-    data[name] = "data:image/webp;base64," + base64.b64encode(raw).decode()
+    target = base / "dist" / "assets" / f"{name}.webp"
+    source = assets / target.name
+    if source.exists():
+        target.write_bytes(source.read_bytes())
+    if not target.is_file():
+        raise FileNotFoundError(target)
+    data[name] = "assets/" + target.name
 out = base / "dist" / "real-assets.js"
 out.write_text("window.REAL_ASSETS=" + json.dumps(data) + ";\n")
 print(out.name, out.stat().st_size, "assets", len(data))
