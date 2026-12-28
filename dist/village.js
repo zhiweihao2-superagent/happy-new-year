@@ -213,14 +213,6 @@ function outingScene(w){
   part(gong,3,red,0,-1.92,0,.069,.27,.069);bake(gong);
   const lamp=new T.SpotLight(0xffecc5,0,14,.36,.72);
   scene.add(lamp,lamp.target);
-  const lanterns=[];
-  for(let j=0;j<10;j++){
-    const m=part(root,0,red,j%2?2.64:-2.64,3.28,2-j*3.7,.21,.29,.21);
-    part(root,1,gold,m.position.x,2.94,m.position.z,.035,.24,.035);
-    lanterns.push(m);
-  }
-  const lampRed=lanterns[0].material.clone();
-  lanterns.forEach(l=>l.material=lampRed);
   const scraps=group(root,0,0,0);
   const paper=new T.InstancedMesh(geo[2],mats.get(red),96);
   const temp=new T.Object3D();
@@ -464,7 +456,7 @@ function outingScene(w){
       });
       pile.scale.y=1-wave(6,1.6)*.58;
       gong.rotation.z=wave(7,3)*Math.sin((t-started[7])*10)*.35;
-      lanterns[0].material.emissive.setHex(t-started[7]<9?0xff8e26:clock>=210&&clock<570?0x972509:0x180200);
+      w.village.lampBoost=Math.max(0,Math.min(1,9-(t-started[7])));
       scraps.visible=state.morning&&clock<210;
       lamp.intensity=state.torch?2.7:0;
       if(state.torch){
