@@ -15,15 +15,16 @@ with sync_playwright() as p:
         const sky=w.village.scene.getObjectByName("festivalSky");
         let peak=0;
         for(let day=0;day<2;day++){
-          for(let j=-10;j<260;j++){
+          for(let j=-10;j<920;j++){
             w.pos.yaw=j*.02;
             step(10+day*600+j/20,420+j/20,false);
-            if(j<0&&flashes.length!==13*day)throw Error("early launch");
+            if(j<0&&flashes.length!==98*day)throw Error("early launch");
+            if(j===850&&sky.geometry.drawRange.count<900)throw Error("missing finale");
             peak=Math.max(peak,sky.geometry.drawRange.count);
           }
         }
-        return [flashes.length,flashes.every(([x,y,z])=>Math.abs(x)<4&&z<=-42&&z>-45),peak];
+        return [flashes.length,flashes.every(([x,y,z])=>Math.abs(x)<6&&z<=-42&&z>-45),peak];
     }""")
     print(result)
-    assert result[:2]==[26,True] and 0<result[2]<4800
+    assert result[:2]==[196,True] and 0<result[2]<4800
     browser.close()

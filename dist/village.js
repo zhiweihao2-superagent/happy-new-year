@@ -1066,7 +1066,9 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
       n.faceUntil=t+.4;n.talkUntil=t+.45;
     }
     if(near!==2)canAt=null;
-    guideFrame(countdown||midnight);
+    const watching=w&&clock>=432&&clock<465&&Math.hypot(w.pos.x,w.pos.z+23.4)<3&&
+      Math.cos(w.pos.yaw)>.85&&w.pos.pitch>.14&&task<0&&!match;
+    guideFrame(countdown||midnight||watching);
     $("game").classList.toggle("onSled",riding);
     $("game").classList.toggle("guided",!guide.hidden&&(!!context||task>=0||riding||!!match));
     $("game").classList.toggle("nearActivity",!pin.hidden||!!pot||(near>0&&t<noteAt));
@@ -1255,15 +1257,70 @@ function skylineShow(w,fx){
     if(born+rise+range/343>=festivalNow)echoes.push([born+rise+range/343,range,x,z]);
   }
   // Fixed launch site beyond the arch. Times are relative to midnight.
-  const program=[
-    [0,0,9,0,1,3.2],[1.25,-3,8,1,3,2.55],[1.53,3,8,1,4,2.55],
-    [2.72,0,11,2,2,4.15],[4.22,-3.6,7,0,5,2.25],[4.57,3.6,7,0,1,2.25],
-    [5.32,0,9.6,1,3,3.5],[6.68,-2.85,9,2,4,2.7],[6.88,2.85,9,2,2,2.7],
-    [8.19,0,12,0,1,4],[8.94,-3.7,7.5,1,1,2.45],[9.04,3.7,7.5,1,1,2.45],
-    [9.31,0,10,2,2,4.5]
-  ];
+  // Fan volleys alternate with high peonies. Leave the centre dark for the finale.
+  const program=[];
+  for(let j=0;j<24;j++){
+    const at=j*1.49,side=j%2?1:-1;
+    const span=3.3+.9*Math.sin(j*1.7);
+    for(const sign of [-1,1]){
+      program.push([at+(sign===side?0:.18),sign*span,8+1.42*Math.cos(j),
+        j%3,(j+(sign>0?2:0))%6,2.55]);
+    }
+    program.push([at+.63,side*.7,12+1.5*Math.sin(j),j%4===1?2:0,j%2?2:1,4.05]);
+    if(j%4===3||j>=20)for(const sign of [-1,1])
+      program.push([at+.94,sign*5.45,6.4,1,2,1.82]);
+  }
+  for(const sign of [-1,1]){
+    program.push([36,sign*3.6,10,2,2,3.6],[37,sign*5.1,6.1,0,1,2.15],
+      [40,sign*5.3,5.2,2,2,1.95],[41.7,sign*4.6,5.6,0,1,1.74]);
+  }
+  // Sample the glyphs once. Only moving 3D sparks are sent to the renderer.
+  let glyphs;
+  function sampleLetters(){
+    const tile=document.createElement("canvas");
+    tile.width=tile.height=36;
+    const c=tile.getContext("2d",{willReadFrequently:true});
+    c.font="bold 32px sans-serif";c.textAlign="center";c.textBaseline="middle";
+    return Array.from("新年快乐",ch=>{
+      c.clearRect(0,0,36,36);c.fillText(ch,18,19);
+      const pixels=c.getImageData(0,0,36,36).data,stars=[];
+      for(let i=0;i<1296;i++)if(pixels[i*4+3]>118)
+        stars.push([(i%36-17.5)*.104,(17.5-Math.floor(i/36))*.104,random()]);
+      return stars;
+    });
+  }
+  function greeting(elapsed){
+    if(elapsed<37.4)return;
+    if(!glyphs)glyphs=sampleLetters();
+    glyphs.forEach((stars,j)=>{
+      const age=elapsed-38.44-j*.23,x=(j-1.5)*3.45,y=12.2,z=-46;
+      for(let k=0;k<24;k++){
+        const f=1+age-k*.015;
+        if(f>0&&f<1)dot(x*f,2+(y-2)*f,z,palette[2],1-k/24,k?.38:.85);
+      }
+      if(age<0)return;
+      const expand=1-Math.pow(Math.max(0,1-age/.68),3);
+      dot(x,y,z,palette[2],Math.exp(-age*8),9);
+      for(const [dx,dy,r] of stars){
+        const fall=Math.max(0,elapsed-43-r*.64);
+        const fade=Math.max(0,1-fall/(1.3+r*.05));
+        const glow=(.92+.27*Math.sin(age*9+r*42))*fade;
+        const X=x+dx*expand+fall*(r-.5),Y=y+dy*expand-fall*fall*(1+r);
+        dot(X,Y,z+r*.045,[1,.78,.32],glow,.285);
+        if(r<.23)dot(X,Y,z,palette[0],glow*.34,.64);
+        if(r>.88){
+          const drift=(age*(.5+r)+r*81)%1;
+          dot(X+Math.sin(r*421)*drift*.35,Y-drift*1.05,z,palette[2],glow*(1-drift),.14);
+        }
+      }
+    });
+  }
   let festivalNow=0;
   function startFestival(t,elapsed){
+    for(let j=0;j<4;j++){
+      const delay=38.44+j*.23-elapsed;
+      if(delay>=0)echoes.push([t+delay,24,(j-1.5)*3.45,-46]);
+    }
     for(const [at,x,height,kind,color,radius] of program){
       if(elapsed>at+3.6)continue;
       const z=-42-Math.abs(x)*.45;
@@ -1272,7 +1329,7 @@ function skylineShow(w,fx){
   }
   return function(t,clock,pause){
     festivalNow=t;
-    const mode=clock>=420&&clock<432?3:clock>=240&&clock<570?2:clock>=210&&clock<580?1:0;
+    const mode=clock>=420&&clock<465?3:clock>=240&&clock<570?2:clock>=210&&clock<580?1:0;
     if(pause||mode!==phase){
       phase=pause?-1:mode;next=t+.28;crackle=t+2.1;
       if(phase===3)startFestival(t,clock-420);
@@ -1302,6 +1359,7 @@ function skylineShow(w,fx){
     brightness=[.47,.74,.94,.96][mode];
     count=0;
     material.uniforms.scale.value=Math.min(innerHeight,1180)*Math.min(devicePixelRatio,1.45)*.58;
+    if(mode===3)greeting(clock-420);
     for(let i=shells.length-1;i>=0;i--){
       const s=shells[i],age=t-s.born,burst=age-s.rise;
       if(age<0)continue;
