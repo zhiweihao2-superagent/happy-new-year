@@ -1557,6 +1557,17 @@ scarfTailMat());
   function dressNeighbor(head,role,rig) {
     const cap=mat(neighbors[role][4]), gold=mat(0xffce72);
     const child=role==="npc-a2", aunt=role==="npc-b0", elder=role==="npc-b1";
+    if(role==="npc-a1"&&rig.tailored){
+      // The flaps are parented to the animated head, including the flinch pose.
+      const fur=mat(0x613e2a),lining=mat(0x996134);
+      for(const side of [-1,1]){
+        mesh(head,SPH,fur,side*.116,.014,-.019,.044,.091,.079,0,0,side*.19);
+        mesh(head,SPH,lining,side*.128,-.008,.037,.032,.062,.029,0,0,side*.25);
+      }
+      mesh(head,SPH,fur,0,.114,-.014,.132,.085,.15);
+      mesh(head,SPH,mat(0x432e23),0,.111,.09,.126,.065,.062);
+      head.scale.multiplyScalar(1.07);
+    }
     if(!rig.tailored){
     head.scale.setScalar(child?1.38:1.09);
     if (aunt) {
