@@ -1524,7 +1524,7 @@ scarfTailMat());
   // 刘奶奶手掌与扫帚共用握点。扫帚根部贴地，脚不跟随摄像机。
   const neighbors = {
     "npc-a0": ["扫雪的刘奶奶","#842841","#601d38","#e69c82",0xb51d24,0x942533,"新年好呀！刚扫出一条道，走这边，小心滑。"],
-    "npc-a1": ["鞭炮摊老周","#344960","#182937",null,0x232937,0xa93c22,"过年好！摊上十二样，慢慢挑。"],
+    "npc-a1": ["鞭炮摊老周","#235350","#193839",null,0x232937,0xa93c22,"过年好！摊上十二样，慢慢挑。"],
     "npc-a2": ["邻居小虎","#d95522","#ac3217",null,0xf5ae32,0x278298,"看我拿仙女棒画个圈！你会写福字吗？"],
     "npc-b0": ["二婶","#6b397e","#40224f","#e8acaa",0x31252a,0xe58549,"冻坏了吧？回屋吃口热饺子！"],
     "npc-b1": ["孙爷爷","#5d6756","#37443a",null,0x483634,0x643027,"新年好，等雪停了，陪爷爷下盘棋？"],
@@ -1534,15 +1534,24 @@ scarfTailMat());
     const cap=mat(neighbors[role][4]), gold=mat(0xffce72);
     const child=role==="npc-a2", aunt=role==="npc-b0", elder=role==="npc-b1";
     if(role==="npc-a1"&&rig.tailored){
-      // The flaps are parented to the animated head, including the flinch pose.
-      const fur=mat(0x613e2a),lining=mat(0x996134);
-      for(const side of [-1,1]){
-        mesh(head,SPH,fur,side*.116,.014,-.019,.044,.091,.079,0,0,side*.19);
-        mesh(head,SPH,lining,side*.128,-.008,.037,.032,.062,.029,0,0,side*.25);
+      for(const sleeve of rig.arms){
+        sleeve.position.x*=1.16;
+        sleeve.children[0].scale.set(1.15,1,1.14);
       }
-      mesh(head,SPH,fur,0,.114,-.014,.132,.085,.15);
-      mesh(head,SPH,mat(0x432e23),0,.111,.09,.126,.065,.062);
-      head.scale.multiplyScalar(1.07);
+      rig.torso.children[2].position.y=-.036;
+      // Move the lips, moustache and cheek surface together as he flinches.
+      const face=head.userData.face,src=face.geometry.attributes.position;
+      const flinch=src.clone(),smile=src.clone();
+      for(let j=0;j<src.count;j++){
+        const x=Math.abs(src.getX(j)),y=src.getY(j);
+        if(src.getZ(j)<.062)continue;
+        const corner=Math.exp(-(((x-.037)/.021)**2+((y+.044)/.019)**2));
+        const lower=Math.exp(-((x/.032)**2+((y+.060)/.017)**2));
+        flinch.setY(j,y-.021*corner+.009*lower);
+        smile.setY(j,y+.005*corner-.006*lower);
+      }
+      face.geometry.morphAttributes.position=[flinch,smile];
+      face.updateMorphTargets();
     }
     if(!rig.tailored){
     head.scale.setScalar(child?1.38:1.09);
@@ -1738,7 +1747,7 @@ scarfTailMat());
           target.set(-.34+.09*wave,1.43,.31);
           if(shield){
             // Follow the ear even as the head ducks and tilts.
-            dir.set(side*(rig.tailored?.142:rig.spark ? .177 : .153),-.028,occupied ? .052 : .018).applyMatrix4(head.matrix);
+            dir.set(side*(role==="npc-a1"?.175:rig.tailored?.142:rig.spark ? .177 : .153),-.028,occupied ? .052 : .018).applyMatrix4(head.matrix);
             target.lerp(dir,shield);
           }
         }
@@ -1800,7 +1809,20 @@ scarfTailMat());
         sleeves[0](lift,wave,lift?alarm/lift:0);
         arm.rotation.x=-.19;
         arm.rotation.z=.14;
-        if(role==="npc-a1")arm.rotation.x-=.89+.19*Math.sin(t*2);
+        if(role==="npc-a1"){
+          // Lean over the counter to greet the player, then duck on a bang.
+          if(rig.tailored){
+            const blend=head.userData.face.morphTargetInfluences;
+            blend[0]=alarm;
+            blend[1]=(1-alarm)*greeting*(.55+.45*Math.sin(t*14));
+          }
+          const lean=(1-alarm)*(.042+.055*greeting);
+          head.position.z=.055+lean;
+          head.rotation.y*=(1-.32*greeting);
+          head.rotation.x+=.075*(1-alarm)+greeting*.11*Math.sin(t*4.6);
+          rig.torso.rotation.x=lean*.52;
+          arm.rotation.x-=1.08+.1*Math.sin(t*2);
+        }
         if(role==="npc-b1")arm.rotation.x-=.52+.1*wave;
         if(role==="npc-b2")arm.rotation.x-=.43+.39*Math.sin(t*1.42);
         if(rig.spark){
