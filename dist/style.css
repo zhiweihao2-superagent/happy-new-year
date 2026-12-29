@@ -968,3 +968,7 @@ nav button{min-height:44px}
 
 /* The entrance owns the hint row until the player turns away. */
 #game.guided:has(#nyGuide[data-cmd="ny:go:enter"]:not([hidden])) :is(#speech,#toast){visibility:hidden}
+/* Reserve the hint row for the countdown, including during idle HUD fade. */
+#nyClock:not([hidden])~:is(#tip,#speech,#door),
+#game:has(#nyClock:not([hidden])) #toast{visibility:hidden}
+#game.quietView #hud:has(#nyClock:not([hidden])){opacity:1}
