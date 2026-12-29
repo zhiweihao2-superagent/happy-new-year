@@ -314,7 +314,7 @@
     $("sheet").scrollTop = 0;
   }
   function close() {
-    arcade=null;
+    frost=null;arcade=null;
     pairs=null;
     greetedThisVisit = false; currentHost = null;
     resetMove();
@@ -710,14 +710,105 @@
       '<div class="keys '+(g.light?"four":"")+'">'+board+'</div></div>'+
       make("retro:"+g.type,win?"再来一局":"换一局","mini")+make("lobby","回网吧","mini"),3,"in-cafe");
   }
+  // 雪巷排雷：上下两端之间凿通一条路，可消耗灯油照出一格。
+  let frost=null;
+  function neighbors(g,i,cross=false){
+    const cells=[];
+    for(let y=-1;y<=1;y++)for(let x=-1;x<=1;x++){
+      const u=i%g.n+x,v=Math.floor(i/g.n)+y;
+      if((x||y)&&(!cross||!x||!y)&&u>=0&&v>=0&&u<g.n&&v<g.n)cells.push(v*g.n+u);
+    }
+    return cells;
+  }
+  function pathToHome(g,pass){
+    const q=[0],prev=new Map([[0,-1]]);
+    for(const i of q){
+      if(i===g.end){
+        const route=[];
+        for(let k=i;k!==-1;k=prev.get(k))route.push(k);
+        return route;
+      }
+      for(const k of neighbors(g,i,true))if(pass(k)&&!prev.has(k)){
+        prev.set(k,i);q.push(k);
+      }
+    }
+    return null;
+  }
+  function newFrost(level){
+    const [n,total,oil]=[[6,6,3],[8,13,2],[9,19,1]][level];
+    const g=frost={n,total,oil,level,end:n*n-1,flags:new Set(),seen:new Set(),mode:"dig",seconds:0};
+    const pool=Array.from({length:g.end},(_,i)=>i).filter(i=>i&&i!==1&&i!==n);
+    do{
+      for(let i=pool.length-1;i;i--){
+        const j=Math.floor(Math.random()*(i+1));
+        [pool[i],pool[j]]=[pool[j],pool[i]];
+      }
+      g.mines=new Set(pool.slice(0,total));
+    }while(!pathToHome(g,i=>!g.mines.has(i)));
+    g.count=Array.from({length:n*n},(_,i)=>neighbors(g,i).filter(k=>g.mines.has(k)).length);
+    g.seen.add(0);
+    g.seen.add(g.end);
+    drawFrost(g);
+  }
+  function frostStep(i,right=false){
+    const g=frost;
+    if(!g||g.result||!Number.isInteger(i)||i<0||i>g.end)return;
+    const mode=right?"flag":g.mode;
+    if(mode==="flag"&&!g.seen.has(i)){
+      if(!g.flags.delete(i))g.flags.add(i);
+    }else if(!g.flags.has(i)){
+      const queue=[i];
+      if(mode==="lamp"){
+        if(!g.oil||g.seen.has(i))return;
+        g.oil--;g.mode="dig";
+        if(g.mines.has(i))g.flags.add(i);
+      }else if(g.seen.has(i)){
+        const around=neighbors(g,i);
+        if(around.filter(k=>g.flags.has(k)).length!==g.count[i])return;
+        queue.push(...around);
+      }
+      for(const k of queue){
+        if(g.seen.has(k)||g.flags.has(k))continue;
+        if(g.mines.has(k)){g.hit=k;g.result="踩雷了，换条路试试";break;}
+        g.seen.add(k);
+        if(!g.count[k])queue.push(...neighbors(g,k));
+      }
+      if(!g.result){
+        g.route=pathToHome(g,k=>g.seen.has(k));
+        if(g.route)g.result="赶上年夜饭了！用时 "+g.seconds+" 秒";
+      }
+    }
+    if(!g.start)g.start=performance.now();
+    drawFrost(g);
+  }
+  function drawFrost(g){
+    const cells=g.count.map((v,i)=>{
+      const open=g.seen.has(i),mine=g.result&&g.mines.has(i);
+      const label=i===0?"起":i===g.end?"家":mine?"✹":open?v||"·":g.flags.has(i)?"⚑":"";
+      const style=g.hit===i?"hit":g.route&&g.route.includes(i)?"route":mine?"bomb":open?"snow v"+v:g.flags.has(i)?"mark":"ice";
+      return make("dig:"+i,label,style);
+    }).join("");
+    const tools=["dig","flag","lamp"].map((k,i)=>make("tool:"+k,["探路","插旗","照明 ×"+g.oil][i],g.mode===k?"down":"up")).join("");
+    const help=g.mode==="lamp"?"点一格消耗灯油，安全开格或自动插旗。":g.mode==="flag"?"点可疑格插旗，再点取消。点探路继续。":"上下左右连通起点和家。数字是周围八格的雷数。";
+    open("雪巷排雷",'<div class="frost"><div class="pcTitle">雪乡电脑室　/　04 号机 <time id="elapsed">'+g.seconds+' 秒</time></div>'+
+      '<div class="strip">'+["初级","中级","高手"].map((t,i)=>make("frost:"+i,t,i===g.level?"down":"up")).join("")+'</div>'+
+      '<div class="status">'+(g.result||help)+'</div><div class="drift" style="--n:'+g.n+'">'+cells+'</div>'+
+      '<div class="strip">'+tools+'</div><footer>雷 '+g.total+'　旗 '+g.flags.size+make("frost:"+g.level,"重开")+make("lobby","桌面")+'</footer></div>',3,"in-cafe");
+  }
+  $("sheet").addEventListener("contextmenu",e=>{
+    const b=e.target.closest('[data-cmd^="dig:"]');
+    if(b){e.preventDefault();frostStep(+b.dataset.cmd.split(":")[1],true);}
+  });
   function cafeSheet(line) {
     open(
       "黑网吧",
       note(line || "「开机不？一小时两块，包宿十块，天亮再走。」") +
         small("昏暗屋里大头显示器排排坐，烟雾缭绕 · 压岁钱还剩 " +
           fmt(s.money) + " 元") +
-        '<div class="pcMenu">'+make("retro:light","点灯阵")+make("retro:slide","数字华容道")+'</div>'+
-        make("pairs","免费翻翻乐 · "+(s.pairsDay===s.day?"今日已领奖":"配齐四对得 2 元"),"red") +
+        '<div class="desk"><div class="pcTitle">雪乡电脑室　04 号机 · 免费游戏</div><div class="launch">'+
+        make("frost:0","<i>⚑</i>雪巷排雷")+make("retro:light","<i>☼</i>点灯阵")+
+        make("retro:slide","<i>▦</i>数字华容道")+make("pairs","<i>福</i>翻翻乐")+
+        '</div><footer>▣　开始　 │　翻翻乐 · '+(s.pairsDay===s.day?"今日已领奖":"配齐四对得 2 元")+'</footer></div>'+
         make("cafe:1", "开 1 小时 · 2 元") +
         make("cafe:3", "开 3 小时 · 5 元") +
         make("cafe:all", "包宿 · 10 元（到天亮）", "red") +
@@ -1954,11 +2045,17 @@
       if (world) Object.assign(world.pos, { x: 0.2, z: -19.3, yaw: -Math.PI / 2, pitch: -0.08 });
       return toast("鞭炮摊在东边，老周守着摊子");
     }
+    if(name==="frost"&&[0,1,2].includes(i))return newFrost(i);
+    if(name==="dig")return frostStep(i);
+    if(name==="tool"&&frost&&!frost.result&&["dig","flag","lamp"].includes(arg)){
+      frost.mode=arg==="lamp"&&!frost.oil?"dig":arg;
+      return drawFrost(frost);
+    }
     if(name==="retro")return startRetro(arg);
     if(name==="cell")return playRetro(i);
     if(name==="pairs")return startPairs();
     if(name==="flip")return flipCard(i);
-    if(name==="lobby"){arcade=null;pairs=null;return cafeSheet();}
+    if(name==="lobby"){frost=null;arcade=null;pairs=null;return cafeSheet();}
     if (name === "cafeGo") {
       go("street");
       if (world) Object.assign(world.pos, { x: 2, z: -26, yaw: -Math.PI / 2, pitch: .18 });
@@ -2453,6 +2550,13 @@
     let dt = clip((t - last) / 1000, 0, 0.12);
     last = t;
     now += dt;
+    if(frost&&frost.start&&!frost.result){
+      const seconds=Math.floor((performance.now()-frost.start)/1000);
+      if(seconds!==frost.seconds){
+        frost.seconds=seconds;
+        if($("elapsed"))$("elapsed").textContent=seconds+" 秒";
+      }
+    }
     if (started){
       if(world)world.timeOfDay(s.clockT);
       fx.ambience(s.clockT,scene,!$("veil").hidden,!!(burning||charge||motion||gun),options.ambience);
