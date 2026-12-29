@@ -21,6 +21,21 @@ with sync_playwright() as p:
         page.wait_for_selector('#veil:not([hidden])')
         print(name,flush=True)
         cmd('close')
+    # Walk through the gate from both sides, then try to cross each leaf.
+    crossings=ev("""()=>{
+        const w=__ny.world();
+        function walk(x,z,dx,dz){
+            w.brake();
+            Object.assign(w.pos,{x,z,yaw:0});
+            for(let i=0;i<90;i++)w.step(dx,dz,1/60);
+            w.brake();
+            return [w.pos.x,w.pos.z];
+        }
+        return [walk(0,-4,0,-1),walk(0,-8.4,0,1),walk(0,-7,1,0),walk(0,-7,-1,0)];
+    }""")
+    assert crossings[0][1]<-8 and crossings[1][1]>-5, crossings
+    assert all(.7<abs(x)<1 for x,z in crossings[2:]),crossings
+    print("PASS courtyard gate",crossings,flush=True)
     cmd('cafeGo')
     enter('黑网吧')
     for d in ev('__ny.world().doors.filter(d=>d.kind!=="stall")'):
