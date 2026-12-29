@@ -498,7 +498,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
     "碰一碰雪人，看帽子和鼻子飞起来","挑一响摔炮，看看铁锅能翻多高",
     "瞄准金色区域出脚，挑战最远距离","摇动树枝，当心积雪落下来",
     "轻轻招呼鸡群，留意戴红领巾的那只","敲一敲，看看脚下的冰纹",
-    "翻开积雪，每天有一次机会捡到零钱","敲钟点亮整条街的灯笼"
+    "每天首次翻雪堆，捡到 2 元","敲钟点亮整条街的灯笼"
   ];
   function potMenu(){
     const count=s.bag[0]*3+s.left;
@@ -561,7 +561,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
       const dest=["雪人脚下","爷爷奶奶家门口","红领巾小鸡"][task];
       tell(title+"　"+progress+"/"+total+"\n"+(r.far?
         r.text+"　"+dest+" · 点此带路 ›":
-        "点「"+next+"」"+(progress===total-1?"，再拜年领 "+[8,12,16][task]+" 元":task===0?"，从左往右扫":"，按标记贴到门框上")),
+        "点「"+next+"」"+(progress===total-1?"，再拜年领 "+prizes[task]+" 元":task===0?"，从左往右扫":"，按标记贴到门框上")),
         r.far?"route":"touch");
       guide.dataset.track="yes";
       guide.style.setProperty("--done",progress/total*100+"%");
@@ -633,8 +633,8 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
       }
     }
     if(id<0){
-      const done=v.jobs.filter(day=>day===s.day).length;
-      if(done<3&&item<0)return tell("今日帮忙　"+done+"/3　查看任务 ›","jobs");
+      const left=remaining();
+      if(left&&item<0)return tell("赚钱任务　今天还可赚 "+left+" 元 ›","jobs");
       return;
     }
     const [label,x,z]=outingSpots[id],d=Math.hypot(x-p.x,z-p.z);
@@ -654,9 +654,9 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
   }
   function main(){
     open("年味手册",'<div class="nyIntro">第 '+s.day+' 天 · '+phase()+'　压岁钱 '+fmt(s.money)+' 元</div>'+
-      '<div class="nyList">'+["村里寻宝","小虎作伴","零食玩具","今日帮忙","除夕守岁","隐藏成就","童年成绩单","私房钱盒"].map((n,j)=>
+      '<div class="nyList">'+["村里寻宝","小虎作伴","零食玩具","赚钱任务","除夕守岁","隐藏成就","童年成绩单","私房钱盒"].map((n,j)=>
         button(["spots","friend","goods","jobs","time","goals","card","bank"][j],n+
-        "<small>"+[v.found.length+" / 8 处",v.friend?"同行中":"邀请小虎","鞭炮摊 · 7 样",v.jobs.filter(d=>d===s.day).length+" / 3 件","倒计时 · 烟花",goals().filter(g=>g[1]>=g[2]).length+" / 7 枚","生成纪念图片",fmt(v.hidden)+" 元"][j]+"</small>","nyTile")).join("")+"</div>"+
+        "<small>"+[v.found.length+" / 8 处",v.friend?"同行中":"邀请小虎","鞭炮摊 · 7 样","剩 "+remaining()+" 元","倒计时 · 烟花",goals().filter(g=>g[1]>=g[2]).length+" / 7 枚","生成纪念图片",fmt(v.hidden)+" 元"][j]+"</small>","nyTile")).join("")+"</div>"+
       button("intro","怎么玩？看引导","mini")+make("visit","去拜年领红包","red")+make("shop","买鞭炮","mini"));
   }
   function phase(){
@@ -709,7 +709,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
       fx.play("crack",.15,.024);
     }
     const coin=i===6&&v.dug!==s.day;
-    if(coin){pay(2);v.dug=s.day;msg="捡到两块钱，快收好！";}
+    if(coin){pay(2);s.earned=round(s.earned+2);v.dug=s.day;msg="捡到两块钱，快收好！";}
     if(village)village.trigger(i,t,d);
     if(i===1&&blast&&pot===null)village.flip(t);
     effect(i===6&&!coin?0:i,x,z,["#fffaf3","#ffdf84","#ffd35c","#ffffff","#ffe1ae","#96ebff","#ffcf63","#ff8245"][i]);
@@ -772,15 +772,37 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
     toast(["嘶——好辣！","噗，泡泡越吹越大","呲——开瓶了","点下方按钮，一颗颗吃","竹蜻蜓飞起来啦",v.torch?"手电亮了，转动视角照路":"手电已关闭"][i]);
     fx.play(i===2?"crack":"",.33,.05,210,630);
   }
+  const prizes=[8,12,16];
+  function paidTasks(){
+    return [
+      ...["刘奶奶 · 扫雪","孙爷爷 · 贴春联","二婶 · 找小鸡"].map((title,j)=>({
+        title,amount:prizes[j],done:v.jobs[j]===s.day,key:"ny:job:"+j,
+        detail:v.pending===j?(v.greeting==null?"已完成，去拜年拆红包":"红包待拆"):
+          (v.steps[j]?"继续 "+v.steps[j]+"/3 · ":"")+["雪人脚下扫完三处","贴上联、下联和横批","抱回戴红领巾的小鸡"][j]
+      })),
+      {title:"翻雪堆",amount:2,done:v.dug===s.day,key:"ny:spot:6",detail:"到村口，点「翻雪堆」捡零钱"},
+      {title:"网吧 · 翻翻乐",amount:2,done:s.pairsDay===s.day,key:"pairs",detail:"免费玩，配齐四对年字"}
+    ];
+  }
+  function remaining(){
+    let left=(v.dug===s.day?0:2)+(s.pairsDay===s.day?0:2);
+    for(let j=0;j<prizes.length;j++)if(v.jobs[j]!==s.day)left+=prizes[j];
+    return left;
+  }
   function jobs(){
-    if(v.pending!=null)return v.greeting==null?reward(v.pending):envelope(v.pending);
-    menu("今日帮忙 · "+v.jobs.filter(d=>d===s.day).length+"/3",
-      hint("点任务直接到现场，做完拜年拆红包。收起后可继续。")+
-      ["刘奶奶 · 扫雪","孙爷爷 · 贴春联","二婶 · 找小鸡"].map((n,j)=>
-        v.jobs[j]===s.day?hint("✓ "+n+"　已领 "+[8,12,16][j]+" 元"):
-        button("job:"+j,n+"　"+[8,12,16][j]+" 元 ›<small>"+
-          ["雪人脚下 · 扫三处积雪","爷爷奶奶家 · 上联、下联、横批","沿街找戴红领巾的小鸡"][j]+
-          (v.steps[j]?" · 继续 "+v.steps[j]+"/3":"")+"</small>")).join("")+button("bank","妈妈和私房钱盒"));
+    const list=paidTasks(),left=remaining();
+    const done=list.filter(r=>r.done),todo=list.filter(r=>!r.done);
+    if(v.pending!=null)todo.sort((a,b)=>Number(b.key==="ny:job:"+v.pending)-Number(a.key==="ny:job:"+v.pending));
+    const rows=todo.map(r=>{
+      const wait=v.pending!=null&&r.key.startsWith("ny:job:")&&r.key!=="ny:job:"+v.pending;
+      const body='<b>'+r.amount+' 元'+(wait?'':' ›')+'</b>'+r.title+'<small>'+(wait?"先领上个红包，再接这项":r.detail)+'</small>';
+      return wait?'<div class="cashRow wait">'+body+'</div>':make(r.key,body,"cashRow");
+    }).join("");
+    open("今日赚钱任务",
+      '<div class="cashSummary">固定奖励 · 已领 '+done.length+'/5　'+(left?"还可赚 "+left+" 元":"今天已领完")+'</div>'+
+      rows+make("visit","串门拜年 ›<small>另有压岁钱，金额随好感和拜年次数变化</small>","cashRow")+
+      (done.length?'<div class="paidList">已领 · 明天可再做<br>'+done.map(r=>"✓ "+r.title+"　"+r.amount+" 元").join("<br>")+'</div>':"")+
+      make("bill","今日收支","mini")+make("pause","村里菜单","mini"));
   }
   function envelope(i){
     open("新春红包",hint(["奶奶：扫得真干净！","爷爷：这春联贴得正！","二婶：小鸡终于回来啦！"][i])+
@@ -900,11 +922,11 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
         v.greeting=i;v.hello=i;commit();return envelope(v.pending);
       case "claim":{
         if(v.pending!==i||v.jobs[i]===s.day||v.greeting==null)return;
-        const amount=[8,12,16][i];
+        const amount=prizes[i];
         pay(amount);record(amount);s.earned=round(s.earned+amount);v.jobs[i]=s.day;
         v.pending=null;v.greeting=null;commit();fx.play("",.36,.08,550,1150);
         return menu("收到 "+amount+" 元红包",hint(["好孩子，过年好！","福气来啦，祝你快快长大！"][v.hello||0])+
-          hint("小虎：走，去老周那儿买炮！")+make("stall","去鞭炮摊","red")+make("close","我再逛逛","mini")+hint("妈妈：「压岁钱先给妈妈保管？」")+button("bank","看看怎么保管")+button("jobs","接着帮忙"));
+          hint("小虎：走，去老周那儿买炮！")+make("stall","去鞭炮摊","red")+make("close","我再逛逛","mini")+hint("妈妈：「压岁钱先给妈妈保管？」")+button("bank","看看怎么保管")+button("jobs","再看赚钱任务"));
       }
       case "bank":return bank();
       case "hide":case "mom":{
@@ -1164,7 +1186,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
       line(0,0,0,77,5,"#ffe09d");c.rotate(age*28);line(-72,0,72,0,11,"#e95520");oval(0,0,8,8,"#ffe888");c.restore();
     }
   }
-  return {rescue(){if(village)village.rescue.begin(t);},talk(){
+  return {remaining,rescue(){if(village)village.rescue.begin(t);},talk(){
       if(!context||context.kind!=="person"||task>=0)return false;
       const [line,key]=ui.describe(context);
       open(ui.names[context.id],hint(line.split("\n")[0])+button(key,line.split("\n")[1]||"好，我知道了","red")+make("close","再逛逛"));
