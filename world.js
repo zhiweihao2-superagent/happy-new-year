@@ -1716,25 +1716,187 @@ function buildVillage(host) {
   function businessRoom(n,hall){
     const cafe=n===3;
     const paints=new Map(),cube=new T.BoxGeometry();
+    // Rigid goods share a draw per geometry/material pair. Moving actors stay separate.
+    function batchStock(){
+      hall.updateMatrixWorld(true);
+      const groups=new Map();
+      hall.traverse(m=>{
+        if(!m.isMesh||m.material.transparent||m.children.length)return;
+        const key=m.geometry.id+"/"+m.material.id;
+        if(!groups.has(key))groups.set(key,[]);
+        groups.get(key).push(m);
+      });
+      for(const list of groups.values()){
+        if(list.length<3)continue;
+        const first=list[0],batch=new T.InstancedMesh(first.geometry,first.material,list.length);
+        batch.frustumCulled=false;
+        list.forEach((m,i)=>{
+          batch.setMatrixAt(i,m.matrixWorld);
+          m.parent.remove(m);
+        });
+        hall.add(batch);
+      }
+    }
     function timber(x,y,z,w,h,d,color){
       if(!paints.has(color))paints.set(color,new T.MeshLambertMaterial({color}));
       const m=new T.Mesh(cube,paints.get(color));
       m.position.set(x,y,z);m.scale.set(w,h,d);hall.add(m);
       return m;
     }
+    // Reuse the printed textures on several different package shapes.
+    const stock=new Map();
+    function print(id,paint,lit=false,size=256){
+      if(stock.has(id))return stock.get(id);
+      const tex=canvas(size,(p,n)=>{p.scale(n/256,n/256);paint(p);});
+      tex.anisotropy=4;
+      const material=lit?new T.MeshBasicMaterial({map:tex}):new T.MeshLambertMaterial({map:tex});
+      stock.set(id,material);return material;
+    }
+    function fitted(parent,geo,material,x,y,z){
+      const m=new T.Mesh(geo,material);m.position.set(x,y,z);parent.add(m);return m;
+    }
+    function type(p,text,x,y,h,color){
+      p.fillStyle=color;p.font="bold "+h+"px serif";p.textAlign="center";p.textBaseline="middle";
+      p.fillText(text,x,y);
+    }
+    function disc(p,x,y,r,col){
+      p.fillStyle=col;p.beginPath();p.arc(x,y,r,0,Math.PI*2);p.fill();
+    }
+    const grain=print("wood",p=>{
+      p.fillStyle=cafe?"#603a24":"#a7592d";p.fillRect(0,0,256,256);
+      for(let i=0;i<2200;i++){
+        p.fillStyle=i%3?"#33180933":"#ffbd7544";
+        p.fillRect(Math.random()*276-20,Math.random()*256,Math.random()*41,.2+Math.random()*.6);
+      }
+      p.fillStyle="#35180855";for(let j=0;j<4;j++)p.fillRect(0,j*64,256,1.1);
+    });
+    grain.map.wrapS=T.RepeatWrapping;grain.map.repeat.x=6;
+    const shadeTex=canvas(64,p=>{
+      const d=p.createRadialGradient(32,32,1,32,32,32);
+      d.addColorStop(0,"#140907e8");d.addColorStop(.56,"#15050888");d.addColorStop(1,"#13060600");
+      p.fillStyle=d;p.fillRect(0,0,64,64);
+    });
+    const soft=new T.MeshBasicMaterial({map:shadeTex,transparent:true,depthWrite:false});
+    function contact(x,z,w,d){
+      fitted(hall,new T.PlaneGeometry(w,d),soft,x,.003,z).rotation.x=-Math.PI/2;
+    }
+    const labels=[
+      ["橘子汽水","#cc351e","#ffda65"],["冰汽水","#096963","#cef3cb"],
+      ["麦乳精","#8b201b","#ffcb65"],["奶糖","#23608a","#ffeac2"],
+      ["芝麻饼","#cc6221","#ffdb84"],["花生酥","#ae2935","#ffde82"],
+      ["脆脆面","#be2212","#ffbf2b"],["瓜子","#18644e","#fff3ba"],
+      ["牛肉面","#b42212","#f5d664"],["山楂片","#c63129","#ffdca9"]];
+    function wrapper(id){
+      return print("pack"+id,p=>{
+        const [name,c,g]=labels[id];
+        p.fillStyle=c;p.fillRect(0,0,256,256);
+        for(let j=0;j<24;j++){
+          p.fillStyle="#ffdd9826";p.beginPath();p.moveTo(128,141);
+          for(let k=0;k<2;k++){const a=(j+.48*k)*Math.PI/12;p.lineTo(128+220*Math.sin(a),141+220*Math.cos(a));}
+          p.fill();
+        }
+        p.fillStyle=g;for(const y of [7,16,235,244])p.fillRect(0,y,256,4);
+        p.save();p.translate(128,57);p.scale(1,.42);disc(p,0,0,62,g);p.restore();
+        type(p,"丰年",128,58,32,c);
+        const fs=name.length===4?46:54;
+        type(p,name,130,119,fs,"#491b18");type(p,name,128,115,fs,"#fff7dc");
+        if(id===8||id===6){
+          disc(p,128,184,47,"#fff5cd");disc(p,128,184,39,"#a42d12");
+          for(let k=0;k<8;k++){
+            p.beginPath();p.strokeStyle="#ffcb51";p.lineWidth=3;
+            p.moveTo(102,162+k*6);p.bezierCurveTo(127,192+k*5,138,141+k*7,155,166+k*6);p.stroke();
+          }
+        }else{
+          for(let j=0;j<3;j++){
+            const x=93+j*35,y=179+(j%2)*17;
+            disc(p,x,y,29,"#662818");disc(p,x-2,y-3,27,g);disc(p,x-7,y-9,16,id===0?"#fa8b19":"#fff0ba");
+            p.fillStyle="#518131";p.beginPath();p.ellipse(x+12,y-25,17,7,-.52,0,Math.PI*2);p.fill();
+          }
+        }
+      });
+    }
+    // Front arcs of labels follow the vessel. The back stays glass or painted metal.
+    const arcs=new Map();
+    function wrap(parent,id,x,y,z,r1,r2,h){
+      const key=[r1,r2,h].join("/");
+      if(!arcs.has(key))arcs.set(key,new T.CylinderGeometry(r1,r2,h,20,1,true,-1.36,2.72));
+      return fitted(parent,arcs.get(key),wrapper(id),x,y,z);
+    }
+    const enamel=new T.MeshPhongMaterial({color:0xbca379,shininess:42});
+    const ceramic=new T.MeshPhongMaterial({color:0xffefd0,shininess:22});
+    function soda(x,y,z,id){
+      const parent=new T.Group();parent.position.set(x,y,z);hall.add(parent);
+      const m=detail(parent,"soda",0,0,0);
+      wrap(parent,id,0,.164,0,.069,.069,.128);
+      if(!stock.has("glass"))stock.set("glass",new T.MeshPhongMaterial({vertexColors:true,shininess:62,specular:0x9db3a6}));
+      m.material=stock.get("glass");
+      return parent;
+    }
+    function shelf(j,k,y){
+      const x=j*1.12+.56,z=-1.268;
+      const id=[[4,2,1,0,9,3],[2,7,6,4,1,5],[6,0,3,7,2,9],[3,4,5,9,7,0]][k][j+3];
+      const count=id<2?6:id<4?4:3;
+      for(let i=0;i<count;i++){
+        const u=x+(i-(count-1)/2)*(.982/count),v=z+.018*Math.sin(j+4*i+k);
+        if(id<2){soda(u,y,v,id);continue;}
+        if(id<4){
+          const h=.314+.05*(i%2);
+          fitted(hall,new T.CylinderGeometry(.109,.109,h,16),enamel,u,y+h/2,v);
+          wrap(hall,id,u,y+h/2,v,.111,.111,h-.046);
+        }else if(id<6){
+          const m=fitted(hall,new T.BoxGeometry(.304,.374,.218),wrapper(id),u,y+.187,v);
+          m.rotation.y=.14*Math.sin(i+j);
+        }else{
+          // Heat-sealed bag with pinched ends and a softly bulging centre.
+          const geo=new T.PlaneGeometry(.325,.413,10,14),a=geo.attributes.position;
+          for(let q=0;q<a.count;q++){
+            const X=a.getX(q),Y=a.getY(q);
+            const bulge=Math.sin(Math.PI*a.getX(q)/.325+Math.PI/2)*Math.pow(Math.max(0,Math.cos(Y*8)),.5);
+            a.setZ(q,.08*bulge+.004*Math.sin(X*157+Y*4));
+            a.setX(q,X*(.94+.05*Math.cos(Y*30)));
+          }
+          geo.computeVertexNormals();
+          fitted(hall,geo,wrapper(id),u,y+.208,v+.04).rotation.z=.076*Math.sin(i*5+j);
+        }
+      }
+    }
     hall.background=new T.Color(cafe?0x112434:0x582912);
-    hall.add(new T.HemisphereLight(cafe?0xbdd4ff:0xffe6bf,cafe?0x455078:0xc07555,cafe?.55:.83));
-    const light=new T.DirectionalLight(cafe?0x95cfff:0xffdfba,cafe?.39:.68);
+    hall.add(new T.HemisphereLight(cafe?0xe1e6fa:0xffe6bf,cafe?0x455078:0xc07555,cafe?.73:.79));
+    const light=new T.DirectionalLight(cafe?0xffdbae:0xffdfba,cafe?.39:.68);
     light.position.set(-3,4,3);hall.add(light);
     timber(0,1,-1.8,19,8,.1,cafe?0x405354:0x88482e);
-    timber(0,-.064,.04,16,.128,2.24,cafe?0x563928:0x884525);
+    timber(0,-.064,.04,16,.128,2.24,cafe?0x563928:0x884525).material=grain;
     timber(0,-1,1.09,16,1.82,.09,0x60301c);
     timber(0,-.035,1.16,16,.024,.015,0xbc8950);
     if(cafe){
       for(let i=-3;i<=3;i++){
         const desk=new T.Group();desk.position.x=i*1.71;hall.add(desk);
         detail(desk,"crt",-.22,0,0);
-        detail(desk,"tower",.6,0,-.17);
+        const tower=detail(desk,"tower",.6,0,-.17);
+        if(i===0||i===-2){
+          detail(desk,"phones",.6,0,-.17);
+          timber(i*1.71+.786,1.099,.193,.066,.032,.202,0x31303a);
+          timber(i*1.71+.786,1.118,.29,.071,.061,.021,0x454456);
+          const wire=new T.CatmullRomCurve3([[.58,.676,.264],[.54,.452,.306],[.394,.218,.396],[.44,.014,.485],[.541,.011,.49],[.52,.03,.202]].map(q=>new T.Vector3(...q)));
+          fitted(desk,new T.TubeGeometry(wire,32,.007,6),new T.MeshLambertMaterial({color:0x1c171c}),0,0,0);
+        }
+        const sticker=print("sticker",p=>{
+          p.fillStyle="#143d8a";p.fillRect(0,0,256,256);
+          p.strokeStyle="#cce3fc";p.lineWidth=8;p.strokeRect(10,10,236,236);
+          type(p,"PC",128,104,118,"#f0efdc");type(p,"2000",128,196,55,"#e9e5c4");
+        });
+        fitted(tower,new T.PlaneGeometry(.092,.098),sticker,.116,.302,.359).rotation.z=-.065;
+        inscription(desk,"0"+(i+4),.133,.069,-.212,.205,.295,"#b82714","#fff4ce");
+        const keys=print("keys",p=>{
+          p.clearRect(0,0,256,256);
+          ["ESC 1 2 3 4 5 6 7 8 9 0 - + ← *","TAB Q W E R T Y U I O P [ ] 7 8","A S D F G H J K L : ' ↵ 4 5 6","Z X C V B N M , . / ↑ 1 2 3 .","C A / _ _ _ _ _ _ _ ← ↓ → 0 ."].forEach((row,r)=>{
+            row.split(" ").forEach((k,j)=>{if(k!=="_")type(p,k,j*17+9,r*51+25,k.length>1?7:12,"#26272d");});
+          });
+        });
+        keys.transparent=true;
+        fitted(desk,new T.PlaneGeometry(.995,.326),keys,-.216,.113,.637).rotation.x=-Math.PI/2;
+        contact(i*1.71-.22,.284,1.49,1.48);contact(i*1.71+.6,.26,.68,1);
+
         const screen=document.createElement("canvas");screen.width=384;screen.height=288;
         const p=screen.getContext("2d");
         const sky=p.createLinearGradient(0,0,0,288);
@@ -1751,7 +1913,28 @@ function buildVillage(host) {
         p.textAlign="center";p.fillStyle="#ffeaab";p.font="bold 44px serif";p.fillText("新 春 快 乐",192,84);
         p.fillStyle="#d2f9ff";p.font="bold 21px monospace";p.fillText("老街网吧   /   0"+(4+i)+" 号机",192,239);
         p.fillStyle="#09163838";for(let k=0;k<288;k+=4)p.fillRect(0,k,384,1);
-        const picture=new T.Mesh(new T.PlaneGeometry(.899,.671),new T.MeshBasicMaterial({map:new T.CanvasTexture(screen)}));
+        if(i!==0){
+          // The neighbouring stations are idle or at a period-style desktop.
+          if(i%2){
+            p.fillStyle="#15666a";p.fillRect(0,0,384,288);
+            for(let j=0;j<4;j++){
+              p.fillStyle=["#d8d7c6","#e7af56","#9bbdef","#5cb1be"][j];p.fillRect(16,10+j*53,24,21);
+              type(p,["电脑","文件夹","收件箱","网络"][j],28,39+j*53,11,"#f4f5eb");
+            }
+            p.fillStyle="#d0d2cc";p.fillRect(0,263,384,25);p.fillRect(77,67,242,137);
+            p.fillStyle="#0c307e";p.fillRect(81,71,234,23);
+            type(p,"欢迎使用",130,82,14,"#ffffff");type(p,"请向柜台领取上机卡",192,138,18,"#141f2e");
+            type(p,"开始",24,275,14,"#102536");
+          }else{p.fillStyle="#0d1626";p.fillRect(0,0,384,288);type(p,"待机",192,144,20,"#5aa897");}
+        }
+        for(let y=0;y<288;y+=3){p.fillStyle="#0716341c";p.fillRect(0,y,384,1);}
+        const vignette=p.createRadialGradient(192,144,68,192,144,230);
+        vignette.addColorStop(0,"#13122c00");vignette.addColorStop(1,"#0b1735be");
+        p.fillStyle=vignette;p.fillRect(0,0,384,288);
+        p.fillStyle="#bfdfff26";p.beginPath();p.moveTo(18,10);p.lineTo(228,10);p.lineTo(5,132);p.fill();
+        const glass=new T.PlaneGeometry(.899,.671,24,16),v=glass.attributes.position;
+        for(let j=0;j<v.count;j++)v.setZ(j,.031*(1-(v.getX(j)/.45)**2)*(1-(v.getY(j)/.336)**2));
+        const picture=new T.Mesh(glass,new T.MeshBasicMaterial({map:new T.CanvasTexture(screen)}));
         picture.position.set(-.22,.634,.33);desk.add(picture);
         timber(i*1.71+.89,.65,-.35,.038,1.3,1.46,0x28302a);
       }
@@ -1760,7 +1943,7 @@ function buildVillage(host) {
         const tube=timber(i*2.7,2.16,-1.39,1.85,.056,.12,0xc3fbff);
         tube.material=new T.MeshBasicMaterial({color:0xade6fc});
       }
-      inscription(hall,"上机  2 元 / 小时     包宿  10 元",2.45,.366,0,1.636,-1.598,"#183843","#d1f1d5");
+      inscription(hall,"2元一小时 · 包宿10元",1.84,.371,0,1.715,-1.598,"#183843","#d1f1d5");
       for(let j=-3;j<=3;j++){
         const x=j*1.71;
         timber(x+.876,-.74,1.13,.055,1.32,.052,0x321c17);
@@ -1770,8 +1953,29 @@ function buildVillage(host) {
           new T.Vector3(x+.533,-.33,1.242),new T.Vector3(x+.316,-.11,1.19)]);
         hall.add(new T.Mesh(new T.TubeGeometry(loop,14,.009,5),paints.get(0x321c17)));
       }
-      const glow=new T.PointLight(0x579dff,.99,2.5);
-      glow.position.set(-.25,.51,.93);hall.add(glow);
+      // A half-open cup on the near corner, with two bamboo chopsticks.
+      const cup=new T.Group();cup.position.set(-1.033,.008,.788);hall.add(cup);
+      contact(-1.033,.806,.599,.501);
+      fitted(cup,new T.CylinderGeometry(.163,.126,.347,32,1,true),new T.MeshPhongMaterial({color:0x911e18,side:T.DoubleSide}),0,.18,0);
+      wrap(cup,8,0,.18,0,.165,.128,.341);
+      for(const [y,r] of [[.018,.13],[.354,.166]])
+        fitted(cup,new T.TorusGeometry(r,.009,6,30),ceramic,0,y,0).rotation.x=Math.PI/2;
+      fitted(cup,new T.CylinderGeometry(.155,.155,.01,24),new T.MeshBasicMaterial({color:0x9c481c}),0,.306,0);
+      for(const side of [-1,1]){
+        const stick=fitted(cup,new T.CylinderGeometry(.01,.007,.556,8),enamel,.069+side*.023,.539,0);
+        stick.rotation.z=-.34+side*.047;
+      }
+      for(let j=-1;j<=1;j++){
+        const x=j*1.71;
+        for(let k=0;k<3;k++){
+          const line=new T.CatmullRomCurve3([[x-.78,1.04,-.74],[x-.632,.313,-.74],[x-.41,.177,-.628],[x+.385,.34+k*.08,-.54]].map(v=>new T.Vector3(...v)));
+          fitted(hall,new T.TubeGeometry(line,18,.009,6),paints.get(0x321c17),0,0,0);
+        }
+      }
+      inscription(hall,"爱 护 机 器",.84,.258,-1.38,1.41,-1.495,"#884336","#f3dfa5").rotation.z=.055;
+      inscription(hall,"请 勿 喧 哗",.84,.258,1.38,1.41,-1.495,"#884336","#f3dfa5").rotation.z=-.048;
+      const glow=new T.PointLight(0x579dff,.61,2.5);
+      glow.position.set(-.25,.51,.93);hall.add(glow);batchStock();
       return;
     }
     for(let j=-3;j<=3;j++){
@@ -1780,7 +1984,7 @@ function buildVillage(host) {
         const y=k*.495+.134;
         timber(j*1.12+.56,y,-1.426,1.12,.065,.6,0x522313);
         timber(j*1.12+.56,y,-1.11,1.12,.019,.04,0xcf8447);
-        detail(hall,(j+k)%2?"stock":"tins",j*1.12+.56,y+.033,-1.31,1.08);
+        if(j<3)shelf(j,k,y+.033);
       }
     }
     inscription(hall,"迎 春 小 卖 铺",2.27,.395,0,1.97,-.86);
@@ -1796,14 +2000,55 @@ function buildVillage(host) {
       timber(side*1.28,2.49,-.19,.02,1.42,.02,0xdb9f4a);
       inscription(hall,"福",.211,.211,side*1.28,1.59,.037);
     }
-    detail(hall,"scale",-.49,0,.43,1.13);
-    detail(hall,"stock",-1.28,0,.44,.92);
-    detail(hall,"tins",1.31,0,.28,.94);
-    for(const [i,x,z,k] of [[5,.11,.45,.69],[7,.47,.31,.73],[11,.754,.659,.55]]){
-      const item=MODELS.buildItem(i);item.position.set(x,0,z);item.scale.setScalar(k);hall.add(item);
+    detail(hall,"scale",-.506,0,.426,1.18);
+    detail(hall,"mandarins",-.506,0,.426,1.18);
+    contact(-.506,.45,1.01,.77);
+    const dial=print("dial",p=>{
+      disc(p,128,128,128,"#fff1c7");
+      for(let j=0;j<100;j++){
+        const a=j*Math.PI/50;
+        p.save();p.translate(128,128);p.rotate(a);p.fillStyle=j%10?"#242128":"#ae2920";
+        p.fillRect(-1.4,-123,2.8,j%5?7:15);p.restore();
+        if(j%10===0)type(p,j/10,128+89*Math.sin(a),128-89*Math.cos(a),24,"#331d15");
+      }
+      type(p,"公斤",128,165,18,"#b52414");disc(p,128,128,8,"#583914");
+      p.strokeStyle="#c62219";p.lineWidth=4;p.beginPath();p.moveTo(128,128);p.lineTo(83,24);p.stroke();
+    });
+    fitted(hall,new T.CircleGeometry(.201,48),dial,-.506,.307,.685);
+    for(const [x,z,h] of [[-1.19,.38,1.37],[-1,.635,1.25],[-1.345,.669,1.2]]){
+      soda(x,0,z,0).scale.setScalar(h);contact(x,z,.34,.325);
     }
+    // Glass candy jar, with individually twisted wrappers under the metal lid.
+    const glass=new T.MeshPhongMaterial({color:0xd1eff6,transparent:true,opacity:.18,shininess:86,depthWrite:false});
+    const jar=new T.Group();jar.position.set(.134,0,.54);hall.add(jar);
+    const profile=[[0,.02],[.162,.02],[.173,.049],[.173,.362],[.156,.401],[.119,.418],[.119,.45]];
+    fitted(jar,new T.LatheGeometry(profile.map(q=>new T.Vector2(...q)),28),glass,0,0,0);
+    contact(.134,.54,.56,.56);
+    const sweet=new T.SphereGeometry(1,9,6),twist=new T.CylinderGeometry(.023,.005,.035,5);
+    const paper=[0xc81b21,0x258da6,0xe4ab24,0x48a644,0xf8d795].map(color=>new T.MeshPhongMaterial({color,shininess:55}));
+    for(let j=0;j<25;j++){
+      const a=j*2.4,y=.065+.062*Math.floor(j/5);
+      const candy=new T.Group();candy.position.set(.101*Math.sin(a),y,.101*Math.cos(a));candy.rotation.set(0,a,.57*Math.sin(j*3.71));jar.add(candy);
+      fitted(candy,sweet,paper[j%5],0,0,0).scale.set(.048,.035,.031);
+      for(const s of [-1,1])fitted(candy,twist,paper[j%5],s*.054,0,0).rotation.z=-s*Math.PI/2;
+    }
+    const glint=new T.MeshBasicMaterial({color:0xf4fff3,transparent:true,opacity:.6,depthWrite:false});
+    for(const side of [-1,1]){
+      fitted(jar,new T.CylinderGeometry(.174,.174,.29,3,1,true,side*1.12,.06),glint,0,.205,0);
+      fitted(jar,new T.TorusGeometry(.165,.006,5,26),glint,0,side<0?.038:.376,0).rotation.x=Math.PI/2;
+    }
+    const lid=new T.MeshPhongMaterial({color:0xbf2719,shininess:46});
+    fitted(jar,new T.CylinderGeometry(.145,.149,.055,30),lid,0,.453,0);
+    for(const y of [.429,.472])fitted(jar,new T.TorusGeometry(.146,.005,5,28),enamel,0,y,0).rotation.x=Math.PI/2;
+    inscription(jar,"什锦糖",.194,.081,0,.226,.174,"#a32017","#fff5b8");
+    for(const [id,x,z,r,h] of [[2,.985,.37,.188,.482],[3,1.338,.466,.173,.409]]){
+      fitted(hall,new T.CylinderGeometry(r,r,h,26),enamel,x,h/2,z);
+      wrap(hall,id,x,h/2,z,r+.002,r+.002,h-.04);contact(x,z,.59,.59);
+    }
+    const box=MODELS.buildItem(11);box.position.set(.572,0,.677);box.scale.setScalar(.588);box.rotation.y=.17;hall.add(box);contact(.572,.68,.687,.63);
     for(let i=-9;i<=9;i++)
       timber(i*.415,-.754,1.16,.028,1.34,.04,0x48251b);
+    batchStock();
   }
   const rooms = [];
   let indoors = -1;
@@ -2052,7 +2297,7 @@ function buildVillage(host) {
       if(r.frame!=null&&time-r.frame<.1&&r.aspect===eye.aspect)return;
       r.frame=time;r.aspect=eye.aspect;
       const depth=Math.max(4.68,3.28/eye.aspect);
-      eye.position.set(.18*Math.sin(time*.35),1.52,depth);
+      eye.position.set((indoors===3?-.55:.24)+.092*Math.sin(time*.35),indoors===3?1.98:1.6,depth);
       eye.lookAt(0,.77,0);
       eye.setViewOffset(host.clientWidth,host.clientHeight,0,host.clientHeight*.283,host.clientWidth,host.clientHeight);
       renderer.render(hall,eye);
