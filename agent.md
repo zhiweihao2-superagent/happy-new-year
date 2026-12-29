@@ -165,3 +165,8 @@
 
 老周使用独立的三维笑脸、分叉胡须、毛皮帽、深青盘扣棉袄和红围巾。脸部见 scripts/zhou_face.py，服装见 scripts/coat_mesh.py，通过 scripts/sculpt_neighbors.py 在 Blender 中导出 npc-a1。表情和动作在 dist/models.js 联动。
 验收时打开 villagers.html?who=zhou，转动检查侧脸，拜年时应点头迎客，炮响时应收起笑容、闭眼捂耳，结束后恢复。再用 ?demo=stall 检查夜景下衣服与红布的区分度。
+
+## V60 村庄冬夜材质与放炮反馈
+
+保留 V59 人物。dist/grip.js 中三股棉线末端和点火坐标共用 wick，纸面凹凸与烫金材质仅用于手持模型。dist/world.js 中车辙、门前暖光和冰面气泡固定在世界坐标，冰面反光随视角变化，材质使用独立着色器缓存键。网吧扫描带仅在室内更新。dist/fx.js 中近地爆炸在非冰面扬起雪粉，烟雾侧飘，碎纸翻转后进入原有地面痕迹池。
+验收运行 python scripts/build.py、tests/props.py（传 Pages 根 URL）和 tests/world_fx.py。检查转头时车辙不漂移，冰面不扬雪，手持引信不过度偏离火柴，网吧字幕清晰。

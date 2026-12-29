@@ -55,7 +55,7 @@ function winterGear(canvas) {
   function hand(left) {
     const root=group(scene);
     const map=new T.TextureLoader().load(left?"assets/wool-left.webp":"assets/wool-right.webp");
-    const fabric=new T.MeshPhongMaterial({map,alphaTest:.34,side:T.DoubleSide,
+    const fabric=new T.MeshPhongMaterial({map,bumpMap:map,bumpScale:.38,alphaTest:.34,side:T.DoubleSide,
       emissiveMap:map,shininess:3,specular:0x040303,vertexColors:true});
     function glove(name){
       const m=MODELS.sculpt(name);
@@ -89,7 +89,38 @@ function winterGear(canvas) {
   const tip = new T.Vector3();
   function cord(g, points, radius, color) {
     const path = new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)));
-    piece(g,new T.TubeGeometry(path,18,radius,8),color,0,0,0,1,1,1);
+    const frames=path.computeFrenetFrames(54,false);
+    for(let strand=0;strand<3;strand++){
+      const thread=frames.normals.map((normal,k)=>{
+        const a=k*.68+strand*2*Math.PI/3;
+        return path.getPointAt(k/54).addScaledVector(normal,.51*radius*Math.cos(a))
+          .addScaledVector(frames.binormals[k],.51*radius*Math.sin(a));
+      });
+      piece(g,new T.TubeGeometry(new T.CatmullRomCurve3(thread),54,radius*.57,5),
+        [color,0xb57b46,0xffe4af][strand],0,0,0,1,1,1);
+    }
+  }
+  // Shared paper relief in label UV space. Keep the shop materials untouched.
+  const paper=document.createElement("canvas");paper.width=paper.height=128;
+  const ctx=paper.getContext("2d");
+  for(let x=0;x<128;x++){
+    ctx.fillStyle="hsl(0,0%,"+(50+10*Math.sin(x*.88)+7*Math.sin(x*2.45))+"%)";
+    ctx.fillRect(x,0,1,128);
+    for(let j=0;j<68;j++){
+      ctx.fillStyle=j%2?"#0003":"#fff4";
+      ctx.fillRect(x,(x*73+j*43+x*j*11)%128,1,2);
+    }
+  }
+  const relief=new T.CanvasTexture(paper);
+  const finishes=new Map();
+  function finish(m){
+    if(!m.isMeshLambertMaterial||m.transparent)return m;
+    if(finishes.has(m))return finishes.get(m);
+    const foil=!m.map&&m.color.r>.55&&m.color.g>.29&&m.color.b<.19;
+    const f=new T.MeshPhongMaterial({color:m.color,map:m.map,vertexColors:m.vertexColors,
+      side:m.side,emissive:m.emissive,alphaTest:m.alphaTest,shininess:foil?52:9,
+      specular:foil?0xffd37c:0x34221a,bumpMap:relief,bumpScale:foil?.12:.42});
+    finishes.set(m,f);return f;
   }
   function prop(i) {
     const g=group(scene);
@@ -116,6 +147,10 @@ function winterGear(canvas) {
     }
     const pivot=group(g,-15,32,-12);
     const m=MODELS.buildItem(i,true);
+    m.traverse(part=>{
+      if(part.isMesh&&part.geometry.attributes.uv)
+        part.material=Array.isArray(part.material)?part.material.map(finish):finish(part.material);
+    });
     pivot.add(m);
     const size=[0,0,99,94,107,112,96,122,124,144,132,120][i];
     m.scale.setScalar(size);

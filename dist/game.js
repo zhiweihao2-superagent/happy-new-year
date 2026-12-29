@@ -2900,6 +2900,7 @@
     }
     fx.sound(!document.hidden && s.sound);
   });
+  fx.onIce=(x,z)=>world&&world.onIce(x,z);
   fx.floor=(x,z)=>world?world.groundY(x,z):0;
   fx.block=(x,z)=>world&&world.obstacle(x,z);
   fx.settle=(x,z,a,c)=>{if(world)world.traces.paper(x,z,a,c);};
