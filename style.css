@@ -965,3 +965,6 @@ nav button{min-height:44px}
 #lessonGo{top:52%;background:#af301b;color:white;padding:12px 24px;border-radius:14px;font-size:17px;font-weight:bold}
 #game.learning #tip,#game.learning #speech,#game.learning #toast{visibility:hidden}
 #game.learning:not(.lessonTalk) #nyGuide,#game.learning #nyPin,#game.learning #tags{visibility:hidden}
+
+/* The entrance owns the hint row until the player turns away. */
+#game.guided:has(#nyGuide[data-cmd="ny:go:enter"]:not([hidden])) :is(#speech,#toast){visibility:hidden}

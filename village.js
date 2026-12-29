@@ -554,6 +554,12 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
     if(!ui)return;
     const p=w.pos;
     if(canAt!==null||match){tell("光点进入金色区域时，点下方按钮");return;}
+    // Keep the task action on nyTouch and its progress intact while visiting.
+    const entrance=task>=0?w.nearDoor():context?.kind==="door"?context.id:null;
+    if(w.atDoor(entrance)){
+      delete guide.dataset.track;
+      return tell(...ui.describe({kind:"door",id:entrance}));
+    }
     if(task>=0){
       const r=ui.route(task),total=[3,3,1][task];
       const next=jobAction();
