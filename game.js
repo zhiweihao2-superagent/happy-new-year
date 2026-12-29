@@ -361,6 +361,7 @@
     // Keep the pressed button mounted through ignition and zone changes.
     $("action").hidden = (busy && !charge) || sheetOpen || single;
     if (charge) $("action").textContent = "松手投掷";
+    else if(s.sel===1&&quantity(1))$("action").textContent="点火";
     $("pad").hidden = !world || sheetOpen;
     $("nav").hidden = true;
     $("talk").hidden = busy || sheetOpen;
@@ -508,6 +509,108 @@
       fx.play("woof",.19,.06,365,129,pan);fx.play("woof",.15,.051,0,0,pan);
     }
   }
+  // The spotlight only observes real controls. It never buys items or grants rewards.
+  let lesson=null;
+  function startLesson(){
+    if(!world)return toast("新手引导需要 3D 村庄");
+    if(outing.hideHands()||blocked||motion)return toast("先结束当前互动，再开始引导");
+    close();
+    lesson={step:"walk",distance:0,oldSnow:s.outing.dug===s.day};
+    s.walkthrough="started";
+    save();
+  }
+  function finishLesson(done){
+    lesson=null;
+    $("coach").hidden=true;
+    $("game").classList.remove("learning");
+    s.walkthrough=done?"done":"skipped";
+    s.outing.tutorial=true;
+    save();
+    if(done)toast("学会啦！拖动画面挥动仙女棒，点「赚钱」找更多任务");
+  }
+  $("skipLesson").onclick=()=>finishLesson(false);
+  $("lessonGo").onclick=()=>{
+    if(!lesson||blocked)return;
+    if(lesson.step==="find"){
+      world.brake();
+      Object.assign(world.pos,{x:.6,z:-19.3,yaw:-Math.PI/2,pitch:-.08});
+      lesson.step="talk";
+    }else if(lesson.step==="dig")cmd("ny:spot:6");
+  };
+  function coachFrame(){
+    const visible=!!coachTarget();
+    $("coach").hidden=!visible;
+    $("game").classList.toggle("learning",visible);
+  }
+  function coachTarget(){
+    const l=lesson;
+    if(!l)return;
+    const root=$("coach"),box=$("coachCard"),goBtn=$("lessonGo");
+    const field=$("veil").hidden;
+    const button=k=>$("sheet").querySelector('[data-cmd="'+k+'"]');
+    if(!world||blocked||motion||charge||outing.hideHands())return;
+    let el,num,hint,shortcut="";
+    if(l.step==="walk"&&l.distance>=.65){
+      l.step=l.oldSnow?"find":"earn";
+    }
+    if((l.step==="earn"||l.step==="dig")&&s.outing.dug===s.day)l.step="find";
+    if(!field){
+      if(l.step==="earn"&&button("ny:spot:6")){
+        num=2;el=button("ny:spot:6");hint="点「翻雪堆」，到村口找零钱";
+      }else if(l.step==="shop"&&button("use:1")){
+        num=4;el=button("use:1");hint="点「现在就玩」，拿起仙女棒";
+      }else if(l.step==="shop"&&button("buy:1")){
+        num=4;el=button("buy:1");hint="用 2 元买一盒仙女棒";
+      }else if(l.step==="shop"&&s.money<prices[1]&&button("item:1")){
+        num=4;el=button("bag");hint="余额不够，先打开背包看看";
+      }else if(l.step==="shop"&&button("pick:1")){
+        num=4;el=button("pick:1");hint="选一根已有的仙女棒";
+      }else if(l.step==="shop"&&button("item:1")){
+        num=4;el=button("item:1");hint="在老周的摊上选仙女棒";
+      }else if(l.step==="supply"&&button("pick:1")){
+        num=4;el=button("pick:1");hint="今天已经翻过雪堆，先用背包里的仙女棒";
+      }else return;
+    }else if(l.step==="walk"){
+      num=1;el=$("pad");hint="按住摇杆往前推，走两步试试";
+    }else if(l.step==="earn"){
+      num=2;el=$("earn");hint="点「赚钱」，看看哪里能拿到压岁钱";
+    }else if(l.step==="dig"){
+      num=2;el=$("nyTouch");hint="点「翻雪堆」捡 2 元，别的物件也能这样玩";
+      if(el.hidden||el.textContent!=="翻雪堆")shortcut="回到雪堆旁";
+    }else if(l.step==="find"){
+      num=3;hint=l.oldSnow?"去村街找卖鞭炮的老周":"捡到 2 元了！去村街找老周";
+      shortcut="去找老周 ›";
+    }else if(l.step==="talk"){
+      num=3;el=$("nyGuide");hint="靠近摊主，点亮起的提示跟老周买炮";
+      if(el.hidden||!["ny:go:stall","ny:go:enter"].includes(el.dataset.cmd)||
+         (el.dataset.cmd==="ny:go:enter"&&currentDoor?.kind!=="stall")){
+        l.step="find";return;
+      }
+    }else if(l.step==="shop"||l.step==="supply"){
+      if(s.money>=prices[1]){l.step="find";return;}
+      if(!quantity(1)){finishLesson(false);toast("先点「赚钱」领压岁钱，再从菜单练习");return;}
+      l.step="supply";num=4;el=$("bagBtn");hint="余额不够，点背包用已有的仙女棒";
+    }else if(l.step==="light"&&s.sel===1&&quantity(1)){
+      num=5;el=$("action");hint="点一下「点火」，等左手点亮仙女棒";
+    }else return;
+    root.hidden=false;
+    $("game").classList.toggle("lessonTalk",l.step==="talk");
+    goBtn.hidden=!shortcut;
+    if(shortcut){
+      if(goBtn.textContent!==shortcut)goBtn.textContent=shortcut;
+      el=goBtn;
+    }
+    const label="初进村　"+num+" / 5";
+    if($("coachTitle").textContent!==label)$("coachTitle").textContent=label;
+    if($("coachHint").textContent!==hint)$("coachHint").textContent=hint;
+    if(!field&&l.target!==el)el.scrollIntoView({block:"nearest"});
+    l.target=el;
+    const r=el.getBoundingClientRect(),ring=$("coachRing");
+    ring.style.cssText="left:"+(r.left-4)+"px;top:"+(r.top-4)+"px;width:"+(r.width+8)+"px;height:"+(r.height+8)+"px;border-radius:"+(el.id==="pad"?"50%":"16px");
+    box.style.top=Math.max(6,Math.min(innerHeight-box.offsetHeight-6,
+      r.top>box.offsetHeight+30?r.top-box.offsetHeight-18:r.bottom+18))+"px";
+    return true;
+  }
   function earningLink(){
     const left=outing.remaining();
     return make("ny:jobs","赚钱任务　"+(left?"还可赚 "+left+" 元":"固定奖励已领完")+" ›","red");
@@ -521,6 +624,7 @@
         make("bag",icon("bag")+"我的背包")+
         make("pauseSound",icon(s.sound?"sound":"mute")+(s.sound?"关闭声音":"打开声音"))+
       "</div>"+
+      (world?make("lesson","重温新手引导","choice"):"")+
       make("preferences","操作与画面设置","choice")+
       (s.followUnlocked ? small("烟花秀已解锁") : make("follow","关注解锁烟花","mini"))+
       make("close","继续玩","red"),
@@ -942,6 +1046,7 @@
     );
   }
   function grid(shop) {
+    if(shop&&lesson?.step==="talk")lesson.step="shop";
     let list = "";
     names.forEach((n, i) => {
       if (shop || quantity(i))
@@ -1003,6 +1108,7 @@
     if (!quantity(i)) return grid(false);
     placed = "";
     s.sel = i;equipAt=now;
+    if(i===1&&lesson&&["shop","supply"].includes(lesson.step))lesson.step="light";
     gun = false;
     save();
     if (
@@ -1740,6 +1846,7 @@
     if (station === "brick" || station === "stand") awardStamp(3);
     if (i === 11) awardStamp(7);
     if (sparkler) awardStamp(11);
+    if(sparkler&&lesson?.step==="light")finishLesson(true);
     if (sparkler) {
       let side = Math.min(innerWidth * 0.46, innerHeight * 0.35);
       origin = {
@@ -1956,8 +2063,10 @@
       gun = false;
       refresh();
     }
+    if(name==="lesson")return startLesson();
     if (name==="ny"){
       if(motion||charge)return;
+      if(lesson?.step==="earn"&&key==="ny:spot:6")lesson.step="dig";
       return outing.handle(arg,extra);
     }
     if (name==="countWish" && targets && targets.length && quantity(11) && !locked(11)){
@@ -2545,6 +2654,7 @@
     $("sound").hidden=true;
     $("hud").hidden = false;
     go("home");
+    if(world&&!s.walkthrough&&!s.outing.tutorial&&!s.spent&&!s.earned&&!s.fired&&s.day===1)startLesson();
     fx.cue("crack",.26,.38,0,1.22,true);
   };
   window.onresize = () => {
@@ -2571,7 +2681,7 @@
       if(world)world.timeOfDay(s.clockT);
       fx.ambience(s.clockT,scene,!$("veil").hidden,!!(burning||charge||motion||gun),options.ambience);
       const idle=(now-lastInput)*1000;
-      const fade=options.quiet&&$("veil").hidden&&!motion&&!charge&&!gun&&!warning&&
+      const fade=!lesson&&options.quiet&&$("veil").hidden&&!motion&&!charge&&!gun&&!warning&&
         !outing.hideHands()&&!holding&&!stick&&!look&&!Object.keys(buttons).some(k=>buttons[k])&&
         idle>(burning&&world&&world.pos.pitch>.15?1400:6500);
       if(quiet!==!!fade){quiet=!!fade;$("game").classList.toggle("quietView",quiet);}
@@ -2600,6 +2710,7 @@
           forward = +!!buttons.KeyS - +!!buttons.KeyW;
         const mv = world.step(walk[0] + right, walk[1] + forward,
           Math.min(0.075, dt));
+        if(lesson?.step==="walk"&&mv&&(walk[0]||walk[1]||right||forward))lesson.distance+=mv.speed*Math.min(.075,dt);
         movement(mv,dt);
         if (mv && mv.ice && mv.speed > 1.5) awardStamp(12);
         world.pos.yaw +=
@@ -2776,6 +2887,7 @@
         ? "左手香点着引线了 · 蓄力中，松手投掷"
         : "引线点着了，按住屏幕蓄力";
     } else fuse.hidden = true;
+    if(lesson)coachFrame();
     fx.tick(dt, !world && $("veil").hidden && !blocked);
     frameId = requestAnimationFrame(frame);
   }
