@@ -2031,7 +2031,7 @@
     const st = dayNightState(s.clockT);
     if (world) world.setNight(st.nightFactor);
     // 半夜妈妈喊吃饺子（每夜一次，不强制）
-    if (st.phase === "night" && st.t >= 432 && midnightCycle !== st.cycle) {
+    if (st.phase === "night" && st.t >= 465 && midnightCycle !== st.cycle) {
       midnightCycle = st.cycle;
       toast("妈妈喊：半夜啦，回家吃饺子！（不吃也行）");
       const sp = $("speech");
