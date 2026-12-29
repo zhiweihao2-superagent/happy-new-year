@@ -939,3 +939,7 @@ nav button{min-height:44px}
 #game #sheet .drift .hit{background:#ef6443}
 #game #sheet .drift .route{background:#f6d574}
 .frost .status{background:#123536;color:#beffdc;margin:5px;padding:5px;font-size:13px;min-height:37px}
+#game #nyGuide[data-track]{min-width:235px;overflow:hidden;padding-bottom:12px;background:linear-gradient(110deg,#46191af7,#302026f2);border-left:1px solid #ecb36e}
+#nyGuide[data-track]::after{content:"";position:absolute;bottom:0;height:4px;left:0;right:0;background:linear-gradient(to right,#ffcd66 var(--done),#ffdb9429 var(--done))}
+#game #nyGuide[data-track] span{color:#ffe6ad}
+#game #nyGuide[data-track]:not([hidden])~#nyTouch{border:2px solid #ffe294;padding:10px 19px;font-weight:bold}

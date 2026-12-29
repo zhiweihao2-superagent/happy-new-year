@@ -36,11 +36,15 @@ with sync_playwright() as p:
   e('i=>{let w=__ny.world(),n=w.village.people[i];Object.assign(w.pos,{x:n.x,z:n.z+2,yaw:0,pitch:-.12})}',i)
   check('ny:'+k,'granny' if i==2 else None)
  click()
- cmd('ny:touch');cmd('ny:cancel');cmd('ny:job:1')
+ check('ny:touch')
+ assert e('nyTouch.textContent')=='贴上联'
+ click();cmd('ny:cancel');cmd('ny:job:1')
  a.wait_for_function("()=>nyGuide.textContent.includes('1/3')")
  cmd('ny:touch');cmd('ny:touch');cmd('ny:bless:1');cmd('ny:claim:1')
  assert e('__ny.state().money')==14
- cmd('ny:job:2');check('ny:route');click()
+ cmd('ny:job:2');check('ny:route')
+ assert e('nyTouch.textContent')=='带我过去'
+ e('nyTouch.click()')
  a.wait_for_function("()=>nyGuide.textContent.includes('抱回')")
  cmd('ny:touch');cmd('ny:bless:0');cmd('ny:claim:2')
  cmd('ny:bankSide');check('ny:cart','bank');click()
