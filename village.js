@@ -1225,6 +1225,7 @@ function skylineShow(w,fx){
     }`
   });
   const sky=new T.Points(geometry,material);
+  sky.name="festivalSky";
   sky.frustumCulled=false;sky.renderOrder=-2;sky.visible=false;
   w.village.scene.add(sky);
   const palette=[[1,.45,.095],[1,.12,.09],[1,.77,.32],[.32,.84,1],[1,.27,.53],[.26,1,.63]];
@@ -1239,31 +1240,51 @@ function skylineShow(w,fx){
   function launch(t,angle,range,height,kind,delay){
     // Freeze each launch in world coordinates, even if the player turns away.
     const p=w.pos,x=p.x-Math.sin(angle)*range,z=p.z-Math.cos(angle)*range;
-    const rise=1.04+random()*.61;
+    shellAt(t+delay,x,z,height,kind,range);
+  }
+  function shellAt(born,x,z,height,kind,range,festival){
+    const rise=festival?.92:1.04+random()*.61;
     const stars=[],n=kind===2?42:56;
     for(let j=0;j<n;j++){
       const a=j*2.39996,dy=1-2*(j+.5)/n,r=Math.sqrt(1-dy*dy);
       stars.push([r*Math.cos(a),dy,r*Math.sin(a),.78+random()*.22,.75+random()*.42]);
     }
-    shells.push({x,z,top:height,kind,stars,rise,born:t+delay,
-      drift:random()*3-1.5,radius:3.6+random()*3.2,color:palette[Math.floor(random()*palette.length)]});
-    echoes.push([t+delay+rise+range/343,range,x,z]);
+    shells.push({x,z,top:height,kind,stars,rise,born,festival,
+      drift:festival?-x*.65:random()*3-1.5,radius:festival?festival.radius:3.6+random()*3.2,
+      color:festival?palette[festival.color]:palette[Math.floor(random()*palette.length)]});
+    if(born+rise+range/343>=festivalNow)echoes.push([born+rise+range/343,range,x,z]);
+  }
+  // Fixed launch site beyond the arch. Times are relative to midnight.
+  const program=[
+    [0,0,9,0,1,3.2],[1.25,-3,8,1,3,2.55],[1.53,3,8,1,4,2.55],
+    [2.72,0,11,2,2,4.15],[4.22,-3.6,7,0,5,2.25],[4.57,3.6,7,0,1,2.25],
+    [5.32,0,9.6,1,3,3.5],[6.68,-2.85,9,2,4,2.7],[6.88,2.85,9,2,2,2.7],
+    [8.19,0,12,0,1,4],[8.94,-3.7,7.5,1,1,2.45],[9.04,3.7,7.5,1,1,2.45],
+    [9.31,0,10,2,2,4.5]
+  ];
+  let festivalNow=0;
+  function startFestival(t,elapsed){
+    for(const [at,x,height,kind,color,radius] of program){
+      if(elapsed>at+3.6)continue;
+      const z=-42-Math.abs(x)*.45;
+      shellAt(t+at-elapsed,x,z,height+2.8,kind,Math.hypot(w.pos.x-x,w.pos.z-z),{color,radius});
+    }
   }
   return function(t,clock,pause){
+    festivalNow=t;
     const mode=clock>=420&&clock<432?3:clock>=240&&clock<570?2:clock>=210&&clock<580?1:0;
     if(pause||mode!==phase){
-      phase=mode;next=t+.28;crackle=t+2.1;
+      phase=pause?-1:mode;next=t+.28;crackle=t+2.1;
+      if(phase===3)startFestival(t,clock-420);
       if(pause){shells.length=echoes.length=0;sky.visible=false;return;}
     }
-    if(t>=next){
-      const busy=mode===3;
-      const angle=w.pos.yaw+(random()-.5)*(busy ? .83 : .63);
+    if(mode!==3&&t>=next){
+      const angle=w.pos.yaw+(random()-.5)*.63;
       const range=76+random()*32,high=range*(.295+random()*.2);
       const kind=Math.floor(random()*3);
       launch(t,angle,range,high,kind,0);
-      if(busy||random()<.32)launch(t,angle+.09,range+3,high-4,(kind+1)%3,.34);
-      if(busy)launch(t,angle+(angle>w.pos.yaw?-.42:.42),range-9,high+3,2,.19);
-      next=t+[17,6,3.1,.88][mode]+random()*[16,4,3,.44][mode];
+      if(random()<.32)launch(t,angle+.09,range+3,high-4,(kind+1)%3,.34);
+      next=t+[17,6,3.1][mode]+random()*[16,4,3][mode];
     }
     if(t>=crackle){
       crackle=t+(mode===3?1.8:5+random()*11);
@@ -1285,6 +1306,10 @@ function skylineShow(w,fx){
       const s=shells[i],age=t-s.born,burst=age-s.rise;
       if(age<0)continue;
       if(burst>2.65){shells.splice(i,1);continue;}
+      if(s.festival&&!s.launched){
+        s.launched=true;
+        if(age<.15)fx.cue("launch",.19,fx.pan(s.x,s.z),0,1);
+      }
       const gold=palette[2];
       for(let j=0;j<22;j++){
         const f=(age-j*.015)/s.rise;
@@ -1293,6 +1318,10 @@ function skylineShow(w,fx){
         dot(s.x+s.drift*(1-f)+Math.sin(j*8)*.038,y,s.z,gold,(1-j/22)*.82,j? .35:.72);
       }
       if(burst<0)continue;
+      if(s.festival&&!s.flashed){
+        s.flashed=true;
+        if(burst<.15)fx.light(new T.Color(...s.color).getHex(),2.1,[s.x,s.top,s.z]);
+      }
       dot(s.x,s.top,s.z,s.color,.36*Math.exp(-burst*4),13);
       dot(s.x,s.top,s.z,gold,1.3*Math.exp(-burst*11),2.8);
       const willow=s.kind===2;
@@ -1306,7 +1335,10 @@ function skylineShow(w,fx){
           if(a<=0||a>duration)continue;
           const r=shell*(1-Math.exp(-a*2.7));
           const fall=(willow?2.8:1.6)*a*a;
-          const x=s.x+dx*r+.46*a,y=s.top+dy*r-fall,z=s.z+dz*r;
+          const ring=s.festival&&s.kind===1;
+          const angle=j*2*Math.PI/s.stars.length;
+          const x=s.x+(ring?Math.cos(angle):dx)*r+.46*a,
+            y=s.top+(ring?Math.sin(angle):dy)*r-fall,z=s.z+(ring?0:dz*r);
           const fade=Math.min(1,(duration-a)*2)*Math.exp(-k*.42);
           const twinkle=.79+.21*Math.cos(a*31+j);
           dot(x,y,z,color,fade*twinkle,k ? .32 : .58);
