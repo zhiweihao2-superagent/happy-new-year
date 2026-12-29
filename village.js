@@ -1274,43 +1274,72 @@ function skylineShow(w,fx){
     program.push([36,sign*3.6,10,2,2,3.6],[37,sign*5.1,6.1,0,1,2.15],
       [40,sign*5.3,5.2,2,2,1.95],[41.7,sign*4.6,5.6,0,1,1.74]);
   }
-  // Sample the glyphs once. Only moving 3D sparks are sent to the renderer.
-  let glyphs;
-  function sampleLetters(){
-    const tile=document.createElement("canvas");
-    tile.width=tile.height=36;
-    const c=tile.getContext("2d",{willReadFrequently:true});
-    c.font="bold 32px sans-serif";c.textAlign="center";c.textBaseline="middle";
-    return Array.from("新年快乐",ch=>{
-      c.clearRect(0,0,36,36);c.fillText(ch,18,19);
-      const pixels=c.getImageData(0,0,36,36).data,stars=[];
-      for(let i=0;i<1296;i++)if(pixels[i*4+3]>118)
-        stars.push([(i%36-17.5)*.104,(17.5-Math.floor(i/36))*.104,random()]);
-      return stars;
-    });
-  }
+  // Loose stroke paths in a 32-unit square. Each star leaves the burst
+  // centre independently, with its own drag, flicker and burnout time.
+  const paths=[
+    ["8,1 10,4","2,7 16,5","5,8 7,12","14,7 11,13","1,15 17,13",
+     "2,20 16,18","9,15 9,29 6,28","6,22 1,28","12,21 16,24",
+     "29,2 20,6 20,17 18,25 14,30","20,13 31,11","26,13 26,30"],
+    ["9,1 5,8 1,12","7,6 27,4","7,14 26,12","8,14 8,21",
+     "1,23 14,21 31,19","18,6 18,31"],
+    ["4,10 1,17","7,2 6,30","9,9 12,13","13,9 25,7 26,17",
+     "10,19 31,16","18,1 18,15 16,22 12,28 9,30","19,18 24,25 31,29"],
+    ["26,2 16,5 6,6 4,16 28,13","17,8 17,28 15,30 11,27",
+     "10,19 6,24 1,27","22,18 28,23 31,26"]
+  ];
+  const hot=[1,.91,.63],amber=[1,.42,.085],redStar=[1,.16,.035];
+  const glyphs=paths.map(lines=>{
+    const stars=[];
+    for(const line of lines){
+      const pts=line.split(" ").map(pair=>pair.split(",").map(Number));
+      for(let i=1;i<pts.length;i++){
+        const [x,y]=pts[i-1],dx=pts[i][0]-x,dy=pts[i][1]-y;
+        const n=Math.ceil(Math.hypot(dx,dy)/1.18);
+        for(let k=0;k<n;k++){
+          const f=(k+random()*.54)/n;
+          stars.push([(x+dx*f-16+random()*.76-.38)*.112,
+            (16-y-dy*f+random()*.76-.38)*.112,random(),random()]);
+        }
+      }
+    }
+    return stars;
+  });
   function greeting(elapsed){
     if(elapsed<37.4)return;
-    if(!glyphs)glyphs=sampleLetters();
     glyphs.forEach((stars,j)=>{
-      const age=elapsed-38.44-j*.23,x=(j-1.5)*3.45,y=12.2,z=-46;
+      const age=elapsed-38.44-j*.23,x=(j-1.5)*3.88,y=12.35+[0,.76,.61,-.14][j],z=-46;
       for(let k=0;k<24;k++){
         const f=1+age-k*.015;
         if(f>0&&f<1)dot(x*f,2+(y-2)*f,z,palette[2],1-k/24,k?.38:.85);
       }
       if(age<0)return;
-      const expand=1-Math.pow(Math.max(0,1-age/.68),3);
-      dot(x,y,z,palette[2],Math.exp(-age*8),9);
-      for(const [dx,dy,r] of stars){
-        const fall=Math.max(0,elapsed-43-r*.64);
-        const fade=Math.max(0,1-fall/(1.3+r*.05));
-        const glow=(.92+.27*Math.sin(age*9+r*42))*fade;
-        const X=x+dx*expand+fall*(r-.5),Y=y+dy*expand-fall*fall*(1+r);
-        dot(X,Y,z+r*.045,[1,.78,.32],glow,.285);
-        if(r<.23)dot(X,Y,z,palette[0],glow*.34,.64);
-        if(r>.88){
-          const drift=(age*(.5+r)+r*81)%1;
-          dot(X+Math.sin(r*421)*drift*.35,Y-drift*1.05,z,palette[2],glow*(1-drift),.14);
+      dot(x,y,z,hot,Math.exp(-age*8),9);
+      // A broken outer spray overshoots the strokes and rains down.
+      for(let i=0;i<42;i++){
+        const a=i*2.4+j,reach=2.55+.86*Math.sin(i*73);
+        for(let k=0;k<4;k++){
+          const time=age-k*.052;
+          if(time<0||time>3.85)continue;
+          const r=reach*(1-Math.exp(-time*2.7));
+          const power=(1-time/3.85)*(.63+.34*Math.cos(time*13+i))*Math.exp(-k*.54);
+          dot(x+Math.cos(a)*r,y+Math.sin(a)*r-.51*time*time,z+Math.cos(i)*r,
+            i%3?amber:redStar,power,k?.15:.24);
+        }
+      }
+      for(const [dx,dy,r,q] of stars){
+        const fall=Math.max(0,elapsed-42.28-r*1.43);
+        const fade=Math.max(0,1-fall/1.28);
+        const expand=1-Math.exp(-age*(3.8+q*3))+.022*age;
+        const X=x+dx*expand+.09*Math.sin(q*51+age)+fall*(q-.5)*1.65;
+        const Y=y+dy*expand+.12*age-.045*age*age-fall*fall*(1+r);
+        const Z=z+(r-.5)*.73;
+        const glow=(1.12+.54*Math.sin(age*(6+q*8)+r*42))*fade;
+        dot(X,Y,Z,q<.28?amber:q<.54?palette[2]:hot,glow,.218+.098*r);
+        if(r<.32)dot(X,Y,Z,amber,glow*.29,.66);
+        if(age<.87)dot(X-dx*.14,Y-dy*.14,Z,amber,glow*(1-age/.87),.2);
+        if(q>.48){
+          const drift=(age*(.61+r*.38)+r*81)%1;
+          dot(X+Math.sin(r*421)*drift*.32,Y-drift*drift*1.48,Z,amber,fade*(1-drift)*.84,.16);
         }
       }
     });
