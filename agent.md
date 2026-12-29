@@ -117,3 +117,8 @@
 - 运行 `blender -b -t 2 -P scripts/sculpt_street.py` 导出 art-source/street.blend 和 dist/street.js。门窗按旧立面上的开口定位。小卖铺保留柜台碰撞，网吧保留双木门与电脑维修牌。
 - world.js 中 businessRoom 复用主渲染器，室内画面按每秒最多 10 帧更新。game.js 只在有 3D 场景时切换小卖铺和网吧，其他情况保留原图。运行 tests/street.py 检查两间室内及翻牌奖励。
 - 原图独立放在 dist/assets 下。scripts/embed-art.py 生成本地路径清单。scripts/build.py 审计目录和实际 ZIP。10 MiB 是打包工具硬上限，2 MiB 是建议值。不要将 .blend 或预览页加入离线包。
+
+### v50 店内近景
+- scripts/sculpt_street.py 生成老电脑主机、耳机、键盘、橘子和汽水瓶等 Blender 分件。dist/world.js 的 businessRoom 绘制商品包装、玻璃糖罐、秤盘、弧面屏、泡面杯和柜台木纹。门外陈列与室内分开维护。
+- 静止且没有子对象的重复网格按几何和材质合并实例。透明物件、动画和有附件的父对象不合并。货签、售价和机位编号需与游戏逻辑一致。
+- 用 tests/street.py 检查两间店的视角和翻牌奖励，再用 tests/shop_intro.py 检查从拜年到第一次购买。包装字样仅作陈列。
