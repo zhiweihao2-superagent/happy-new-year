@@ -721,29 +721,135 @@ function buildVillage(host) {
   for (let side of [-1, 1]) {
     for (let z of [4, -3, -13, -21, -31])
       house(side * 8, z, (-side * Math.PI) / 2);
-    box(side * 3.8, 1, -6, 4.7, 2, 0.42, white, 0, 0, 0, wallMat);
-    block(side * 3.8, -6, 4.7, 0.42);
-    box(side * 3.8, 2.09, -6, 4.78, 0.19, 0.58, snow, 0, 0, 0, snowMat);
-    box(side * 1.52, 1.54, -6, 0.55, 3.08, 0.75, white, 0, 0, 0, wallMat);
-    box(side * 1.52, 1.52, -5.6, 0.26, 2.55, 0.06, red, 0, 0, 0, woodMat);
-    box(side*1.52,2.96,-5.55,.1,.1,.87,white,0,0,0,woodMat);
-    lantern(side * 1.52, 2.49, -5.21, 0.3, 2.96);
-    box(side * 1.21, 1.37, -6.46, 0.17, 2.74, 1.3, 0xb03a2a, 0, side * 0.19, 0, woodMat);
-    for (let k = 0; k < 5; k++)
-      box(
-        side * 1.52,
-        0.56 + k * 0.36,
-        -5.54,
-        0.12,
-        0.12,
-        0.04,
-        gold,
-        0,
-        0,
-        0.78,
-      );
   }
-  roof(0, 3.24, -6, 4.6, 1.8, 0);
+  // Courtyard gate. Sample uninterrupted masonry from the house atlas at
+  // the same brick scale on both sides, including the narrow pillar returns.
+  (function courtyardGate(){
+    let seed=631;
+    const noise=()=> (seed=seed*16807%2147483647)/2147483647;
+    const panel=new T.PlaneGeometry(),uv=panel.attributes.uv;
+    function bricks(x,y,z,w,h,yaw,tint,flip){
+      for(let i=0;i<4;i++){
+        const u=(i%2)^flip;
+        uv.setXY(i,(3+u*w*66)/480,1-(46+(i>1?h*66:0))/210);
+      }
+      put(panel,x,y,z,w,h,1,tint,0,yaw,0,facadeMats[0]);
+    }
+    // Old red lacquer with long fibres, abrasions and a dark splash zone.
+    const lacquer=canvas(512,(c,n)=>{
+      const g=c.createLinearGradient(0,0,0,n);
+      for(const [y,col] of [[0,"#491e18"],[.14,"#953329"],[.67,"#ad3d2c"],[1,"#522d29"]])g.addColorStop(y,col);
+      c.fillStyle=g;c.fillRect(0,0,n,n);
+      for(let i=0;i<1800;i++){
+        const x=noise()*n,y=noise()*n;
+        c.strokeStyle=i%3?"#210d1117":"#ffb36522";c.lineWidth=noise()*4;
+        c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+noise()*6,y+36,x,y+noise()*128);c.stroke();
+      }
+      for(let i=0;i<1400;i++){
+        c.fillStyle=i%3?"#e6ae6c55":"#35171866";
+        c.fillRect(noise()*n,n*(1-noise()**3),1+noise()*8,noise()*2);
+      }
+    });
+    const paint=new T.MeshLambertMaterial({map:lacquer,vertexColors:true});
+    const iron=0x302827,ring=new T.TorusGeometry(.086,.014,6,24);
+    const ink=canvas(1024,(c,n)=>{
+      c.fillStyle="#b51e14";c.fillRect(0,0,n,n);
+      c.textAlign="center";c.textBaseline="middle";c.font="bold 112px serif";
+      ["年年如意春常在","岁岁平安福满门"].forEach((line,k)=>{
+        const x=k*160;
+        c.strokeStyle="#efa24c";c.lineWidth=3;c.strokeRect(x+7,9,146,1006);
+        c.fillStyle="#ffda83";
+        [...line].forEach((ch,j)=>c.fillText(ch,x+80,(j+.5)*n/line.length));
+      });
+      c.font="bold 84px serif";
+      [..."迎春接福"].forEach((ch,j)=>c.fillText(ch,696+90*j,58));
+    });
+    const scroll=regTint(new T.MeshBasicMaterial({map:ink,vertexColors:true}),.82);
+    function paper(x,y,z,w,h,face,k){
+      const horizontal=k===4;
+      for(let i=0;i<4;i++)uv.setXY(i,(k*160+i%2*(horizontal?384:160))/1024,1-(i>1?(horizontal?.112:1):0));
+      put(panel,x,y,z,w,h,1,white,0,face===1?0:Math.PI,0,scroll);
+    }
+    const timber=(x,y,z,w,h,d)=>box(x,y,z,w,h,d,0xd2a788,0,0,0,woodMat);
+    for(const side of [-1,1]){
+      const px=1.54*side;
+      block(side*3.8,-6,4.7,.42);
+      box(side*3.8,.98,-6,4.7,1.96,.42,0x483633);
+      shade(side*3.8,-6,6.8,1.55);
+      box(px,1.54,-6,.58,3.08,.76,0x47302a);
+      // Vertical end faces around the reveal.
+      for(const sign of [-1,1])for(let j=0;j<2;j++)
+        bricks(px+sign*.292,1.55,-6+(j-.5)*.38,.38,2.34,sign*Math.PI/2,0xb8aaa4,j);
+      for(const face of [-1,1]){
+        const yaw=face===1?0:Math.PI;
+        for(let j=0;j<7;j++){
+          const x=side*(1.83+(j+.5)*.62);
+          bricks(x,1.09,-6+face*.212,.621,1.63,yaw,[0xe5dcd7,0xe9deda,0xece5df][j%3],j%2);
+          for(const [y,h,color] of [[.14,.28,0xbdb8b6],[.303,.046,0xe2d6be]])
+            box(x,y,-6+face*.229,.612,h,.1,color,0,0,0,stoneMat);
+          const r=.17+.16*noise();
+          ball(x,.026,-6+face*.28,.42,r*.5,r,snow,0,0,0,snowMat);
+        }
+        bricks(px,1.56,-6+face*.383,.58,2.38,yaw,0xe7dbcf,0);
+        paper(px,1.55,-6+face*.39,.293,2.15,face,side*face>0?0:1);
+        box(3.89*side,1.87,-6+face*.22,4.35,.09,.038,0x382627);
+        for(let j=0;j<22;j++){
+          const x=side*(1.83+(j+.5)*.2);
+          cyl(x,1.99,-6+face*.154,.092,.38,.092,0x504849,Math.PI/2+face*.18);
+          cyl(x,1.955,-6+face*.34,.061,.02,.061,0x645a56,Math.PI/2);
+          ball(x,2.075,-6+face*.12,.155,.054+noise()*.054,.22,snow,0,0,0,snowMat);
+        }
+        timber(side*1.82,2.891,-6+face*.855,.76,.142,.127);
+        timber(px,2.775,-6+face*.42,.25,.108,.44);
+        lantern(side*2.01,2.44,-6+face*.855,.214,2.82);
+      }
+      box(px,.213,-6,.71,.426,.874,0xc7bdb3,0,0,0,stoneMat);
+      box(px,.434,-6,.756,.088,.92,0xe2cbb8,0,0,0,stoneMat);
+      shade(px,-6,2.3,2.45);
+      // Open leaves fold back towards the street. Keep the centre path clear.
+      block(side*1.54,-6,.58,.76);
+      block(side*1.195,-6.97,.186,1.18);
+      const a=side*.033,cs=Math.cos(a),sn=Math.sin(a);
+      function leaf(u,y,v,w,h,d,tint,mat){
+        box(side*1.218+cs*u+sn*v,y,-6.42-sn*u+cs*v,w,h,d,tint,0,a,0,mat);
+      }
+      leaf(0,1.37,-.55,.075,2.59,1.15,0x391919);
+      for(let j=0;j<6;j++)
+        leaf(0,1.37,-.08-j*.191,.103,.005*noise()+2.57,.185,j%2?white:0xe5cbbb,paint);
+      for(const f of [-1,1]){
+        for(const v of [-.035,-1.085])leaf(f*.061,1.37,v,.056,2.606,.099,0x853127);
+        for(const y of [.33,1.28,2.426]){
+          leaf(f*.064,y,-.554,.064,.15,1.179,0x752921);
+          leaf(f*.101,y,-.29,.015,.072,.561,iron);
+          for(const v of [-.102,-.302,-.506,-1.078]){
+            const u=.113*f;
+            ball(side*1.218+cs*u+sn*v,y,-6.42-sn*u+cs*v,.019,.026,.026,0xb38a52);
+          }
+        }
+        const v=-.925,u=f*.122;
+        leaf(f*.074,1.56,v,.06,.247,.183,iron);
+        put(ring,side*1.218+cs*u+sn*v,1.489,-6.42-sn*u+cs*v,1,1,1,0xc09257,0,a+Math.PI/2);
+        leaf(f*.112,1.574,v,.092,.046,.057,0xa97540);
+      }
+      for(const y of [.33,1.28,2.426])cyl(side*1.24,y,-6.402,.065,.236,.065,iron);
+    }
+    timber(0,2.918,-6,3.9,.385,.74);
+    roof(0,3.24,-6,4.6,1.8,0);
+    for(const face of [-1,1]){
+      timber(0,2.986,-6+face*.833,4.53,.145,.12);
+      box(0,2.726,-6+face*.414,1.61,.392,.1,0x491f1b);
+      paper(0,2.726,-6+face*.468,1.54,.33,face,4);
+      for(let j=-11;j<=11;j++){
+        const x=j*.193;
+        timber(x,2.946,-6+face*.653,.094,.112,.59);
+        cyl(x,3.066,-6+face*.951,.089,.115,.089,0x53484a,Math.PI/2);
+        cyl(x,3.066,-6+face*1.012,.06,.018,.06,0x695953,Math.PI/2);
+        cyl(x,3.066,-6+face*1.024,.027,.017,.027,0x97867b,Math.PI/2);
+        ball(x,3.157,-6+face*.94,.148,.051+noise()*.044,.113,snow,0,0,0,snowMat);
+      }
+    }
+    shade(0,-6,5.3,2.1);
+  })();
   house(0, 9.6, Math.PI);
   // 村街尽头栅栏：立体栅栏，中间留门洞上坡去河边
   for (let sd of [-1, 1])
@@ -978,6 +1084,7 @@ function buildVillage(host) {
     prev = null;
     return f;
   }
+  for(const x of [-2.01,2.01])for(const z of [-6.88,-5.12])lightPool(x,z,1.92,1.86);
   // 每栋房子门前一滩暖光、石阶和门垫
   for (let side of [-1, 1])
     for (let z of [4, -3, -13, -21, -31]) {
