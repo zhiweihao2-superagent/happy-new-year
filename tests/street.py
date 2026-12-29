@@ -1,4 +1,4 @@
-"""Exercise both 3D shops, flip cards by reading the DOM and verify the offline assets."""
+"""Exercise the stall and arcade, flip cards by reading the DOM and verify the offline assets."""
 import shutil, sys
 from playwright.sync_api import sync_playwright
 with sync_playwright() as p:
@@ -18,6 +18,17 @@ with sync_playwright() as p:
         assert ev('veil.classList.contains("inside")&&!veil.style.backgroundImage')
         page.wait_for_timeout(500)
         page.screenshot(path='/tmp/street-'+name+'.png')
+    assert "点灯阵" in page.inner_text("#sheet")
+    for name in ["light","slide"]:
+        page.tap('[data-cmd="retro:'+name+'"]')
+        cells=page.locator(".keys > *")
+        assert cells.count()==(16 if name=="light" else 9)
+        hole=cells.all_text_contents().index("") if name=="slide" else 0
+        i=hole+1 if hole%3!=2 else hole-1
+        page.tap('[data-cmd="cell:'+str(i)+'"]')
+        assert "1 步" in page.inner_text(".retro")
+        page.screenshot(path="/tmp/"+name+"52.png")
+        cmd("lobby")
     page.tap('[data-cmd="pairs"]')
     money=ev('__ny.state().money')
     for game in range(2):

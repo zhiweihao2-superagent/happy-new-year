@@ -614,19 +614,6 @@ function buildVillage(host) {
     mesh.position.set(x,y,z);mesh.scale.setScalar(scale);parent.add(mesh);
     return mesh;
   }
-  function shopfront(x,z,yaw){
-    const shop=new T.Group();
-    shop.rotation.y=yaw;shop.position.set(x,0,z);scene.add(shop);
-    detail(shop,"awning",0,0,0);
-    inscription(shop,"迎 春 小 卖 铺",3.08,.47,0,2.505,.566);
-    inscription(shop,"糖果 · 汽水",.805,.38,-1.042,.668,.781);
-    inscription(shop,"烟 花 爆 竹",.805,.38,0,.668,.781);
-    inscription(shop,"年货 · 零食",.805,.38,1.042,.668,.781);
-    for(const s of [-1,1])detail(shop,s<0?"stock":"tins",s*.965,1.17,.474);
-    detail(shop,"scale",0,1.167,.46,.93);
-    block(x+.43,z,.73,3.25);
-    shade(x+.55,z,1.6,4);
-  }
   function house(x, z, yaw) {
     const s = Math.sin(yaw),
       c = Math.cos(yaw),
@@ -658,7 +645,6 @@ function buildVillage(host) {
       facadeMats[houseCount++ % facadeMats.length],
     );
     detail(scene,"porch",X(0,2.04),0,Z(0,2.04)).rotation.y=yaw;
-    if(x===-8&&z===-21)shopfront(X(0,2.04),Z(0,2.04),yaw);
     for(const side of [-1,1]){
       const win=new T.Sprite(glow.clone());
       win.position.set(X(side*2.07,2.18),1.59,Z(side*2.07,2.18));
@@ -666,7 +652,7 @@ function buildVillage(host) {
       scene.add(win);halos.push(win);
     }
     for (let a of [-1, 1]){
-      const anchor=a*(x===-8&&z===-21?1.87:1.25);
+      const anchor=a*1.25;
       beam(anchor,2.98,2.35,.09,.09,.7,white,woodMat);
       lantern(X(anchor,2.6),2.48,Z(anchor,2.6),.225,2.98);
     }
@@ -942,7 +928,7 @@ function buildVillage(host) {
       box(side * 8.7, 4.65, z - 1.1, 0.52, 1.25, 0.52, white, 0, 0, 0, wallMat);
       box(side * 8.7, 5.32, z - 1.1, 0.62, 0.12, 0.62, snow, 0, 0, 0, snowMat);
     }
-  // 第十轮鞭炮摊（小卖铺对面，老周守摊）：摊面摆 12 种鞭炮实物
+  // 第十轮鞭炮摊（老周守摊）：摊面摆 12 种鞭炮实物
   (function stall() {
     const x = 3.85, z = -19.3;
     block(x + 0.25, z, 1.7, 2.9);
@@ -1375,7 +1361,7 @@ function buildVillage(host) {
     if(tex!=="npc-a2")block(x, z, 0.62, 0.62);
     return npc;
   }
-  person(4.62, -19.3, "npc-a1", 1.74, "鞭炮摊老周",
+  const vendor=person(4.62, -19.3, "npc-a1", 1.74, "鞭炮摊老周",
     ["哎哟，吓我一跳！炮往空地上扔啊。", "这响儿脆！摊上再挑一盒不？",
      "小心我的摊子，炸飞了你得买走。"]);
   person(-2.75, -24.6, "npc-a2", 1.28, "邻居小虎",
@@ -1458,7 +1444,6 @@ function buildVillage(host) {
     { id: "liu", name: "刘奶奶家", x: 5.7, z: -3, kind: "guest", host: "刘奶奶" },
     { id: "first", name: "爷爷奶奶家", x: -5.7, z: -13, kind: "family0" },
     { id: "second", name: "姥姥姥爷家", x: 5.7, z: -13, kind: "family1" },
-    { id: "store", name: "小卖铺", x: -5.7, z: -21, kind: "shop" },
     { id: "li", name: "李叔家", x: 5.7, z: -21, kind: "guest", host: "李叔" },
     { id: "sun", name: "孙爷爷家", x: -5.7, z: -31, kind: "guest", host: "孙爷爷" },
     { id: "zhou", name: "周婶家", x: 5.7, z: -31, kind: "guest", host: "周婶" },
@@ -1473,7 +1458,7 @@ function buildVillage(host) {
       street: [0, 2.15, -6],
       first: [-1.94, 2.36, -13],
       second: [1.94, 2.36, -13],
-      store: [-4.3, 2.9, -21],
+      store: [3.3, 2.9, -19.3],
       square: [0, 1.85, -26],
       home: [0, 2, -6],
       stand: [1, 0.84, -26],
@@ -1506,7 +1491,7 @@ function buildVillage(host) {
       });
     return labelTex[i];
   }
-  // 第八轮：地上/投掷鞭炮与小卖铺、手持同一张商品抠图，十字片给体积
+  // 第八轮：地上/投掷鞭炮与鞭炮摊、手持同一张商品抠图，十字片给体积
   const itemRatio = [0.453, 0.57, 0.747, 0.503, 0.297, 0.701,
     0.563, 0.482, 0.802, 0.763, 0.75, 0.688];
   const itemH = [0.24, 0.58, 0.44, 0.46, 0.6, 0.38,
@@ -1878,42 +1863,6 @@ function buildVillage(host) {
     }
     const enamel=new T.MeshPhongMaterial({color:0xbca379,shininess:42});
     const ceramic=new T.MeshPhongMaterial({color:0xffefd0,shininess:22});
-    function soda(x,y,z,id){
-      const parent=new T.Group();parent.position.set(x,y,z);hall.add(parent);
-      const m=detail(parent,"soda",0,0,0);
-      wrap(parent,id,0,.164,0,.069,.069,.128);
-      if(!stock.has("glass"))stock.set("glass",new T.MeshPhongMaterial({vertexColors:true,shininess:62,specular:0x9db3a6}));
-      m.material=stock.get("glass");
-      return parent;
-    }
-    function shelf(j,k,y){
-      const x=j*1.12+.56,z=-1.268;
-      const id=[[4,2,1,0,9,3],[2,7,6,4,1,5],[6,0,3,7,2,9],[3,4,5,9,7,0]][k][j+3];
-      const count=id<2?6:id<4?4:3;
-      for(let i=0;i<count;i++){
-        const u=x+(i-(count-1)/2)*(.982/count),v=z+.018*Math.sin(j+4*i+k);
-        if(id<2){soda(u,y,v,id);continue;}
-        if(id<4){
-          const h=.314+.05*(i%2);
-          fitted(hall,new T.CylinderGeometry(.109,.109,h,16),enamel,u,y+h/2,v);
-          wrap(hall,id,u,y+h/2,v,.111,.111,h-.046);
-        }else if(id<6){
-          const m=fitted(hall,new T.BoxGeometry(.304,.374,.218),wrapper(id),u,y+.187,v);
-          m.rotation.y=.14*Math.sin(i+j);
-        }else{
-          // Heat-sealed bag with pinched ends and a softly bulging centre.
-          const geo=new T.PlaneGeometry(.325,.413,10,14),a=geo.attributes.position;
-          for(let q=0;q<a.count;q++){
-            const X=a.getX(q),Y=a.getY(q);
-            const bulge=Math.sin(Math.PI*a.getX(q)/.325+Math.PI/2)*Math.pow(Math.max(0,Math.cos(Y*8)),.5);
-            a.setZ(q,.08*bulge+.004*Math.sin(X*157+Y*4));
-            a.setX(q,X*(.94+.05*Math.cos(Y*30)));
-          }
-          geo.computeVertexNormals();
-          fitted(hall,geo,wrapper(id),u,y+.208,v+.04).rotation.z=.076*Math.sin(i*5+j);
-        }
-      }
-    }
     hall.background=new T.Color(cafe?0x112434:0x582912);
     hall.add(new T.HemisphereLight(cafe?0xa4c7df:0xffe6bf,cafe?0x455078:0xc07555,cafe?.239:.79));
     const light=new T.DirectionalLight(cafe?0xffdbae:0xffdfba,cafe?.132:.68);
@@ -2113,77 +2062,6 @@ function buildVillage(host) {
       batchStock();
       return;
     }
-    for(let j=-3;j<=3;j++){
-      timber(j*1.12,1,-1.44,.054,4,.51,0x502414);
-      for(let k=0;k<4;k++){
-        const y=k*.495+.134;
-        timber(j*1.12+.56,y,-1.426,1.12,.065,.6,0x522313);
-        timber(j*1.12+.56,y,-1.11,1.12,.019,.04,0xcf8447);
-        if(j<3)shelf(j,k,y+.033);
-      }
-    }
-    inscription(hall,"迎 春 小 卖 铺",2.27,.395,0,1.97,-.86);
-    for(const side of [-1,1]){
-      const lamp=new T.Mesh(new T.SphereGeometry(.22,18,12),new T.MeshBasicMaterial({color:0xda3425}));
-      lamp.position.set(side*1.28,1.592,-.19);hall.add(lamp);
-      for(let k=-2;k<3;k++){
-        const rim=new T.Mesh(new T.TorusGeometry(Math.sqrt(.22*.22-k*k*.0064),.005,4,20),new T.MeshBasicMaterial({color:0xfc9748}));
-        rim.rotation.x=Math.PI/2;rim.position.set(side*1.28,1.59+k*.08,-.19);hall.add(rim);
-      }
-      timber(side*1.28,1.347,-.19,.115,.06,.118,0xffb43b);
-      timber(side*1.28,1.207,-.19,.026,.224,.026,0xce201a);
-      timber(side*1.28,2.49,-.19,.02,1.42,.02,0xdb9f4a);
-      inscription(hall,"福",.211,.211,side*1.28,1.59,.037);
-    }
-    detail(hall,"scale",-.506,0,.426,1.18);
-    detail(hall,"mandarins",-.506,0,.426,1.18);
-    contact(-.506,.45,1.01,.77);
-    const dial=print("dial",p=>{
-      disc(p,128,128,128,"#fff1c7");
-      for(let j=0;j<100;j++){
-        const a=j*Math.PI/50;
-        p.save();p.translate(128,128);p.rotate(a);p.fillStyle=j%10?"#242128":"#ae2920";
-        p.fillRect(-1.4,-123,2.8,j%5?7:15);p.restore();
-        if(j%10===0)type(p,j/10,128+89*Math.sin(a),128-89*Math.cos(a),24,"#331d15");
-      }
-      type(p,"公斤",128,165,18,"#b52414");disc(p,128,128,8,"#583914");
-      p.strokeStyle="#c62219";p.lineWidth=4;p.beginPath();p.moveTo(128,128);p.lineTo(83,24);p.stroke();
-    });
-    fitted(hall,new T.CircleGeometry(.201,48),dial,-.506,.307,.685);
-    for(const [x,z,h] of [[-1.19,.38,1.37],[-1,.635,1.25],[-1.345,.669,1.2]]){
-      soda(x,0,z,0).scale.setScalar(h);contact(x,z,.34,.325);
-    }
-    // Glass candy jar, with individually twisted wrappers under the metal lid.
-    const glass=new T.MeshPhongMaterial({color:0xd1eff6,transparent:true,opacity:.18,shininess:86,depthWrite:false});
-    const jar=new T.Group();jar.position.set(.134,0,.54);hall.add(jar);
-    const profile=[[0,.02],[.162,.02],[.173,.049],[.173,.362],[.156,.401],[.119,.418],[.119,.45]];
-    fitted(jar,new T.LatheGeometry(profile.map(q=>new T.Vector2(...q)),28),glass,0,0,0);
-    contact(.134,.54,.56,.56);
-    const sweet=new T.SphereGeometry(1,9,6),twist=new T.CylinderGeometry(.023,.005,.035,5);
-    const paper=[0xc81b21,0x258da6,0xe4ab24,0x48a644,0xf8d795].map(color=>new T.MeshPhongMaterial({color,shininess:55}));
-    for(let j=0;j<25;j++){
-      const a=j*2.4,y=.065+.062*Math.floor(j/5);
-      const candy=new T.Group();candy.position.set(.101*Math.sin(a),y,.101*Math.cos(a));candy.rotation.set(0,a,.57*Math.sin(j*3.71));jar.add(candy);
-      fitted(candy,sweet,paper[j%5],0,0,0).scale.set(.048,.035,.031);
-      for(const s of [-1,1])fitted(candy,twist,paper[j%5],s*.054,0,0).rotation.z=-s*Math.PI/2;
-    }
-    const glint=new T.MeshBasicMaterial({color:0xf4fff3,transparent:true,opacity:.6,depthWrite:false});
-    for(const side of [-1,1]){
-      fitted(jar,new T.CylinderGeometry(.174,.174,.29,3,1,true,side*1.12,.06),glint,0,.205,0);
-      fitted(jar,new T.TorusGeometry(.165,.006,5,26),glint,0,side<0?.038:.376,0).rotation.x=Math.PI/2;
-    }
-    const lid=new T.MeshPhongMaterial({color:0xbf2719,shininess:46});
-    fitted(jar,new T.CylinderGeometry(.145,.149,.055,30),lid,0,.453,0);
-    for(const y of [.429,.472])fitted(jar,new T.TorusGeometry(.146,.005,5,28),enamel,0,y,0).rotation.x=Math.PI/2;
-    inscription(jar,"什锦糖",.194,.081,0,.226,.174,"#a32017","#fff5b8");
-    for(const [id,x,z,r,h] of [[2,.985,.37,.188,.482],[3,1.338,.466,.173,.409]]){
-      fitted(hall,new T.CylinderGeometry(r,r,h,26),enamel,x,h/2,z);
-      wrap(hall,id,x,h/2,z,r+.002,r+.002,h-.04);contact(x,z,.59,.59);
-    }
-    const box=MODELS.buildItem(11);box.position.set(.572,0,.677);box.scale.setScalar(.588);box.rotation.y=.17;hall.add(box);contact(.572,.68,.687,.63);
-    for(let i=-9;i<=9;i++)
-      timber(i*.415,-.754,1.16,.028,1.34,.04,0x48251b);
-    batchStock();
   }
   const rooms = [];
   let indoors = -1;
@@ -2194,10 +2072,14 @@ function buildVillage(host) {
     prev = null;
     if (n < 0) return;
     if (rooms[n]) return;
+    if(n===2){
+      rooms[n]={hall:scene,eye:new T.PerspectiveCamera(62,1,.1,110)};
+      return;
+    }
     const hall = new T.Scene(),
       eye = new T.PerspectiveCamera(52, 1, 0.1, 30);
     rooms[n] = { hall, eye };
-    if(n===2||n===3){businessRoom(n,hall);return;}
+    if(n===3){businessRoom(n,hall);return;}
     hall.background = new T.Color(0x903c26);
     hall.add(new T.HemisphereLight(0xfff6e3, 0xe09273, 0.74));
     const light = new T.DirectionalLight(0xffead3, 0.52);
@@ -2427,7 +2309,20 @@ function buildVillage(host) {
     if (indoors < 0 || !rooms[indoors]) return;
     const { hall, eye, head } = rooms[indoors];
     eye.aspect = host.clientWidth / host.clientHeight;
-    if(indoors===2||indoors===3){
+    if(indoors===2){
+      const r=rooms[2];
+      if(r.frame!=null&&time-r.frame<.5&&r.aspect===eye.aspect)return;
+      r.frame=time;r.aspect=eye.aspect;
+      eye.position.set(3.2-Math.min(7.6,Math.max(3.8,2.65/eye.aspect)),1.55,-19.3);
+      eye.lookAt(4,1.48,-19.3);
+      eye.setViewOffset(host.clientWidth,host.clientHeight,0,host.clientHeight*.283,host.clientWidth,host.clientHeight);
+      const visible=vendor.g.visible;
+      vendor.g.visible=true;
+      renderer.render(scene,eye);
+      vendor.g.visible=visible;
+      return;
+    }
+    if(indoors===3){
       const r=rooms[indoors];
       if(r.frame!=null&&time-r.frame<.1&&r.aspect===eye.aspect)return;
       r.frame=time;r.aspect=eye.aspect;
