@@ -190,6 +190,12 @@ function buildVillage(host) {
       c.fillRect(rand() * n, rand() * n, 2.5, 2);
     }
   });
+  // Soot under the eaves and damp mortar at the foot of the wall.
+  const masonry=wallMap.image.getContext("2d");
+  const wash=masonry.createLinearGradient(0,0,0,512);
+  for(const [stop,color] of [[0,"#1c1114a6"],[.19,"#31202700"],[.69,"#22243800"],[1,"#232131a8"]])
+    wash.addColorStop(stop,color);
+  masonry.fillStyle=wash;masonry.fillRect(0,0,512,512);
   wallMap.wrapS = wallMap.wrapT = T.RepeatWrapping;
   wallMap.repeat.set(2, 1);
   // 生图景物贴图（雪地路面 / 冰河），镜像平铺防接缝
@@ -201,6 +207,59 @@ function buildVillage(host) {
       "#include <project_vertex>\n surfacePos=(modelMatrix*vec4(transformed,1.)).xyz;");
     shader.fragmentShader="uniform vec3 burstColor,burstOrigin; varying vec3 surfacePos;\n"+shader.fragmentShader.replace("#include <fog_fragment>",
       "vec3 delta=surfacePos-burstOrigin; gl_FragColor.rgb+=burstColor*(.18+gl_FragColor.rgb)/(1.+.064*dot(delta,delta));\n#include <fog_fragment>");
+  }
+  // Frozen inclusions below the skating scratches. Use a separate seed so
+  // decorative detail never changes the layout of the village.
+  const frost=canvas(512,(c,n)=>{
+    let seed=6107;
+    const sample=()=> (seed=seed*16807%2147483647)/2147483647;
+    c.fillStyle="#000";c.fillRect(0,0,n,n);
+    for(let i=0;i<52;i++){
+      const x=sample()*n,y=sample()*n;
+      for(let j=0;j<9;j++){
+        c.beginPath();c.arc(x+sample()*24,y+sample()*14,.45+sample()**4*3,0,6.284);
+        c.strokeStyle="#ffffff80";c.stroke();c.fillStyle="#fff3";c.fill();
+      }
+    }
+    function fissure(x,y,a,count){
+      for(let k=0;k<count;k++){
+        c.beginPath();c.moveTo(x,y);a+=sample()*.85-.425;
+        x+=Math.cos(a)*11;y+=Math.sin(a)*11;c.lineTo(x,y);
+        c.lineWidth=.3+1.4*(1-k/count);c.strokeStyle="#fff9";c.stroke();
+        if(count>9&&k%6===2)fissure(x,y,a+(sample()>.5?1:-1),6);
+      }
+    }
+    for(let j=0;j<6;j++)fissure(sample()*n,sample()*n,j,24);
+  });
+  frost.wrapS=frost.wrapT=T.MirroredRepeatWrapping;
+  function winterSurface(mat,ice){
+    mat.customProgramCacheKey=()=>ice?"ice60":"road60";
+    mat.onBeforeCompile=shader=>{
+      reflectBurst(shader);
+      shader.uniforms.detailMap={value:ice?frost:snowMap};
+      const finish=ice?`
+        float bubbles=texture2D(detailMap,p*.129).r;
+        float sky=pow(1.-clamp(eyeDir.y,0.,1.),3.);
+        float streak=texture2D(map,p*vec2(.23,.54)).r;
+        gl_FragColor.rgb=mix(gl_FragColor.rgb*vec3(.78,.91,1.),vec3(.62,.77,.96),sky*streak*.65);
+        gl_FragColor.rgb+=vec3(.64,.82,.98)*bubbles*.47;
+      `:`
+        float grain=texture2D(detailMap,p*.51).r;
+        float offset=p.x-.22*sin(p.y*.46)-.075*sin(p.y*1.05);
+        float d=abs(abs(offset)-.64)+.14*(grain-.8);
+        float lane=smoothstep(-36.,-30.,p.y)*(1.-smoothstep(1.,5.,p.y));
+        float tread=.85+.15*sin(48.*p.y+14.*d);
+        float rut=(1.-smoothstep(.045,.127,d))*tread*lane;
+        gl_FragColor.rgb*=1.+(grain-.81)*.37;
+        gl_FragColor.rgb=mix(gl_FragColor.rgb,gl_FragColor.rgb*vec3(.67,.61,.58),rut);
+        gl_FragColor.rgb+=.045*lane*(1.-smoothstep(.0,.04,abs(d-.138)));
+        float door=abs(abs(p.x)-5.45);
+        float dz=min(min(abs(p.y+13.),abs(p.y+21.)),min(abs(p.y+31.),min(abs(p.y-4.),abs(p.y+3.))));
+        gl_FragColor.rgb+=vec3(.23,.101,.027)*exp(-.62*door*door-.41*dz*dz);
+      `;
+      shader.fragmentShader="uniform sampler2D detailMap;\n"+shader.fragmentShader.replace("#include <fog_fragment>",
+        "vec2 p=surfacePos.xz;vec3 eyeDir=normalize(cameraPosition-surfacePos);"+finish+"\n#include <fog_fragment>");
+    };
   }
   function regTint(mat, night) {
     if(mat.isMeshBasicMaterial&&!mat.transparent)mat.onBeforeCompile=reflectBurst;
@@ -244,6 +303,7 @@ function buildVillage(host) {
     roofMat = new T.MeshLambertMaterial({ map: roofMap, vertexColors: true }),
     wallMat = new T.MeshLambertMaterial({ map: wallMap, vertexColors: true }),
     fu = new T.MeshBasicMaterial({ map: sign("福"), vertexColors: true });
+  winterSurface(ground,false);
   // 写实建筑立面：生图砖房正立面贴到每栋房子临街面，各户色调微差
   const facadeTex = new T.TextureLoader().load(window.REAL_ASSETS.facade, () => {
     facadeMats.forEach((mt) => (mt.needsUpdate = true));
@@ -1290,6 +1350,7 @@ function buildVillage(host) {
       const ice = new T.Mesh(new T.PlaneGeometry(39.4, 23.1),
         regTint(new T.MeshBasicMaterial({
           map: realTex("river", 10, 6), side: T.DoubleSide }), 0.95));
+      winterSurface(ice.material,true);
       ice.rotation.x = -Math.PI / 2;
       ice.position.set(26.3, .32, -52.45);
       scene.add(ice);
@@ -2000,6 +2061,14 @@ function buildVillage(host) {
         inscription(desk,"0"+(i+4),.133,.069,-.212,.205,.295,"#b82714","#fff4ce");
         const keys=print("keys",p=>{
           p.clearRect(0,0,256,256);
+          // Nicotine yellowing around the keys, polished finger pads on common keys.
+          for(let r=0;r<5;r++)for(let j=0;j<15;j++){
+            if(r===4&&j>=3&&j<=9)continue;
+            p.fillStyle="#b77a3140";p.fillRect(j*17+1,r*51+3,15,44);
+            if([18,32,33,34,48].includes(r*15+j)){
+              p.fillStyle="#fff8df69";p.beginPath();p.ellipse(j*17+8,r*51+24,6,16,0,0,6.29);p.fill();
+            }
+          }
           ["ESC 1 2 3 4 5 6 7 8 9 0 - + ← *","TAB Q W E R T Y U I O P [ ] 7 8","A S D F G H J K L : ' ↵ 4 5 6","Z X C V B N M , . / ↑ 1 2 3 .","C A / _ _ _ _ _ _ _ ← ↓ → 0 ."].forEach((row,r)=>{
             row.split(" ").forEach((k,j)=>{if(k!=="_")type(p,k,j*17+9,r*51+25,k.length>1?7:12,"#26272d");});
           });
@@ -2150,7 +2219,11 @@ function buildVillage(host) {
         mist.add(puff);
       }
       const screenLight=hall.getObjectByName("screen04").material;
+      const sweep=fitted(hall,new T.PlaneGeometry(.84,.072),
+        new T.MeshBasicMaterial({color:0xb9e5ff,transparent:true,opacity:.036,
+          depthWrite:false,blending:T.AdditiveBlending}),-.22,.634,.365);
       rooms[n].tick=t=>{
+        sweep.position.y=.923-(t*.193%1)*.578;
         const strength=.94+.048*Math.sin(t*2.77)+.012*Math.sin(t*5);
         glow.intensity=1.06*strength;
         screenLight.color.setRGB(.89*strength,strength,strength);

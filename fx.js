@@ -159,6 +159,15 @@ function festivalFX(canvas) {
     if (opts.haze !== false) hazeW(o, big ? 2 : 1);
     if (o[1] < 2.4 && opts.paper !== false) {
       if (opts.haze !== false) hazeW(o, 2);
+      const height=o[1]-api.floor(o[0],o[2]);
+      if(height<.32 && opts.haze!==false && !api.onIce?.(o[0],o[2])){
+        const count=emit(9);
+        for(let j=0;j<count&&wpuffs.length<48;j++){
+          const a=j*6.283/count+R()*.3,speed=.75+R()*1.5;
+          wpuffs.push({x:o[0],y:o[1]+.04,z:o[2],life:1,powder:true,
+            dx:Math.cos(a)*speed,dz:Math.sin(a)*speed,r:.09+R()*.19});
+        }
+      }
       for (let j = 0; j < emit(5) && wpaper.length < 36; j++)
         wpaper.push({ x: o[0], y: o[1], z: o[2],
           vx: R() * 3.4 - 1.7, vy: 1 + R() * 2.6, vz: R() * 3.4 - 1.7,
@@ -803,7 +812,11 @@ function festivalFX(canvas) {
       p.vx *= Math.exp(-1.8 * dt); p.vz *= Math.exp(-1.8 * dt);
       p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
       if (p.y < p.floor) { p.y = p.floor; p.vy *= -0.26; p.vx *= 0.68; p.vz *= 0.68; }
-      else p.angle += dt * 9;
+      else {
+        p.angle+=dt*(7+3*Math.sin(p.age*8+p.x));
+        p.x+=dt*.21*Math.sin(p.angle);
+        p.z+=dt*.16*Math.cos(p.angle);
+      }
       let q = proj(p.x, p.y, p.z);
       if (!q || !q.visible) continue;
       c.save(); c.translate(q.x, q.y); c.rotate(p.angle);
@@ -815,9 +828,18 @@ function festivalFX(canvas) {
     }
     for (let i = wpuffs.length - 1; i >= 0; i--) {
       let p = wpuffs[i];
+      if(p.powder){
+        p.life-=dt*1.85;
+        if(p.life<=0){wpuffs.splice(i,1);continue;}
+        p.x+=p.dx*dt*p.life;p.z+=p.dz*dt*p.life;
+        p.y+=dt*(p.life-.5)*1.42;
+        const spot=proj(p.x,p.y,p.z);
+        if(spot?.visible)glow(spot.x,spot.y,Math.min(w*.28,p.r*spot.s*(1.6-p.life)),"#daeaff",p.life*.78);
+        continue;
+      }
       p.life -= dt * 0.59;
       p.y += dt * 0.35;
-      p.x += p.dx * dt;
+      p.x += (p.dx+.32*(1-p.life)) * dt;
       let q = proj(p.x, p.y, p.z);
       if(q && q.visible){
         const radius=Math.min(w,p.r*(1.8-p.life)*q.s);
