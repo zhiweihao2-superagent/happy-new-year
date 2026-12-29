@@ -918,3 +918,24 @@ nav button{min-height:44px}
 #game #sheet .keys .on{background:#463120;color:#ffe976;text-shadow:0 0 9px orange}
 #game #sheet .keys .off{background:#273338;color:#647777}
 #game #sheet .keys button:active{border-style:inset}
+#game #veil.inside #sheet:has(.frost){max-height:94%;padding:9px}
+.desk,.frost{font:14px/1.4 monospace;color:#101d29;border:3px outset #ddd;background:#c8c8be;text-align:left}
+.pcTitle{padding:5px 8px;background:linear-gradient(90deg,#132570,#3579a1);color:white;font-weight:bold}
+.desk footer,.frost footer{border-top:2px solid white;padding:5px;font-size:12px}
+.launch{background:linear-gradient(135deg,#075865,#16898a);display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:7px}
+#game #sheet .launch button{background:none;margin:0;padding:7px 0;border:none;box-shadow:none;color:white;font:14px monospace;text-shadow:1px 1px #002638}
+.launch i{display:inline-block;margin-right:6px;font:bold 20px monospace;color:#ffe792;vertical-align:middle}
+.launch button:last-child i{background:#ad2820;padding:2px}
+.frost time,.frost footer button{float:right}
+.frost .strip,.drift{display:grid;grid-template-columns:repeat(3,1fr);margin:5px}
+.drift{grid-template-columns:repeat(var(--n),1fr);max-width:min(100%,41vh,350px);margin:auto;border:3px inset #ddd;background:#94afbc}
+#game #sheet .frost button{padding:5px 0;margin:0;background:#cecec6;box-shadow:none;text-shadow:none;font:bold 14px monospace;border:2px outset #eee;border-radius:0;color:#132540;width:100%;min-height:0}
+#game #sheet .frost .down,#game #sheet .frost button:active{border-style:inset;background:#aec6cc}
+#game #sheet .frost footer button{width:23%;margin:-3px 0;padding:2px}
+#game #sheet .drift button{aspect-ratio:1;padding:0;font-size:17px;background:#b4c8d1}
+#game #sheet .drift .snow{border:1px solid #b9cfd6;background:#edf5ef;color:#234897}
+#game #sheet .drift .v2{color:#087352}
+#game #sheet .drift :is(.v3,.v4,.v5,.v6,.v7,.v8,.mark,.bomb){color:#a12225}
+#game #sheet .drift .hit{background:#ef6443}
+#game #sheet .drift .route{background:#f6d574}
+.frost .status{background:#123536;color:#beffdc;margin:5px;padding:5px;font-size:13px;min-height:37px}
