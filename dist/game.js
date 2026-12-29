@@ -290,6 +290,8 @@
   }
   function open(title, body, artwork, bg) {
     resetMove();
+    // Room 3 belongs exclusively to explicit café screens.
+    if(artwork===3&&!bg)artwork=undefined;
     if(bg==="shop"||(world&&bg==="in-cafe"))bg=null;
     const roomId = !bg && artwork <= 3 ? artwork : -1;
     const veil = $("veil");
@@ -441,7 +443,6 @@
           })
           .join("") +
         "</div>" + make("close", "接着放鞭炮", "red"),
-      3,
     );
   }
   const options={ambience:1,quality:1,sense:1,steady:false,left:false,quiet:true};
@@ -507,10 +508,14 @@
       fx.play("woof",.19,.06,365,129,pan);fx.play("woof",.15,.051,0,0,pan);
     }
   }
+  function earningLink(){
+    const left=outing.remaining();
+    return make("ny:jobs","赚钱任务　"+(left?"还可赚 "+left+" 元":"固定奖励已领完")+" ›","red");
+  }
   function pauseMenu() {
     open(
       "村里菜单",
-      '<div class="quickMenu">'+
+      earningLink()+'<div class="quickMenu">'+
         make("ny:home",icon("book")+"年味手册")+
         make("stamps",icon("sky")+"年味簿 "+stampCount()+"/"+stampDefs.length)+
         make("bag",icon("bag")+"我的背包")+
@@ -519,7 +524,6 @@
       make("preferences","操作与画面设置","choice")+
       (s.followUnlocked ? small("烟花秀已解锁") : make("follow","关注解锁烟花","mini"))+
       make("close","继续玩","red"),
-      3,
     );
   }
   const fallback = {
@@ -658,7 +662,7 @@
       outing.record(2);save();refresh();
     }
     open("四对集齐！",note("用了 "+g.moves+" 轮。"+(reward?"老板送你 2 元压岁钱！":"今天已领过奖，明天再来。"))+
-      make("pairs","再来一局","red")+make("lobby","回网吧"),3,"in-cafe");
+      make("ny:jobs","看看还有哪些任务","red")+make("pairs","再来一局")+make("lobby","回网吧"),3,"in-cafe");
   }
   let arcade=null;
   function nearCell(a,b,n){
@@ -844,12 +848,12 @@
         make("cafeGo", "去黑网吧") +
         make("river", "去河边滑冰") +
         make("close", "先玩着", "mini"),
-      3,
     );
   }
   function map() {
     open(
       "村里地图",
+      earningLink()+
       make("home", "自家院子") +
         make("street", "老街 · 出门逛逛") +
         make("ny:home","年味手册 · 一起过年") +
@@ -862,8 +866,16 @@
             ? "拖动摇杆走路，滑动画面转身。电脑也可用 WASD 和方向键。"
             : "插画模式 · 点击地点切换场景",
         ),
-      3,
     );
+  }
+  function visitHint(h){
+    const i=hosts[h].fam;
+    if(i!=null&&s.visits[i]<0)return "有红包待拆";
+    if(outing.angry(h))return "先去道歉";
+    if(visitReward(h)<.5||s.kicked[h]===s.day)return "今天先去别家";
+    const cd=greetCooldown(h);
+    if(cd>0)return cd+" 秒后再拜";
+    return "今天已拜 "+visitsOf(h)+" 次 · "+(i!=null&&!s.visits[i]?"至少 ":"预计 ")+fmt(visitReward(h))+" 元";
   }
   function visits() {
     greetedThisVisit = false; currentHost = null;
@@ -873,12 +885,10 @@
         Object.keys(hosts)
           .map((h) =>
             make("host:" + h,
-              h + "家　♥" + favorOf(h) + "　今天已拜 " + visitsOf(h) +
-              " 次" + (s.kicked[h] === s.day ? "（被赶过）" : "")))
+              h + "家　♥" + favorOf(h) + small(visitHint(h))))
           .join("") +
         make("street", "逛逛村街", "mini") +
         make("bill", "回家吃饺子", "red"),
-      3,
     );
   }
   function family(i) {
@@ -922,7 +932,7 @@
   function bill() {
     open(
       "今日收获",
-      note("拜年压岁钱　＋" + fmt(s.earned) + " 元") +
+      earningLink()+note("今日收入　＋" + fmt(s.earned) + " 元") +
         note("今日花销　−" + s.spent + " 元") +
         note("闯祸扣款　−" + s.fine + " 元") +
         note("燃放 " + s.fired + " 次　·　还剩 " + fmt(s.money) + " 元") +
