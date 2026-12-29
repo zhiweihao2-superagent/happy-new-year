@@ -2842,7 +2842,7 @@
       started && (!blocked || burning) && $("veil").hidden && world && world.nearDoor
         ? world.nearDoor()
         : null;
-    doorBtn.hidden = !currentDoor || (world && (currentDoor.x-world.pos.x)*Math.sin(world.pos.yaw)+(currentDoor.z-world.pos.z)*Math.cos(world.pos.yaw)>0);
+    doorBtn.hidden = !currentDoor || (!$("nyGuide").hidden && !lesson) || (world && !world.atDoor(currentDoor) && (currentDoor.x-world.pos.x)*Math.sin(world.pos.yaw)+(currentDoor.z-world.pos.z)*Math.cos(world.pos.yaw)>0);
     if (currentDoor) {
       doorBtn.textContent = currentDoor.kind === "stall"
         ? "逛鞭炮摊 · 老周"

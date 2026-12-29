@@ -1400,11 +1400,8 @@ function buildVillage(host) {
     for(const z of [-43.8,-48.3]){
       postLamp(6.1,2.56,z,.25,-1);
     }
-    // 冰面自然雪痕/冰裂细纹（无红黄线）
-    for (let i = 0; i < 60; i++)
-      box(7 + rand() * 36, .328, -63 + rand() * 21,
-        0.8 + rand() * 2.6, 0.008, 0.03 + rand() * 0.05,
-        i % 3 ? 0xe8f0fa : 0x9db4d4, 0, rand() * 3, 0, lit);
+    // 冰面只保留材质内的细纹。跳过旧白条的随机序列，保持岸边布景位置。
+    for(let i=0;i<60*5;i++)rand();
     for (let i = 0; i < 26; i++) // 平台脚印（静态雪痕）
       ball(-1.5 + Math.sin(i * 0.4) * 1.6 + (i % 2 ? 0.18 : -0.18), 1.205,
         -41.2 - i * 0.42, 0.09, 0.006, 0.17, 0x8fa2c4, 0, i % 2 ? 0.15 : -0.15);
@@ -1616,7 +1613,7 @@ function buildVillage(host) {
     { id: "li", name: "李叔家", x: 5.7, z: -21, kind: "guest", host: "李叔" },
     { id: "sun", name: "孙爷爷家", x: -5.7, z: -31, kind: "guest", host: "孙爷爷" },
     { id: "zhou", name: "周婶家", x: 5.7, z: -31, kind: "guest", host: "周婶" },
-    { id: "cafe", name: "黑网吧", x: 4.32, z: -26, kind: "cafe" },
+    { id: "cafe", name: "黑网吧", x: 5.82, z: -26, kind: "cafe" },
     { id: "stall", name: "鞭炮摊", x: 2.55, z: -19.3, kind: "stall" },
   ];
   const pos = { x: 0, z: 5.8, yaw: 0, pitch: -0.045 },
@@ -2794,11 +2791,22 @@ function buildVillage(host) {
     clearAim,
     flyItem,
     clearFlying,
+    // Measure across the doorway as well as towards it. At the jamb the
+    // vector to the centre points sideways even when looking into the room.
+    atDoor(d) {
+      if(!d||d.kind==="stall")return false;
+      const own=d.kind==="own",side=Math.sign(d.x);
+      const depth=own?d.z-pos.z:(d.x-pos.x)*side;
+      const across=own?pos.x:pos.z-d.z;
+      const facing=own?-Math.cos(pos.yaw):-side*Math.sin(pos.yaw);
+      return depth>=0&&depth<=1.55&&Math.abs(across)<=(d.kind==="cafe"?1.28:1.04)&&facing>.24;
+    },
     nearDoor() {
-      let best = null, bd = 2.45;
+      let best = null, bd = Infinity;
       for (const d of doors) {
         const dist = Math.hypot(pos.x - d.x, pos.z - d.z);
-        if (dist < bd) { bd = dist; best = d; }
+        // Keep the original approach distance from the cafe shortcut.
+        if (dist < (d.kind==="cafe"?3.95:2.45) && dist < bd) { bd = dist; best = d; }
       }
       return best;
     },

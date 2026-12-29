@@ -21,17 +21,18 @@ function villageInteractions(w,s,v){
     let winner=null,best=Infinity;
     function offer(x,z,limit,kind,id){
       const d=distance(x,z),dot=((p.x-x)*Math.sin(p.yaw)+(p.z-z)*Math.cos(p.yaw))/(d||1);
-      if(d>limit||dot<.58&&d>1.1)return;
+      if(d>limit||dot<.58&&(d>1.1||kind==="door"))return;
       const score=d*(1+5*(1-dot));
       if(score<best){best=score;winner={kind,id,d};}
     }
+    const door=w.nearDoor();
+    if(w.atDoor(door))return {kind:"door",id:door,d:distance(door.x,door.z)};
     if(near>=0&&near===focus)return {kind:"spot",id:near};
     outingSpots.forEach(([,x,z],i)=>offer(x,z,3.25,"spot",i));
     w.village.people.forEach((n,i)=>{
       if(i!==1||!v.friend)offer(n.x,n.z,3.5,"person",i);
     });
-    const door=w.nearDoor();
-    if(door)offer(door.x,door.z,2.45,"door",door);
+    if(door)offer(door.x,door.z,Infinity,"door",door);
     for(const key of ["brick","wood","stand"]){
       const a=w.spot(key);if(a)offer(a[0],a[2],2.75,"station",key);
     }
