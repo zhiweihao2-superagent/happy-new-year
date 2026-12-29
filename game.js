@@ -56,7 +56,7 @@
     ["砖台稳稳的", "把烟花放在砖台上燃放"],
     ["给爷爷奶奶拜年", "拆开爷爷奶奶的红包"],
     ["给姥姥姥爷拜年", "拆开姥姥姥爷的红包"],
-    ["小卖铺挑货", "在小卖铺买一盒鞭炮"],
+    ["鞭炮摊挑货", "在鞭炮摊买一盒鞭炮"],
     ["祝福写上天", "燃放鸿运满天"],
     ["加特林连发", "用加特林烟花开火"],
     ["柴垛惊魂", "加特林火星碰到柴火垛"],
@@ -74,7 +74,7 @@
     home: "回小院",
     first: "爷爷奶奶家",
     second: "姥姥姥爷家",
-    store: "小卖铺",
+    store: "鞭炮摊",
     square: "去村口",
     stand: "砖台",
     river: "去河边",
@@ -272,7 +272,7 @@
           " · 再拜压岁钱约 " + fmt(visitReward(h)) + " 元")) +
         (kickedToday || cd !== 0 ? "" :
           make("greetHost:" + h, "拜年 · 祝您新年好", "red")) +
-        (cd!==0&&s.money>=1 ? make("shop","去小卖铺买鞭炮","red") : "") +
+        (cd!==0&&s.money>=1 ? make("shop","去鞭炮摊买鞭炮","red") : "") +
         make("chatHost:" + h, "聊聊小时候（好感+）") +
         make("close", "出门", "mini"),
       3,
@@ -290,7 +290,7 @@
   }
   function open(title, body, artwork, bg) {
     resetMove();
-    if(world&&(bg==="shop"||bg==="in-cafe"))bg=null;
+    if(bg==="shop"||(world&&bg==="in-cafe"))bg=null;
     const roomId = !bg && artwork <= 3 ? artwork : -1;
     const veil = $("veil");
     veil.classList.toggle("inside", (!!world && roomId >= 0) || !!bg);
@@ -314,6 +314,7 @@
     $("sheet").scrollTop = 0;
   }
   function close() {
+    arcade=null;
     pairs=null;
     greetedThisVisit = false; currentHost = null;
     resetMove();
@@ -364,7 +365,7 @@
     $("buyBtn").hidden = true; // 第十轮底部减负：买鞭炮走说话/背包/鞭炮摊
     $("bagBtn").hidden = busy || sheetOpen;
     $("bagBtn").innerHTML = icon("bag")+"背包 · 买炮";
-    $("bagBtn").setAttribute("aria-label","背包和小卖铺，当前"+names[s.sel]);
+    $("bagBtn").setAttribute("aria-label","背包和鞭炮摊，当前"+names[s.sel]);
     $("talk").innerHTML=icon("chat")+"说话";
     $("pause").hidden = busy;
     $("tags").hidden = busy || gun;
@@ -386,11 +387,11 @@
               : scene === "home"
                 ? "摇杆移动，拖动看四周"
                 : details[s.sel])
-        : "手上没鞭炮啦，点「背包 · 买炮」去小卖铺";
+        : "手上没鞭炮啦，点「背包 · 买炮」去鞭炮摊";
     $("nav").innerHTML = [
       ["home", "院子"],
       ["visit", "拜年"],
-      ["shop", "小卖铺"],
+      ["shop", "鞭炮摊"],
       ["sky", "村口"],
       ["bag", "背包"],
     ]
@@ -583,17 +584,16 @@
   }
   let currentDoor = null,
     speechUntil = 0;
-  // 第十轮：地上鞭炮队列（摆一排挨个点火）+ 商店上下文（小卖铺/鞭炮摊）
+  // 第十轮：地上鞭炮队列（摆一排挨个点火）+ 商店上下文（鞭炮摊）
   let floorItems = [], floorSeq = 0, targetedId = null,
-    burnQueue = [], burnActive = false, shopKind = "shop";
+    burnQueue = [], burnActive = false, shopKind = "stall";
   function enterHouse(d) {
     if (!d || blocked) return;
     greetedThisVisit = false; currentHost = d.host || null;
     fx.play("", 0.22, 0.08, 300, 520);
     if (d.kind === "family0") return family(0);
     if (d.kind === "family1") return family(1);
-    if (d.kind === "shop") return grid(true, "shop");
-    if (d.kind === "stall") return grid(true, "stall");
+    if (d.kind === "stall") return grid(true);
     if (d.kind === "cafe") return cafeSheet();
     if (d.kind === "own")
       return open(
@@ -660,12 +660,63 @@
     open("四对集齐！",note("用了 "+g.moves+" 轮。"+(reward?"老板送你 2 元压岁钱！":"今天已领过奖，明天再来。"))+
       make("pairs","再来一局","red")+make("lobby","回网吧"),3,"in-cafe");
   }
+  let arcade=null;
+  function nearCell(a,b,n){
+    return Math.abs(a%n-b%n)+Math.abs(Math.floor(a/n)-Math.floor(b/n))===1;
+  }
+  function moveCell(g,i){
+    const b=g.board;
+    if(g.light){
+      for(let k=0;k<16;k++)if(k===i||nearCell(i,k,4))b[k]^=1;
+    }else{
+      const hole=b.indexOf(0);
+      if(!nearCell(i,hole,3))return false;
+      [b[i],b[hole]]=[0,b[i]];
+    }
+    return true;
+  }
+  function solved(g){
+    return g.board.every((v,i)=>v===(g.light?1:(i+1)%9));
+  }
+  function startRetro(type){
+    const light=type==="light";
+    // 从完成状态反向走合法步，保证每局有解。
+    do{
+      arcade={light,type,moves:0,board:light?Array(16).fill(1):[1,2,3,4,5,6,7,8,0]};
+      let last=-1;
+      for(let step=0;step<(light?4:12);step++){
+        const hole=arcade.board.indexOf(0);
+        const options=arcade.board.map((_,i)=>i).filter(i=>i!==last&&(light||nearCell(i,hole,3)));
+        const i=options[Math.floor(Math.random()*options.length)];
+        moveCell(arcade,i);
+        last=light?i:hole;
+      }
+    }while(solved(arcade));
+    drawRetro();
+  }
+  function playRetro(i){
+    if(!arcade||solved(arcade)||!Number.isInteger(i)||i<0||i>=arcade.board.length)return;
+    if(moveCell(arcade,i)){arcade.moves++;drawRetro();}
+  }
+  function drawRetro(){
+    const g=arcade, win=solved(g);
+    const board=g.board.map((v,i)=>g.light
+      ?make("cell:"+i,v?"●":"○",v?"on":"off")
+      :v?make("cell:"+i,v,"num"):"<span></span>").join("");
+    const tip=g.light?"点一下切换自己和上下左右的灯，全部点亮。":"点空格旁的数字，按 1 至 8 排好，右下留空。";
+    open(g.light?"点灯阵":"数字华容道",
+      '<div class="retro"><b>04 号机　单机游戏　'+g.moves+' 步</b>'+
+      '<div class="monitor">'+(win?"恭喜过关！":tip)+'</div>'+
+      '<div class="keys '+(g.light?"four":"")+'">'+board+'</div></div>'+
+      make("retro:"+g.type,win?"再来一局":"换一局","mini")+make("lobby","回网吧","mini"),3,"in-cafe");
+  }
   function cafeSheet(line) {
     open(
       "黑网吧",
       note(line || "「开机不？一小时两块，包宿十块，天亮再走。」") +
         small("昏暗屋里大头显示器排排坐，烟雾缭绕 · 压岁钱还剩 " +
           fmt(s.money) + " 元") +
+        '<div class="pcMenu">'+make("retro:light","点灯阵")+make("retro:slide","数字华容道")+'</div>'+
         make("pairs","免费翻翻乐 · "+(s.pairsDay===s.day?"今日已领奖":"配齐四对得 2 元"),"red") +
         make("cafe:1", "开 1 小时 · 2 元") +
         make("cafe:3", "开 3 小时 · 5 元") +
@@ -694,7 +745,6 @@
         (door ? make("enter", "推门进屋", "red") : "") +
         make("ny:home","年味手册 · 一起过年") +
         make("visit", "串门拜年") +
-        make("shop", "去小卖铺") +
         make("stallGo", "去鞭炮摊挑炮") +
         make("bag", "翻翻背包") +
         make("home", "回自家院子") +
@@ -713,7 +763,7 @@
         make("street", "老街 · 出门逛逛") +
         make("ny:home","年味手册 · 一起过年") +
         make("visit", "串门拜年") +
-        make("shop", "小卖铺") +
+        make("shop", "鞭炮摊") +
         make("sky", "村口放烟花") +
         make("bill", "今日收获") +
         small(
@@ -790,9 +840,7 @@
         make("close", "继续玩", "mini"),
     );
   }
-  function grid(shop, kind) {
-    if (shop) shopKind = kind || "shop";
-    const stallShop = shop && shopKind === "stall";
+  function grid(shop) {
     let list = "";
     names.forEach((n, i) => {
       if (shop || quantity(i))
@@ -803,23 +851,19 @@
         );
     });
     open(
-      stallShop ? "鞭炮摊 · 老周" : shop ? "小卖铺 · 买鞭炮" : "我的背包",
+      shop ? "鞭炮摊 · 老周" : "我的背包",
       small(
-        stallShop
-          ? "「随便挑，摊上十二样都有，价钱跟小卖铺一样。」压岁钱还剩 " +
-            s.money + " 元"
-          : shop
-          ? "压岁钱还剩 " + s.money + " 元 · 点商品看详情"
+        shop ? "「十二样都有，慢慢挑！」压岁钱还剩 " + s.money + " 元"
           : "点选一件，直接拿在手里",
       ) +
-        (!shop ? make("shop","去小卖铺买鞭炮","red")
+        (!shop ? make("shop","去鞭炮摊买鞭炮","red")
           : s.money<prices[0] ? make("visit","去拜年领压岁钱","red") : "")+
-        (list ? '<div class="grid">' + list + "</div>" : note("背包空了，去小卖铺看看吧。")) +
+        (list ? '<div class="grid">' + list + "</div>" : note("背包空了，去鞭炮摊看看吧。")) +
         make("ny:goods","零食和玩具","mini")+
         (shop
           ? make("bag", "打开背包", "mini") +
-            make("close", stallShop ? "离开摊子" : "出门回村街", "mini")
-          : make("stall", "去鞭炮摊", "mini")) +
+            make("close", "离开摊子", "mini")
+          : "") +
         (replay && !shop ? make("replay", "回看上次祝福", "mini") : ""),
       shop ? 2 : undefined,
       shop ? "shop" : undefined,
@@ -1910,9 +1954,11 @@
       if (world) Object.assign(world.pos, { x: 0.2, z: -19.3, yaw: -Math.PI / 2, pitch: -0.08 });
       return toast("鞭炮摊在东边，老周守着摊子");
     }
+    if(name==="retro")return startRetro(arg);
+    if(name==="cell")return playRetro(i);
     if(name==="pairs")return startPairs();
     if(name==="flip")return flipCard(i);
-    if(name==="lobby"){pairs=null;return cafeSheet();}
+    if(name==="lobby"){arcade=null;pairs=null;return cafeSheet();}
     if (name === "cafeGo") {
       go("street");
       if (world) Object.assign(world.pos, { x: 2, z: -26, yaw: -Math.PI / 2, pitch: .18 });
@@ -2005,7 +2051,7 @@
       open(
         "新年快乐",
         note("收到 " + fmt(amount) + " 元压岁钱") +
-          make("shop","去小卖铺买鞭炮","red") +
+          make("shop","去鞭炮摊买鞭炮","red") +
           make("visit","继续串门","mini") +
           make("bill", "看一眼账本", "mini") +
           (s.visits.every(a=>a>0)?make("ny:bank","妈妈：钱给我保管吧？","mini"):""),
@@ -2020,8 +2066,8 @@
       go("home");
       toast("新的一天，又能去拜年啦");
     }
-    if (name === "shop" || name === "store") grid(true, "shop");
-    if (name === "stall") grid(true, "stall");
+    if (name === "shop" || name === "store") grid(true);
+    if (name === "stall") grid(true);
     if (name === "bag") grid(false);
     if (name === "item" || name === "equip") item(i, name === "item");
     if (name === "buy" && locked(i)) return unlockSheet(i);

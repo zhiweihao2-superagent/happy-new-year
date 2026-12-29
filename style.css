@@ -907,3 +907,14 @@ nav button{min-height:44px}
 #crosshair.support{border-color:#ffcf56;box-shadow:0 0 0 2px #58260ba8,0 0 12px #ffc331}
 #game.onSupport #setDown{display:none}
 #game.onSupport #igniteBtn{bottom:calc(110px + var(--safeB))}
+.pcMenu{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#game #sheet .pcMenu button,.retro{border:3px outset #deded7;background:#c5c5bb;color:#162445;border-radius:1px;font:bold 15px monospace}
+.retro{padding:4px}
+.retro b{display:block;text-align:left;background:linear-gradient(90deg,#102471,#387baa);color:white;padding:4px 8px}
+.monitor{margin:5px;padding:6px;background:#112a27;color:#afffaa;border:2px inset #ddd;font:14px/1.4 monospace}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);max-width:184px;margin:auto;background:#666;border:2px inset #ddd}
+.keys.four{grid-template-columns:repeat(4,1fr)}
+#game #sheet .keys button{padding:0;margin:0;width:100%;height:clamp(34px,6vh,48px);min-height:0;border:3px outset #ddd;border-radius:0;background:#c6c6bf;color:#122878;font:bold 23px monospace;box-shadow:none}
+#game #sheet .keys .on{background:#463120;color:#ffe976;text-shadow:0 0 9px orange}
+#game #sheet .keys .off{background:#273338;color:#647777}
+#game #sheet .keys button:active{border-style:inset}

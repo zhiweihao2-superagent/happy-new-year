@@ -489,7 +489,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
   const goals=()=>[
     ["村里最靓的仔",v.owned.length,12],["偷偷藏钱",+!!v.saved,1],
     ["全村都认识你",v.scolds.length,5],["雪人克星",+!!v.hats + +!!v.snowBlast,2],
-    ["小卖铺股东",Math.min(v.spent,500),500],["浪漫制造机",+!!v.wish,1],
+    ["老周的常客",Math.min(v.spent,500),500],["浪漫制造机",+!!v.wish,1],
     ["年味收集者",v.found.length,8]
   ];
   let focus=-1,pot=null,canAt=null,firstStep=!v.tutorial;
@@ -578,7 +578,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
       return tell("刚才吓到"+ui.names[j]+"了，点这里去道歉 ›","find:"+j);
     }
     if(near<0&&!s.stamps[6]&&t<24){
-      tell("去小卖铺买鞭炮  ›\n"+(s.money<1?"先给长辈拜年领压岁钱":"有 "+s.money+" 元压岁钱，去挑一盒吧"),"go:shop");
+      tell("去鞭炮摊买鞭炮  ›\n"+(s.money<1?"先给长辈拜年领压岁钱":"有 "+s.money+" 元压岁钱，去挑一盒吧"),"go:shop");
       return;
     }
     if(firstStep&&near<0&&t<24){
@@ -630,7 +630,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
     open("年味手册",'<div class="nyIntro">第 '+s.day+' 天 · '+phase()+'　压岁钱 '+fmt(s.money)+' 元</div>'+
       '<div class="nyList">'+["村里寻宝","小虎作伴","零食玩具","长辈心愿","除夕守岁","隐藏成就","童年成绩单","私房钱盒"].map((n,j)=>
         button(["spots","friend","goods","jobs","time","goals","card","bank"][j],n+
-        "<small>"+[v.found.length+" / 8 处",v.friend?"同行中":"邀请小虎","小卖铺 · 7 样",v.jobs.filter(d=>d===s.day).length+" / 3 件","倒计时 · 烟花",goals().filter(g=>g[1]>=g[2]).length+" / 7 枚","生成纪念图片",fmt(v.hidden)+" 元"][j]+"</small>","nyTile")).join("")+"</div>"+
+        "<small>"+[v.found.length+" / 8 处",v.friend?"同行中":"邀请小虎","鞭炮摊 · 7 样",v.jobs.filter(d=>d===s.day).length+" / 3 件","倒计时 · 烟花",goals().filter(g=>g[1]>=g[2]).length+" / 7 枚","生成纪念图片",fmt(v.hidden)+" 元"][j]+"</small>","nyTile")).join("")+"</div>"+
       button("intro","怎么玩？看引导","mini")+make("visit","去拜年领红包","red")+make("shop","买鞭炮","mini"));
   }
   function phase(){
@@ -740,7 +740,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
     if(i===6){
       const n=Math.floor(Math.random()*8);
       if(n<4)v.loot[n]++;else s.bag[n-4]++;
-      commit();return menu("拆开福袋",hint("抽到 "+(n<4?goods[n]:["摔炮","仙女棒","小蜜蜂","地老鼠"][n-4])+" ！")+button("goods","回小卖铺"));
+      commit();return menu("拆开福袋",hint("抽到 "+(n<4?goods[n]:["摔炮","仙女棒","小蜜蜂","地老鼠"][n-4])+" ！")+button("goods","回鞭炮摊"));
     }
     item=i;itemAt=t;close();commit();
     toast(["嘶——好辣！","噗，泡泡越吹越大","呲——开瓶了","点下方按钮，一颗颗吃","竹蜻蜓飞起来啦",v.torch?"手电亮了，转动视角照路":"手电已关闭"][i]);
@@ -913,7 +913,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
         close();advance(goal-clock);commit();return;
       }
       case "goals":return menu("隐藏成就",goals().map(([n,a,b])=>'<div class="nyRow"><b>'+n+'</b><span>'+(a>=b?"已达成":a+" / "+b)+'</span></div>').join("")+
-        hint("买齐十二种鞭炮，藏钱，听五位大人批评，互动并在雪人处放炮，小卖铺累计消费 500 元，写字放烟花，找齐八处年俗。"));
+        hint("买齐十二种鞭炮，藏钱，听五位大人批评，互动并在雪人处放炮，鞭炮摊累计消费 500 元，写字放烟花，找齐八处年俗。"));
       case "card":return card();
       case "cancel":canAt=null;task=-1;match=null;item=-1;showUntil=0;return;
     }
