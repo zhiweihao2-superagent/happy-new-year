@@ -20,7 +20,7 @@ site = out / 'pages'
 shutil.copytree(src,site,dirs_exist_ok=True)
 shutil.copyfile(base/'scripts/preview-store.js',site/'preview-store.js')
 entry = site/'index.html'
-entry.write_text(entry.read_text().replace('<script defer src="game.js','<script defer src="preview-store.js"></script><script defer src="game.js'))
+entry.write_text(entry.read_text().replace('<script defer src="game.js','<script defer src="preview-store.js?v=58"></script><script defer src="game.js'))
 (site/'.nojekyll').touch()
 # Keep the character viewer independent of the mini tool and its asset cache.
 viewer = (base/'npc-preview.html').read_text()

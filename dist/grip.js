@@ -163,10 +163,10 @@ function winterGear(canvas) {
     was = false;
   return {
     quality(q){density=[1,1.35,1.65][q];w=0;},
-    burn(f){burn=f;},
+    burn(f){burn=f;this.litTip=true;},
     flash(color,power){if(power*.26>=lum){bounceTint.set(color);lum=Math.min(.8,power*.26);}},
     reset(W, H,dt=0) {
-      burn=0;lum*=Math.exp(-dt*5);
+      this.litTip=false;burn=0;lum*=Math.exp(-dt*5);
       if (W !== w || H !== h) {
         w = W;
         h = H;
@@ -208,7 +208,7 @@ function winterGear(canvas) {
       skin.color.r+=lum*bounceTint.r*.4;skin.color.g+=lum*bounceTint.g*.4;skin.color.b+=lum*bounceTint.b*.4;
       if (l) {
         fire.position.set(x + 40 * u, -y + 101 * u, 100); // 香头尖端
-        fire.intensity = 1.4;
+        fire.distance=230;fire.intensity = 1.4;
       }
     },
     setNight(k) {
@@ -221,6 +221,11 @@ function winterGear(canvas) {
       o.visible = true;
       if(i===1){
         const {coating,ember}=o.userData;
+        if(this.litTip){
+          fire.position.set(x+(-42+21*burn)*u,-y+(134-78*burn)*u,44*u);
+          fire.intensity=3.1+.36*Math.sin(burn*293);
+          fire.distance=285*u;
+        }
         coating.position.set(-31.5+10.5*burn,95-39*burn,-16);
         coating.scale.y=Math.hypot(21,78)*(1-burn);
         ember.position.set(-42+21*burn,134-78*burn,-15);

@@ -17,7 +17,7 @@ function buildVillage(host) {
     lamp = new T.PointLight(0xff6d18, 1.7, 5);
   lamp.position.set(0, 2, -5);
   const stallLight=new T.PointLight(0xffbe7b,.82,4.6);
-  stallLight.position.set(3.21,2.1,-19.3);
+  stallLight.position.set(2.72,2.12,-19.3);
   scene.add(fill, sun, flash, lamp,stallLight);
   scene.fog = new T.FogExp2(0xa8989c, 0.022);
   const sky = new T.Mesh(
@@ -322,7 +322,7 @@ function buildVillage(host) {
     rz = 0,
     mat = solid,
   ) {
-    if(hanger)mat=mat===lit?lampShell:lampFrame;
+    if(hanger&&!mat.map)mat=mat===lit?lampShell:lampFrame;
     if (!groups.has(mat))
       groups.set(mat, { pos: [], normal: [], uv: [], cols: [], index: [] });
     let bucket = groups.get(mat),
@@ -940,26 +940,78 @@ function buildVillage(host) {
       const e=new T.Euler().setFromQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),v.clone().normalize()),"YXZ");
       cyl(x+(a[0]+b[0])/2,(a[1]+b[1])/2,z+(a[2]+b[2])/2,r,v.length(),r,0xc6aa8c,e.x,e.y,e.z,woodMat);
     };
-    const cloth=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,map:canvas(256,(c,n)=>{
-      c.fillStyle="#b54936";c.fillRect(0,0,n,n);
-      for(let i=0;i<n;i++){
-        c.fillStyle="rgba(54,10,5,"+(.22+.12*Math.cos(i*.25)+.08*Math.sin(i*.66)) +")";
-        c.fillRect(i,0,1,n);
+    // Atlas UVs are assigned to the geometry before the static village batch.
+    const atlas=new T.TextureLoader().load("assets/stall.webp",()=>{prev=null;});
+    atlas.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+    const oak=new T.MeshLambertMaterial({map:atlas,vertexColors:true,emissive:0x170804});
+    const paper=new T.MeshBasicMaterial({map:atlas,vertexColors:true});
+    function patch(src,y,w,h,turn=false){
+      const g=src.clone(),uv=g.attributes.uv;
+      for(let i=0;i<uv.count;i++){
+        const a=uv.getX(i),b=uv.getY(i);
+        uv.setXY(i,(2+(turn?b:a)*(w-4))/512,1-(y+2+(turn?a:1-b)*(h-4))/624);
       }
-      for(let i=0;i<3800;i++){
-        c.fillStyle=i%2?"#ffddaa26":"#35182033";
-        c.fillRect(Math.random()*n,Math.random()*n,1,3);
+      return g;
+    }
+    const long=patch(cube,224,256,48),post=patch(cube,224,256,48,true);
+    const timber=(dx,y,dz,a,b,d,roll=0)=>put(b>a&&b>d?post:long,x+dx,y,z+dz,a,b,d,white,0,0,roll,oak);
+    const panel=(g,dx,y,dz,w,h)=>put(g,x+dx,y,z+dz,w,h,1,white,0,-Math.PI/2,0,paper);
+    const roof=new T.BufferGeometry(),[verts,faces]=window.STALL_ROOF;
+    roof.setAttribute("position",new T.Float32BufferAttribute(verts.map(n=>n/1000),3));
+    roof.setIndex(faces);roof.computeVertexNormals();
+    const uv=[];
+    for(let j=0;j<verts.length;j+=3)uv.push(verts[j]*.001,verts[j+2]*.001);
+    roof.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+    put(roof,x+.055,2.73,z,1,1,1,0xb8bdce,0,0,.169,snowMat);
+    // The eave extends beyond the fascia. Icicles taper to irregular lengths.
+    timber(-.96,2.414,0,.105,.114,3.47);
+    for(let j=0;j<23;j++){
+      const length=.036+.165*Math.pow(.5+.5*Math.cos(3.85*j),3);
+      put(cone,x-1.026,2.486-length/2,z-1.65+j*.15+.044*Math.sin(j*8),.016,length,.019,0xe0e9fd,Math.PI,0,.075*Math.sin(j));
+    }
+    for(let j=-4;j<=4;j++)timber(.047,2.536,j*.395,2.06,.102,.094,.169);
+    for(const side of [-1,1]){
+      timber(-.699,1.237,side*1.448,.142,2.36,.14);
+      timber(.775,1.344,side*1.448,.147,2.674,.14);
+      for(const y of [.22,.76,2.32]){
+        box(x-.697,y,z+side*1.448,.15,.047,.15,0x432b20);
+        ball(x-.775,y,z+side*1.448,.012,.013,.013,0xb37e4d);
       }
-      for(const y of [12,17,238,243]){
-        c.fillStyle="#c89250";c.fillRect(0,y,n,2);
+      timber(.03,.823,side*1.458,1.43,.09,.127);
+      timber(.03,.15,side*1.458,1.43,.11,.127);
+      // Festive string attached to the back post with individually angled paper tubes.
+      const u=z+side*1.226;
+      cyl(x+.38,1.78,u,.008,1.54,.008,brown);
+      for(let j=0;j<17;j++){
+        const k=j%2?1:-1;
+        cyl(x+.38,1.617-j*.034,u+k*.043+.012*Math.sin(j*3.7),.018,.105,.018,j%3?0xd32913:0xff4e17,-k*.97);
+        cyl(x+.38,1.593-j*.034,u+k*.077+.012*Math.sin(j*3.7),.019,.012,.019,0xffbd55,-k*.97);
       }
-    })});
+    }
+    timber(-.659,.863,0,.134,.114,3.057);
+    timber(-.659,.106,0,.134,.118,2.97);
+    timber(-.695,.799,0,.069,.018,2.87);
+    const goldTube=patch(new T.CylinderGeometry(1,1,1,20),400,64,96);
+    const canvasCloth=patch(plane,96,256,128);
+    // A counter shadow and warm pools overlap on the snow, below the tabletop.
+    const spill=new T.MeshBasicMaterial({map:fade,transparent:true,depthWrite:false,
+      blending:T.AdditiveBlending,color:0xff963a,opacity:.41,vertexColors:true});
+    for(const side of [-1,1]){
+      put(plane,x-1.21,.024,z+side*.94,2.7,2.44,1,white,-Math.PI/2,0,0,spill);
+      shade(x-.685,z+side*1.43,.8,.82);
+      for(let j=0;j<9;j++){
+        const dx=-.75+.103*j, dz=side*(1.53+.073*Math.cos(3.5*j));
+        ball(x+dx,.07,z+dz,.205,.084+.037*Math.sin(7*j),.207,0xc8d3e3,0,.13*j,0,snowMat);
+      }
+      ball(x-.84,.078,z+side*1.454,.283,.178,.224,0xcdd5e4,0,0,0,snowMat);
+    }
     box(x,.871,z,1.32,.108,3,white,0,0,0,woodMat);
     box(x,.443,z,1.14,.796,2.84,0xb69077,0,0,0,woodMat);
     for(let k=-5;k<=5;k++){
       box(x-.594,.44,z+k*.253,.048,.752,.248,k%2?0xa8886f:0xc89c75,0,0,0,woodMat);
     }
     for(const y of [.15,.793])box(x-.627,y,z,.065,.093,2.85,0xb08968,0,0,0,woodMat);
+    for(let k=-4;k<=4;k++)timber(-.007+k*.144,.923,0,.141,.015,2.86);
     const apron=new T.PlaneGeometry(2.66,.567,68,4);
     const av=apron.attributes.position;
     for(let i=0;i<av.count;i++){
@@ -968,9 +1020,8 @@ function buildVillage(host) {
       av.setY(i,av.getY(i)-.024*Math.cos(u*4));
     }
     apron.computeVertexNormals();
-    put(apron,x-.676,.48,z,1,1,1,white,0,-Math.PI/2,0,cloth);
-    const seal=inscription(scene,"福",.34,.34,x-.716,.478,z,"#9b251b","#ecbd74");
-    seal.rotation.y=-Math.PI/2;
+    panel(patch(apron,96,256,128),-.697,.477,0,2.72/2.66,1.084);
+    panel(patch(plane,272,128,128),-.728,.475,0,.412,.391);
     // Snow collects on the roof, the slat ends and the stone post bases.
     for(const side of [-1,1]){
       const dz=side*1.445;
@@ -993,35 +1044,29 @@ function buildVillage(host) {
     for(const dx of [-.755,.12,.898])
       box(x+dx,2.505+.172*dx,z,.115,.146,3.345,white,0,0,0,woodMat);
     box(x+.055,2.633,z,2.076,.096,3.45,0x873124,0,0,.169);
-    box(x+.041,2.713,z,2.107,.107,3.49,white,0,0,.169,snowMat);
-    for(let i=-9;i<=9;i++){
-      const dz=.175*i;
-      ball(x-.991,2.529,z+dz,.074,.046+.012*Math.sin(i*4),.203,white,0,.18*i,0,snowMat);
-      if(i%3===1||i%4===-1)
-        put(cone,x-.998,2.448,z+dz,.018,.159,.018,0xc2d9ef,Math.PI,0,0);
-    }
     // Back cloth stops the warm counter light spilling onto the house behind.
     box(x+1.184,1.663,z,.035,1.978,2.86,0x944d3c,0,0,0,woodMat);
     for(let j=-1;j<=1;j++)
-      put(plane,x+1.147,1.774,z+j*.898,.878,1.61,1,0x87524b,0,-Math.PI/2,0,cloth);
+      panel(canvasCloth,1.147,1.774,j*.898,.9,1.61);
     box(x+1.154,2.695,z,.097,.123,3.09,white,0,0,0,woodMat);
     for(const s of [-1,1]){
       box(x+1.148,1.36,z+s*1.411,.089,2.72,.088,white,0,0,0,woodMat);
       for(let j=0;j<2;j++){
         const h=1.478+j*.405;
-        box(x+.99,h,z+s*.97,.34,.062,.798,white,0,0,0,woodMat);
+        timber(.99,h,s*.97,.34,.062,.798);
+        for(const k of [-1,1])timber(1.015,h+.172,s*.97+k*.384,.26,.355,.038);
         for(let k=-2;k<=2;k++){
           const u=z+s*.97+k*.135;
-          cyl(x+.945,h+.167,u,.056,.267,.056,k%2?0x982016:0x6b241c);
-          for(const dy of [.065,.26])cyl(x+.945,h+dy,u,.057,.019,.057,0xcd8a38);
+          put(goldTube,x+.945,h+.173,u,.063,.288,.063,k%2?white:0xffe0be,0,k*.35,0,paper);
+          for(const dy of [.065,.26])cyl(x+.945,h+dy,u,.064,.012,.064,0xcd8a38);
         }
       }
       beam([-.75,2.39,s*.56],[-.843,2.22,s*.56],.012);
     }
-    box(x-.841,2.212,z,.11,.392,1.65,0xaa896a,0,0,0,woodMat);
-    const painted=inscription(scene,"老 周 鞭 炮 摊",1.54,.297,x-.902,2.216,z,"#672117","#efc488");
-    painted.rotation.y=-Math.PI/2;
-    regTint(painted.material,.78);
+    timber(-.866,2.174,0,.125,.404,1.79);
+    panel(patch(plane,0,512,96),-.933,2.174,0,1.742,.374);
+    for(const k of [-1,1])for(const j of [-1,1])
+      ball(x-.94,2.174+k*.147,z+j*.818,.009,.012,.012,0xc89649);
     for(const dz of [-1.05,1.05]){
       cyl(x-.763,2.33,z+dz,.011,.166,.011,0x32241a);
       cyl(x-.763,2.226,z+dz,.041,.071,.041,brown);
@@ -1033,21 +1078,49 @@ function buildVillage(host) {
       for (let i = 0; i < 12; i++) {
         const row = i < 6 ? 0 : 1, col = i % 6;
         const m = MODELS.buildItem(i);
-        m.scale.setScalar(0.31);
+        m.scale.setScalar(row ? .34 : .365);
+        put(plane,x-.34+row*.62,.933+row*.18,z-1.22+col*.49,.45,.39,1,white,-Math.PI/2,0,0,shadow);
         if(row)box(x+.28,1.011,z-1.22+col*.49,.51,.18,.48,white,0,0,0,woodMat);
         m.position.set(x - 0.34 + row * 0.62, 0.93+row*.18, z - 1.22 + col * 0.49);
         m.rotation.y = -Math.PI / 2 + (col % 2 ? 0.14 : -0.1);
         scene.add(m);
         const price=canvas(128,(c,n)=>{
           c.fillStyle="#d5b27b";c.fillRect(0,0,n,n);c.fillStyle="#4c1c0e";
-          c.font="bold 53px sans-serif";c.textAlign="center";c.fillText("¥"+[1,2,3,3,5,6,10,15,30,50,88,168][i],64,81);
+          c.font="bold 54px serif";c.textAlign="center";c.fillText([1,2,3,3,5,6,10,15,30,50,88,168][i]+"元",64,85,116);
         });
-        put(plane,x-.64+row*.647,.966+row*.18,z-1.22+col*.49,.195,.13,1,white,-.19,-Math.PI/2,0,
-          new T.MeshLambertMaterial({map:price,vertexColors:true}));
+        box(x-.61+row*.647,.986+row*.18,z-1.22+col*.49,.03,.135,.229,0xad8054,0,0,-.19,woodMat);
+        put(plane,x-.63+row*.647,.986+row*.18,z-1.22+col*.49,.221,.13,1,white,-.19,-Math.PI/2,0,
+          new T.MeshBasicMaterial({map:price,vertexColors:true}));
       }
     }
-    lantern(x - .75, 1.93, z - 1.45, .172, 2.372);
-    lantern(x - .75, 1.93, z + 1.45, .172, 2.372);
+    // Surface ribs, silk shade and coupled tassels pivot from the same hook.
+    const silk=new T.MeshBasicMaterial({map:atlas,vertexColors:true});
+    silk.onBeforeCompile=sway;
+    const profile=[];
+    for(let i=0;i<=48;i++){
+      const v=(i/48-.5)*2;
+      profile.push(new T.Vector2(.183*Math.sqrt(1-.78*v*v)*(.982-.018*Math.cos(i*Math.PI/3)),v*.198));
+    }
+    const globe=patch(new T.LatheGeometry(profile,32),496,64,128);
+    for(const side of [-1,1]){
+      const X=x-.852,Z=z+side*1.43,Y=1.918;
+      hanger=[X,2.393,Z];
+      cyl(X,2.257,Z,.011,.273,.011,brown);
+      put(globe,X,Y,Z,1,1,1,white,0,0,0,silk);
+      for(let j=-3;j<=3;j++){
+        const r=.183*Math.sqrt(1-.78*(j/4)**2);
+        cyl(X,Y+j*.0495,Z,r,.004,r,0x972817,0,0,0,lit);
+      }
+      for(const d of [-1,1]){
+        cyl(X,Y+d*.201,Z,.088,.039,.088,0xad6122);
+        cyl(X,Y+d*.215,Z,.091,.01,.091,0xffcd65,0,0,0,lit);
+      }
+      ball(X,1.65,Z,.031,.052,.031,gold);
+      for(let i=-3;i<=3;i++)cyl(X,1.536,Z+i*.009,.005,.166,.005,i%2?0xed3716:0xff9c2d,i*.029);
+      hanger=null;
+      light(X-.042,Y,Z,1.12);
+      halos[halos.length-1].userData.sway=[X,Z,2.393-Y];
+    }
   })();
   // 冰河 + 石桥（村口尽头，可走过桥）
   (function river() {
@@ -1361,7 +1434,7 @@ function buildVillage(host) {
     if(tex!=="npc-a2")block(x, z, 0.62, 0.62);
     return npc;
   }
-  const vendor=person(4.62, -19.3, "npc-a1", 1.74, "鞭炮摊老周",
+  const vendor=person(4.62, -19.3, "npc-a1", 1.87, "鞭炮摊老周",
     ["哎哟，吓我一跳！炮往空地上扔啊。", "这响儿脆！摊上再挑一盒不？",
      "小心我的摊子，炸飞了你得买走。"]);
   person(-2.75, -24.6, "npc-a2", 1.28, "邻居小虎",
@@ -2412,7 +2485,7 @@ function buildVillage(host) {
     if (!shouldRender(time, bounce)) return false;
     let nightFactor = nightOverride; // 第九轮昼夜轮动由 game.js 驱动
     dark = nightFactor > 0.5;
-    stallLight.intensity=.34+nightFactor*1.04;
+    stallLight.intensity=.47+nightFactor*1.26;
     sky.material.uniforms.night.value = nightFactor;
     scene.fog.color.lerpColors(FOG_DAY, FOG_NIGHT, nightFactor);
     fill.intensity = 0.82 + (0.62 - 0.82) * nightFactor;
