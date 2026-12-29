@@ -300,9 +300,8 @@ function festivalFX(canvas) {
       }
       once(2);
     }
-    if (i === 1) { // 仙女棒插雪地：棒尖绕锚点转
-      let a = at(Math.cos(t * 4) * 0.32, 0.42 + Math.sin(t * 4) * 0.09,
-        Math.sin(t * 4) * 0.32);
+    if (i === 1) { // 插在雪地里的仙女棒固定在原处
+      const a=at(-.08,.44-.035*t,0);
       for (let j = 0; j < dt * 90 * budget; j++) {
         let th = R() * tau, ph = R() * Math.PI;
         sprayW(a, Math.sin(ph) * Math.cos(th) * (0.5 + R()),
@@ -436,6 +435,43 @@ function festivalFX(canvas) {
       }
     }
   }
+  // Each ember leaves the moving tip once, then cools and falls independently.
+  const pairedTips=[];
+  function fizz(x,y,dt,strength=1){
+    const scale=Math.max(.65,Math.min(1.5,u/390));
+    const pulse=.78+.22*R();
+    const count=Math.floor(Math.min(.065,dt)*budget*strength*270+R());
+    for(let j=0;j<count&&particles.length<max;j++){
+      const angle=R()*tau,long=R()<.18;
+      const speed=scale*(long?210+R()*135:36+R()*125);
+      spark(x,y,Math.cos(angle)*speed,Math.sin(angle)*speed-22*scale,
+        R()<.36?"#fff6ce":"#ffbf57",long?.23+R()*.12:.08+R()*.14,
+        scale*(275+R()*160),scale*(.7+R()*.85));
+      const p=particles[particles.length-1];
+      p.ember=true;p.split=long&&R()<.55;
+    }
+    // Fine streaks start at the tip even on frames with large particle steps.
+    c.save();
+    c.globalAlpha=.94;
+    for(let j=0;j<14*strength;j++){
+      const a=R()*tau,len=scale*(6+R()**2*27);
+      const dx=Math.cos(a)*len,dy=Math.sin(a)*len;
+      c.lineWidth=scale*(.55+R()*.65);
+      c.strokeStyle=j%3?"#ffd175":"#fffce6";
+      c.beginPath();
+      c.moveTo(x,y);
+      c.lineTo(x+dx,y+dy);
+      c.stroke();
+      if(len>17*scale){
+        c.fillStyle="#fff1b2";
+        c.fillRect(x+dx*1.18,y+dy*1.18,1.4*scale,1.4*scale);
+      }
+    }
+    c.restore();
+    glow(x,y,43*scale*pulse,"#ff8d26",.46);
+    glow(x,y,18*scale*pulse,"#ffe394",.9);
+    glow(x,y,7*scale,"#ffffff",1);
+  }
   function show(s, t, dt) {
     if (s.anchor && api.project) return showWorld(s, t, dt);
     let i = s.id,
@@ -455,8 +491,7 @@ function festivalFX(canvas) {
       let a = finger ? finger[0] * w : x - u * 0.2 + Math.sin(t * 3) * u * 0.16,
         b = finger ? finger[1] * h : y - 140 + Math.cos(t * 3) * u * 0.13;
       if (s.station === "snow") {
-        a = x + Math.cos(t * 4) * 34;
-        b = y - 18 + Math.sin(t * 4) * 9;
+        a=x-12;b=y-52+4*t;
       }
       if (s.station === "snow") {
         c.strokeStyle = "#564144";
@@ -466,19 +501,7 @@ function festivalFX(canvas) {
         c.lineTo(a, b);
         c.stroke();
       }
-      // A fine hot core with intermittent longer, branching sparks.
-      const pulse=.72+.28*Math.sin(t*39);
-      for(let j=0;j<dt*125*budget;j++)
-        spray(a,b,R()*tau,55+R()*188,j%3?gold:"#fff7ce",.15+R()*.31);
-      if(ready){
-        const angle=R()*tau;
-        const vx=Math.cos(angle)*228,vy=Math.sin(angle)*228;
-        spark(a,b,vx,vy,"#ffcf74",.36,155,1.25);
-        if(particles.length<max)particles[particles.length-1].split=true;
-      }
-      glow(a,b,54*pulse,"#ff812a",.58);
-      glow(a, b, 26, gold, 1);
-      glow(a, b, 11, "#ffffff", 1);
+      fizz(a,b,dt);
       if (ready) {
         cue("fuse",.12,0,0,1.3);
         once(0.51);
@@ -694,6 +717,8 @@ function festivalFX(canvas) {
     }
     c.globalAlpha = 1;
     c.globalCompositeOperation = "lighter";
+    for(let j=0;j<pairedTips.length;j+=2)fizz(pairedTips[j],pairedTips[j+1],dt,.67);
+    pairedTips.length=0;
     if (active) {
       let s = active,
         t = time - s.start;
@@ -741,11 +766,11 @@ function festivalFX(canvas) {
         particles.splice(i, 1);
         continue;
       }
-      let fade = Math.min(1, p.life * 3),
+      let fade = p.ember?Math.min(1,p.life*14):Math.min(1, p.life * 3),
         v = Math.exp(-dt * 1.12);
       p.x += p.vx * dt;
       p.y += p.vy * dt;
-      if(p.split && p.life<.23){
+      if(p.split && p.life<p.ttl*.52){
         p.split=false;
         for(let j=-1;j<=1;j++)
           spark(p.x,p.y,.42*p.vx+j*.41*p.vy,.42*p.vy-j*.41*p.vx,"#ffe7a1",.14,173,.9);
@@ -754,10 +779,11 @@ function festivalFX(canvas) {
       p.vx *= v;
       c.globalAlpha = fade * 0.8;
       c.lineWidth = p.size;
-      c.strokeStyle = p.color;
+      c.strokeStyle = p.ember&&p.life<p.ttl*.38?"#ff912c":p.color;
       c.beginPath();
       c.moveTo(p.x, p.y);
-      c.lineTo(p.x - p.vx * 0.062, p.y - p.vy * 0.062);
+      const trail=p.ember?.033:.062;
+      c.lineTo(p.x-p.vx*trail,p.y-p.vy*trail);
       c.stroke();
       if (i % 5 === 0) glow(p.x, p.y, p.size * 4, p.color, 0.6 * fade);
       c.fillStyle = "#fff6c7";
@@ -924,6 +950,7 @@ function festivalFX(canvas) {
         else audio.resume();
       }
     },
+    duetTip(x,y){pairedTips.push(x,y);},
     finger(p) {
       finger = p;
     },

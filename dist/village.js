@@ -744,12 +744,12 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
         else tip("sorry","吓到"+closeName+"了！走近点「道歉」。有人受伤要停下找大人。");
       }
     }
-    if(v.friend&&i===1){duet=3;unlock();}
+    if(v.friend&&i===1){v.duet=true;showUntil=0;duet=0;}
     save();
   }
   let fleeAt=-99;
   function unlock(){
-    v.duet=true;showUntil=t+4;toast("双人仙女棒 · 解锁同心花！");save();
+    v.duet=true;showUntil=t+4;toast("和小虎一起点亮仙女棒");save();
   }
   function shop(){
     menu("零食和玩具",hint("兜里 "+fmt(s.money)+" 元 · 购买后可随时使用")+
@@ -1070,7 +1070,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
     if(!touch.hidden)touch.textContent=canAt!==null?"现在踢！":match?(match.type?"升空":"扔雪球")+" · "+(match.round+1)+"/3":
       task>=0?(ui&&ui.route(task).far?"带我过去":jobAction()):item===3&&v.bites?"吃一颗 · "+v.bites:outingSpots[near][3];
     // Keep the foreground layer exclusively for player-triggered duets.
-    if(t<showUntil&&t-burstAt>.82){
+    if((duet===2||duet===3)&&t<showUntil&&t-burstAt>.82){
       burstAt=t;
       if(duet===2){
         fx.festival(false,.28,.29);
@@ -1124,10 +1124,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
       for(const side of [-1,1]){
         const x=W*(.5+.19*side)+Math.cos(t*4)*27,y=H*.42+Math.sin(t*4)*32;
         line(W*(.5+.4*side),H*.85,x,y,3,"#7c5543");
-        for(let j=0;j<23;j++){
-          const r=12+26*Math.sin(t*27+j);
-          line(x,y,x+r*Math.sin(j*7),y+r*Math.cos(j*7),1.5,j%2?"#ffb838":"#fff");
-        }
+        fx.duetTip(x,y);
       }
     }
     if(task===1&&!w){
