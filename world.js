@@ -948,66 +948,120 @@ function buildVillage(host) {
     block(x + 0.25, z, 1.7, 2.9);
     shade(x, z, 3.4, 4.0);
     lightPool(x - 1.3, z, 2.8, 3.8);
-    // 摊台：木板台面 + 红布前帘 + 货箱
-    box(x, 0.88, z, 1.25, 0.09, 2.9, white, 0, 0, 0, woodMat);
-    box(x - 0.58, 0.44, z, 0.08, 0.82, 2.9, 0xa51f16);
-    box(x - 0.58, 0.82, z, 0.1, 0.07, 2.9, gold);
-    for (const dz of [-1.32, 1.32]) for (const dx of [-0.52, 0.52])
-      cyl(x + dx, 0.44, z + dz, 0.045, 0.88, 0.045, white, 0, 0, 0, woodMat);
-    for (const dz of [-1.05, 0, 1.05])
-      box(x + 0.78, 0.24, z + dz, 0.55, 0.48, 0.8, white, 0, dz * 0.1, 0, woodMat);
-    // 棚架：四柱 + 红条纹斜棚 + 雪顶
-    for (const dz of [-1.42, 1.42]) for (const dx of [-0.68, 0.68])
-      cyl(x + dx, 1.3, z + dz, 0.05, 2.6, 0.05, white, 0, 0, 0, woodMat);
-    box(x, 2.68, z, 1.85, 0.07, 3.3, 0xb3231b, 0, 0, 0.16);
-    box(x + 0.06, 2.76, z, 1.7, 0.06, 3.15, snow, 0, 0, 0.16, snowMat);
-    for (let j = 0; j < 6; j++)
-      box(x - 0.86, 2.5, z - 1.38 + j * 0.55, 0.05, 0.21, 0.42,
-        j % 2 ? 0xf3e3c2 : 0xc92217);
-    for(let j=-5;j<=5;j++){
-      box(x-.635,.45,z+j*.255,.035,.69,.045,0x821c17);
+    // A timber market booth. The front is the negative X edge.
+    const beam=(a,b,r)=>{
+      const v=new T.Vector3(...b).sub(new T.Vector3(...a));
+      const e=new T.Euler().setFromQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),v.clone().normalize()),"YXZ");
+      cyl(x+(a[0]+b[0])/2,(a[1]+b[1])/2,z+(a[2]+b[2])/2,r,v.length(),r,0xc6aa8c,e.x,e.y,e.z,woodMat);
+    };
+    const cloth=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,map:canvas(256,(c,n)=>{
+      c.fillStyle="#b54936";c.fillRect(0,0,n,n);
+      for(let i=0;i<n;i++){
+        c.fillStyle="rgba(54,10,5,"+(.22+.12*Math.cos(i*.25)+.08*Math.sin(i*.66)) +")";
+        c.fillRect(i,0,1,n);
+      }
+      for(let i=0;i<3800;i++){
+        c.fillStyle=i%2?"#ffddaa26":"#35182033";
+        c.fillRect(Math.random()*n,Math.random()*n,1,3);
+      }
+      for(const y of [12,17,238,243]){
+        c.fillStyle="#c89250";c.fillRect(0,y,n,2);
+      }
+    })});
+    box(x,.871,z,1.32,.108,3,white,0,0,0,woodMat);
+    box(x,.443,z,1.14,.796,2.84,0xb69077,0,0,0,woodMat);
+    for(let k=-5;k<=5;k++){
+      box(x-.594,.44,z+k*.253,.048,.752,.248,k%2?0xa8886f:0xc89c75,0,0,0,woodMat);
     }
-    for(let j=-1;j<=1;j++){
-      put(plane,x-.659,.44,z+j*.74,.39,.39,1,white,0,-Math.PI/2,0,
-        new T.MeshBasicMaterial({map:sign(["迎","新","春"][j+1]),vertexColors:true}));
+    for(const y of [.15,.793])box(x-.627,y,z,.065,.093,2.85,0xb08968,0,0,0,woodMat);
+    const apron=new T.PlaneGeometry(2.66,.567,68,4);
+    const av=apron.attributes.position;
+    for(let i=0;i<av.count;i++){
+      const u=av.getX(i);
+      av.setZ(i,.019*Math.sin(29*u)+.009*Math.sin(48*u));
+      av.setY(i,av.getY(i)-.024*Math.cos(u*4));
     }
-    // 红纸招牌「鞭炮摊」
-    const signTex = canvas(512, (c, n) => {
-      c.fillStyle = "#a51f16"; c.fillRect(0, 0, n, n);
-      c.strokeStyle = "#fbbb44"; c.lineWidth = 14;
-      c.strokeRect(20, 130, n - 40, 252);
-      c.fillStyle = "#ffe9a8"; c.textAlign = "center"; c.textBaseline = "middle";
-      c.font = "bold 168px serif"; c.fillText("鞭炮摊", n / 2, 262);
-      c.font = "bold 52px serif"; c.fillStyle = "#ffd98a";
-      c.fillText("响 亮 · 热 闹", n / 2, 438);
-    });
-    signTex.flipY = false;
-    const signMesh = new T.Mesh(new T.PlaneGeometry(1.49, .58),
-      regTint(new T.MeshBasicMaterial({ map: signTex }), 0.82));
-    signMesh.position.set(x - 1.025, 2.34, z);
-    signMesh.rotation.set(0, -Math.PI / 2, Math.PI);
-    signMesh.scale.x = -1;
-    scene.add(signMesh);
+    apron.computeVertexNormals();
+    put(apron,x-.676,.48,z,1,1,1,white,0,-Math.PI/2,0,cloth);
+    const seal=inscription(scene,"福",.34,.34,x-.716,.478,z,"#9b251b","#ecbd74");
+    seal.rotation.y=-Math.PI/2;
+    // Snow collects on the roof, the slat ends and the stone post bases.
+    for(const side of [-1,1]){
+      const dz=side*1.445;
+      for(const dx of [-.67,.76]){
+        const top=2.545+dx*.172;
+        box(x+dx,top/2,z+dz,.109,top,.114,white,0,0,0,woodMat);
+        box(x+dx,.109,z+dz,.22,.218,.23,white,0,0,0,stoneMat);
+        ball(x+dx,.086,z+dz,.267,.126,.252,0xc5d3e1,0,0,0,snowMat);
+        for(const dy of [.08,.12,.16])cyl(x+dx,top-dy,z+dz,.081,.026,.081,0x92683c);
+        beam([dx,top-.41,dz],[dx,top-.067,dz-side*.362],.042);
+      }
+      for(let k=0;k<6;k++)
+        box(x,.177+k*.116,z+dz,.148+1,.109,.06,k%2?0xbca182:0xccac8e,0,0,0,woodMat);
+      beam([-.67,1.979,dz],[-.24,2.483,dz],.046);
+      beam([.76,2.03,dz],[.295,2.581,dz],.043);
+      box(x+.09,2.56,z+dz,1.99,.096,.11,white,0,0,.169,woodMat);
+      ball(x+.12,.063,z+side*1.56,.736,.182,.272,0xbfcce0,0,0,0,snowMat);
+      box(x+.901,.274,z+side*1.043,.485,.513,.647,0xb09077,0,0,0,woodMat);
+    }
+    for(const dx of [-.755,.12,.898])
+      box(x+dx,2.505+.172*dx,z,.115,.146,3.345,white,0,0,0,woodMat);
+    box(x+.055,2.633,z,2.076,.096,3.45,0x873124,0,0,.169);
+    box(x+.041,2.713,z,2.107,.107,3.49,white,0,0,.169,snowMat);
+    for(let i=-9;i<=9;i++){
+      const dz=.175*i;
+      ball(x-.991,2.529,z+dz,.074,.046+.012*Math.sin(i*4),.203,white,0,.18*i,0,snowMat);
+      if(i%3===1||i%4===-1)
+        put(cone,x-.998,2.448,z+dz,.018,.159,.018,0xc2d9ef,Math.PI,0,0);
+    }
+    // Back cloth stops the warm counter light spilling onto the house behind.
+    box(x+1.184,1.663,z,.035,1.978,2.86,0x944d3c,0,0,0,woodMat);
+    for(let j=-1;j<=1;j++)
+      put(plane,x+1.147,1.774,z+j*.898,.878,1.61,1,0x87524b,0,-Math.PI/2,0,cloth);
+    box(x+1.154,2.695,z,.097,.123,3.09,white,0,0,0,woodMat);
+    for(const s of [-1,1]){
+      box(x+1.148,1.36,z+s*1.411,.089,2.72,.088,white,0,0,0,woodMat);
+      for(let j=0;j<2;j++){
+        const h=1.478+j*.405;
+        box(x+.99,h,z+s*.97,.34,.062,.798,white,0,0,0,woodMat);
+        for(let k=-2;k<=2;k++){
+          const u=z+s*.97+k*.135;
+          cyl(x+.945,h+.167,u,.056,.267,.056,k%2?0x982016:0x6b241c);
+          for(const dy of [.065,.26])cyl(x+.945,h+dy,u,.057,.019,.057,0xcd8a38);
+        }
+      }
+      beam([-.75,2.39,s*.56],[-.843,2.22,s*.56],.012);
+    }
+    box(x-.841,2.212,z,.11,.392,1.65,0xaa896a,0,0,0,woodMat);
+    const painted=inscription(scene,"老 周 鞭 炮 摊",1.54,.297,x-.902,2.216,z,"#672117","#efc488");
+    painted.rotation.y=-Math.PI/2;
+    regTint(painted.material,.78);
+    for(const dz of [-1.05,1.05]){
+      cyl(x-.763,2.33,z+dz,.011,.166,.011,0x32241a);
+      cyl(x-.763,2.226,z+dz,.041,.071,.041,brown);
+      ball(x-.763,2.157,z+dz,.055,.069,.055,0xffdb91,0,0,0,lit);
+      light(x-.79,2.132,z+dz,.714);
+    }
     // 摊面 12 种鞭炮：两排实物模型 + 小价签
     if (window.MODELS) {
       for (let i = 0; i < 12; i++) {
         const row = i < 6 ? 0 : 1, col = i % 6;
         const m = MODELS.buildItem(i);
-        m.scale.setScalar(0.34);
-        if(row)box(x+.28,1.011,z-1.22+col*.49,.51,.18,.48,0x8d3523);
+        m.scale.setScalar(0.31);
+        if(row)box(x+.28,1.011,z-1.22+col*.49,.51,.18,.48,white,0,0,0,woodMat);
         m.position.set(x - 0.34 + row * 0.62, 0.93+row*.18, z - 1.22 + col * 0.49);
         m.rotation.y = -Math.PI / 2 + (col % 2 ? 0.14 : -0.1);
         scene.add(m);
         const price=canvas(128,(c,n)=>{
-          c.fillStyle="#fff0ba";c.fillRect(0,0,n,n);c.fillStyle="#9d210e";
+          c.fillStyle="#d5b27b";c.fillRect(0,0,n,n);c.fillStyle="#4c1c0e";
           c.font="bold 53px sans-serif";c.textAlign="center";c.fillText("¥"+[1,2,3,3,5,6,10,15,30,50,88,168][i],64,81);
         });
         put(plane,x-.64+row*.647,.966+row*.18,z-1.22+col*.49,.195,.13,1,white,-.19,-Math.PI/2,0,
-          new T.MeshBasicMaterial({map:price,vertexColors:true}));
+          new T.MeshLambertMaterial({map:price,vertexColors:true}));
       }
     }
-    lantern(x - 0.85, 1.95, z - 1.45, 0.2, 2.56);
-    lantern(x - 0.85, 1.95, z + 1.45, 0.2, 2.56);
+    lantern(x - .75, 1.93, z - 1.45, .172, 2.372);
+    lantern(x - .75, 1.93, z + 1.45, .172, 2.372);
   })();
   // 冰河 + 石桥（村口尽头，可走过桥）
   (function river() {
@@ -1861,10 +1915,10 @@ function buildVillage(host) {
       }
     }
     hall.background=new T.Color(cafe?0x112434:0x582912);
-    hall.add(new T.HemisphereLight(cafe?0xe1e6fa:0xffe6bf,cafe?0x455078:0xc07555,cafe?.73:.79));
-    const light=new T.DirectionalLight(cafe?0xffdbae:0xffdfba,cafe?.39:.68);
+    hall.add(new T.HemisphereLight(cafe?0xa4c7df:0xffe6bf,cafe?0x455078:0xc07555,cafe?.239:.79));
+    const light=new T.DirectionalLight(cafe?0xffdbae:0xffdfba,cafe?.132:.68);
     light.position.set(-3,4,3);hall.add(light);
-    timber(0,1,-1.8,19,8,.1,cafe?0x405354:0x88482e);
+    if(!cafe)timber(0,1,-1.8,19,8,.1,cafe?0x405354:0x88482e);
     timber(0,-.064,.04,16,.128,2.24,cafe?0x563928:0x884525).material=grain;
     timber(0,-1,1.09,16,1.82,.09,0x60301c);
     timber(0,-.035,1.16,16,.024,.015,0xbc8950);
@@ -1935,15 +1989,11 @@ function buildVillage(host) {
         const glass=new T.PlaneGeometry(.899,.671,24,16),v=glass.attributes.position;
         for(let j=0;j<v.count;j++)v.setZ(j,.031*(1-(v.getX(j)/.45)**2)*(1-(v.getY(j)/.336)**2));
         const picture=new T.Mesh(glass,new T.MeshBasicMaterial({map:new T.CanvasTexture(screen)}));
+        if(i===0)picture.name="screen04";
+        else picture.material.color.setHex(0x799595);
         picture.position.set(-.22,.634,.33);desk.add(picture);
         timber(i*1.71+.89,.65,-.35,.038,1.3,1.46,0x28302a);
       }
-      for(let i=-2;i<=2;i++){
-        timber(i*2.7,2.24,-1.45,2,.13,.24,0x1e272a);
-        const tube=timber(i*2.7,2.16,-1.39,1.85,.056,.12,0xc3fbff);
-        tube.material=new T.MeshBasicMaterial({color:0xade6fc});
-      }
-      inscription(hall,"2元一小时 · 包宿10元",1.84,.371,0,1.715,-1.598,"#183843","#d1f1d5");
       for(let j=-3;j<=3;j++){
         const x=j*1.71;
         timber(x+.876,-.74,1.13,.055,1.32,.052,0x321c17);
@@ -1972,10 +2022,95 @@ function buildVillage(host) {
           fitted(hall,new T.TubeGeometry(line,18,.009,6),paints.get(0x321c17),0,0,0);
         }
       }
-      inscription(hall,"爱 护 机 器",.84,.258,-1.38,1.41,-1.495,"#884336","#f3dfa5").rotation.z=.055;
-      inscription(hall,"请 勿 喧 哗",.84,.258,1.38,1.41,-1.495,"#884336","#f3dfa5").rotation.z=-.048;
-      const glow=new T.PointLight(0x579dff,.61,2.5);
-      glow.position.set(-.25,.51,.93);hall.add(glow);batchStock();
+      // The rear aisle is behind the real desk and visible through the gaps
+      // between partitions. The foreground stays in camera space in the room.
+      const aisleMap=new T.TextureLoader().load("assets/in-cafe.webp");
+      fitted(hall,new T.PlaneGeometry(4.55,6.06),new T.MeshBasicMaterial({map:aisleMap,color:0xb0b7be}),.45,1.109,-2.92);
+      // Painted side walls extend beyond the view on wide screens.
+      const plaster=print("plaster",p=>{
+        p.fillStyle="#736a52";p.fillRect(0,0,256,256);
+        p.fillStyle="#254143";p.fillRect(0,118,256,138);
+        for(let i=0;i<4800;i++){
+          p.fillStyle=i%2?"#3024171c":"#f4dcbc12";
+          p.fillRect(Math.random()*256,Math.random()*256,2,1+Math.random()*12);
+        }
+      });
+      for(const side of [-1,1]){
+        const edge=.45+side*2.269;
+        timber(edge+side*4,1.18,-2.973,8,7,.154,0x32271c).material=plaster;
+        timber(edge,1.28,-2.801,.102,6,.22,0x47342b);
+        timber(edge+side*.735,1.51,-2.76,1.06,1.34,.075,0x221e19);
+        const notice=inscription(hall,side<0?"爱护机器":"轻声上网",.959,.28,edge+side*.735,1.899,-2.714,"#533128","#c59f6c");
+        notice.rotation.z=side*.04;
+        for(let k=0;k<6;k++)timber(edge+side*.735,1.611-k*.102,-2.715,.714-.163*(k%3),.014,.012,0x8e8769);
+      }
+      const mist=new T.Group();hall.add(mist);
+      const bloom=(x,y,z,w,h,col,opacity)=>{
+        const mat=new T.SpriteMaterial({map:fade,color:col,transparent:true,opacity,
+          depthWrite:false,blending:T.AdditiveBlending});
+        const spot=new T.Sprite(mat);spot.scale.set(w,h,1);spot.position.set(x,y,z);hall.add(spot);
+        return spot;
+      };
+      const tube=timber(-.33,2.066,-1.62,1.53,.033,.091,0xd6ffeb);
+      tube.material=new T.MeshBasicMaterial({color:0xb3dedc});
+      timber(-.33,2.116,-1.65,1.67,.055,.128,0x445449);
+      for(const side of [-1,1]){
+        timber(-.33+side*.69,2.31,-1.65,.009,.389,.009,0x23221f);
+
+      }
+      const haze=bloom(-.33,2.02,-1.47,3.63,.946,0x88fff7,.48);
+      bloom(-.31,1.86,-1.362,2.77,1.81,0x8dcfd3,.19);
+      const glow=new T.PointLight(0x70b8ff,1.06,1.63);
+      glow.position.set(-.233,.49,.745);hall.add(glow);
+      const amber=new T.PointLight(0xff903d,1.32,3.3);
+      amber.position.set(-1.67,1.17,1.474);hall.add(amber);
+      bloom(-.22,.643,.421,1.67,1.26,0x488fff,.22);
+      bloom(-1.785,1.316,-.5,1.48,1.83,0xff8532,.24);
+      for(const x of [-1.93,-.22,1.49]){
+        const spill=fitted(hall,new T.PlaneGeometry(1.27,.87),
+          new T.MeshBasicMaterial({map:fade,transparent:true,depthWrite:false,
+            color:x<0?0x6eacff:0x62ece8,opacity:.32,blending:T.AdditiveBlending}),x,.009,.59);
+        spill.rotation.x=-Math.PI/2;
+      }
+      // A yellowing handwritten rate slip and a pair of old power leads.
+      const tag=inscription(hall,"两元一小时",.718,.205,.595,1.228,.1,"#c2a779","#3a2015");
+      tag.rotation.z=-.053;
+      timber(.584,1.118,.083,.044,.192,.029,0x31281e);
+      for(let k=0;k<2;k++){
+        const wire=new T.CatmullRomCurve3([[-3.2,2.51,-1.34],[-1.69,2.227+k*.109,-1.365],[-.64,2.251+k*.092,-1.38],[.86,2.13+k*.103,-1.346],[3.36,2.61,-1.38]].map(v=>new T.Vector3(...v)));
+        fitted(hall,new T.TubeGeometry(wire,42,.008,6),paints.get(0x321c17),0,0,0);
+      }
+      const steam=canvas(128,(c,n)=>{
+        for(let i=0;i<22;i++){
+          const x=62+Math.sin(i*.31)*12,y=113-i*4.7,r=10+i*1.3;
+          const gr=c.createRadialGradient(x,y,0,x,y,r);
+          gr.addColorStop(0,"#dfebff33");gr.addColorStop(1,"#d7faff00");
+          c.fillStyle=gr;c.fillRect(x-r,y-r,2*r,2*r);
+        }
+      });
+      for(let j=0;j<9;j++){
+        const puff=new T.Sprite(new T.SpriteMaterial({map:steam,transparent:true,depthWrite:false,opacity:.12}));
+        mist.add(puff);
+      }
+      const screenLight=hall.getObjectByName("screen04").material;
+      rooms[n].tick=t=>{
+        const strength=.94+.048*Math.sin(t*2.77)+.012*Math.sin(t*5);
+        glow.intensity=1.06*strength;
+        screenLight.color.setRGB(.89*strength,strength,strength);
+        haze.material.opacity=.48+.025*Math.sin(t*1.8);
+        mist.children.forEach((p,i)=>{
+          if(i<4){
+            const f=(t*.372+i*.25)%1;
+            p.position.set(-1.047+.085*f*Math.sin(t*1.61+i),.397+f*.654,.803);
+            p.scale.set(.145+.332*f,.408+.16*f,1);
+            p.material.opacity=.167*Math.sin(f*Math.PI);
+          }else{
+            p.position.set(-2.1+(i-4)*1.02+.49*Math.sin(.24*t+i),1.401+.172*Math.cos(t*.23+i),-.624);
+            p.scale.set(2.28,1.09,1);p.material.opacity=.094;p.material.rotation=.125*t+i;
+          }
+        });
+      };
+      batchStock();
       return;
     }
     for(let j=-3;j<=3;j++){
@@ -2296,9 +2431,10 @@ function buildVillage(host) {
       const r=rooms[indoors];
       if(r.frame!=null&&time-r.frame<.1&&r.aspect===eye.aspect)return;
       r.frame=time;r.aspect=eye.aspect;
+      if(r.tick)r.tick(time);
       const depth=Math.max(4.68,3.28/eye.aspect);
-      eye.position.set((indoors===3?-.55:.24)+.092*Math.sin(time*.35),indoors===3?1.98:1.6,depth);
-      eye.lookAt(0,.77,0);
+      eye.position.set((indoors===3?-1.323:.24)+.092*Math.sin(time*.35),indoors===3?1.53:1.6,depth);
+      eye.lookAt(indoors===3?-.057:0,indoors===3?.923:.77,0);
       eye.setViewOffset(host.clientWidth,host.clientHeight,0,host.clientHeight*.283,host.clientWidth,host.clientHeight);
       renderer.render(hall,eye);
       return;
@@ -2346,7 +2482,7 @@ function buildVillage(host) {
     if (!shouldRender(time, bounce)) return false;
     let nightFactor = nightOverride; // 第九轮昼夜轮动由 game.js 驱动
     dark = nightFactor > 0.5;
-    stallLight.intensity=.64+nightFactor*1.38;
+    stallLight.intensity=.34+nightFactor*1.04;
     sky.material.uniforms.night.value = nightFactor;
     scene.fog.color.lerpColors(FOG_DAY, FOG_NIGHT, nightFactor);
     fill.intensity = 0.82 + (0.62 - 0.82) * nightFactor;
