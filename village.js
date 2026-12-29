@@ -469,7 +469,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
   function arrive(i){
     visit([0,7,4][i]);
     if(i===0)w.pos.pitch=-.52;
-    if(i===1)Object.assign(w.pos,{x:-1.7,z:-13,yaw:Math.PI/2,pitch:0});
+    if(i===1)Object.assign(w.pos,{x:-1.55,z:-12.02,yaw:Math.atan2(3.57,.98),pitch:.02});
   }
   const skyline=village?skylineShow(w,fx):null;
   const button=(id,text,style)=>make("ny:"+id,text,style||"choice");
@@ -524,7 +524,13 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
       toast("铁锅落地！去试试踢罐子吧");
     }
   }
+  function jobAction(){
+    if(task===0)return ["扫左边的雪","扫中间的雪","扫右边的雪"][progress];
+    if(task===1)return ["贴上联","贴下联","贴横批"][progress];
+    return "抱回小鸡";
+  }
   function guideFrame(hidden){
+    if(task<0)delete guide.dataset.track;
     guide.hidden=true;pin.hidden=true;
     if(hidden||!w||busy())return;
     function tell(message,key){
@@ -549,13 +555,29 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
     const p=w.pos;
     if(canAt!==null||match){tell("光点进入金色区域时，点下方按钮");return;}
     if(task>=0){
-      const r=ui.route(task);
-      tell(errands[task]+" · "+progress+"/"+[3,3,1][task]+"\n"+
-        (r.far?r.text+"　推摇杆靠近，或点这里带路 ›":
-        ["点下方扫雪，还剩 "+(3-progress)+" 处","点下方「"+["贴上联","贴下联","贴横批"][progress]+"」","点下方「抱回小鸡」"][task]),r.far?"route":null);
+      const r=ui.route(task),total=[3,3,1][task];
+      const next=jobAction();
+      const title=["刘奶奶 · 扫院子","孙爷爷 · 贴春联","二婶 · 找小鸡"][task];
+      const dest=["雪人脚下","爷爷奶奶家门口","红领巾小鸡"][task];
+      tell(title+"　"+progress+"/"+total+"\n"+(r.far?
+        r.text+"　"+dest+" · 点此带路 ›":
+        "点「"+next+"」"+(progress===total-1?"，再拜年领 "+[8,12,16][task]+" 元":task===0?"，从左往右扫":"，按标记贴到门框上")),
+        r.far?"route":"touch");
+      guide.dataset.track="yes";
+      guide.style.setProperty("--done",progress/total*100+"%");
+      const target=task===0?[-2.13+.5*progress,.27,.5]:
+        task===1?[-5.12,progress===2?2.96:1.76,-13+[-1.04,1.04,0][progress]]:[2,.99,-15.4];
+      const q=w.projectPoint(...target);
+      if(q.visible&&q.x>.12&&q.x<.88&&q.y>.29&&q.y*innerHeight<innerHeight-245){
+        pin.hidden=false;
+        pin.textContent=r.far?dest:["这里","贴这里","抱回小鸡"][task];
+        pin.dataset.cmd=r.far?"ny:route":"ny:touch";
+        pin.style.left=q.x*innerWidth+"px";pin.style.top=q.y*innerHeight+"px";
+      }
       return;
     }
     if(item>=0||t<showUntil)return;
+    if(v.pending!=null&&!riding)return tell(...ui.job(v.pending));
     if(riding){
       const angle=Math.atan2(p.x-6.6,p.z+46)-p.yaw;
       const bearing="↑↖←↙↓↘→↗"[(Math.round(angle*4/Math.PI)+16)%8];
@@ -572,7 +594,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
       return tell("向右看，沿雪坡下到冰面\n点这里去找冰车 ›","cart");
     }
     if(near<0&&v.scattered&&v.jobs[2]!==s.day)return tell(...ui.job(2));
-    if(near<0&&v.pending!=null)return tell(...ui.job(v.pending));
+
     if(near<0&&Object.keys(v.upset).length){
       const j=+Object.keys(v.upset)[0];
       return tell("刚才吓到"+ui.names[j]+"了，点这里去道歉 ›","find:"+j);
@@ -607,10 +629,14 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
           pin.textContent="！"+ui.names[candidate]+" · "+range.toFixed(1)+" 米";
           pin.dataset.cmd="ny:approach:"+candidate;
         }
-        return tell(ui.names[candidate]+"在招呼你，走近或点这里过去 ›","approach:"+candidate);
+        return tell(ui.names[candidate]+" · "+["扫积雪","贴春联","找小鸡"][ui.jobs[candidate]]+"\n点这里过去接任务 ›","approach:"+candidate);
       }
     }
-    if(id<0)return;
+    if(id<0){
+      const done=v.jobs.filter(day=>day===s.day).length;
+      if(done<3&&item<0)return tell("今日帮忙　"+done+"/3　查看任务 ›","jobs");
+      return;
+    }
     const [label,x,z]=outingSpots[id],d=Math.hypot(x-p.x,z-p.z);
     const q=w.projectPoint(x,w.groundY(x,z)+[2.2,.43,.57,1.65,.92,.34,.89,1.88][id],z);
     if(q.visible&&q.x>.07&&q.x<.93&&q.y>.3&&q.y<.8&&id!==0&&t>noteAt){
@@ -628,7 +654,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
   }
   function main(){
     open("年味手册",'<div class="nyIntro">第 '+s.day+' 天 · '+phase()+'　压岁钱 '+fmt(s.money)+' 元</div>'+
-      '<div class="nyList">'+["村里寻宝","小虎作伴","零食玩具","长辈心愿","除夕守岁","隐藏成就","童年成绩单","私房钱盒"].map((n,j)=>
+      '<div class="nyList">'+["村里寻宝","小虎作伴","零食玩具","今日帮忙","除夕守岁","隐藏成就","童年成绩单","私房钱盒"].map((n,j)=>
         button(["spots","friend","goods","jobs","time","goals","card","bank"][j],n+
         "<small>"+[v.found.length+" / 8 处",v.friend?"同行中":"邀请小虎","鞭炮摊 · 7 样",v.jobs.filter(d=>d===s.day).length+" / 3 件","倒计时 · 烟花",goals().filter(g=>g[1]>=g[2]).length+" / 7 枚","生成纪念图片",fmt(v.hidden)+" 元"][j]+"</small>","nyTile")).join("")+"</div>"+
       button("intro","怎么玩？看引导","mini")+make("visit","去拜年领红包","red")+make("shop","买鞭炮","mini"));
@@ -747,8 +773,14 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
     fx.play(i===2?"crack":"",.33,.05,210,630);
   }
   function jobs(){
-    menu("给长辈帮忙",hint("每天能帮三次，干完记得拜年。")+errands.map((n,j)=>
-      button("job:"+j,n+(v.jobs[j]===s.day?" · 已领":v.pending===j?" · 拆红包":""))).join("")+button("bank","妈妈和私房钱盒"));
+    if(v.pending!=null)return v.greeting==null?reward(v.pending):envelope(v.pending);
+    menu("今日帮忙 · "+v.jobs.filter(d=>d===s.day).length+"/3",
+      hint("点任务直接到现场，做完拜年拆红包。收起后可继续。")+
+      ["刘奶奶 · 扫雪","孙爷爷 · 贴春联","二婶 · 找小鸡"].map((n,j)=>
+        v.jobs[j]===s.day?hint("✓ "+n+"　已领 "+[8,12,16][j]+" 元"):
+        button("job:"+j,n+"　"+[8,12,16][j]+" 元 ›<small>"+
+          ["雪人脚下 · 扫三处积雪","爷爷奶奶家 · 上联、下联、横批","沿街找戴红领巾的小鸡"][j]+
+          (v.steps[j]?" · 继续 "+v.steps[j]+"/3":"")+"</small>")).join("")+button("bank","妈妈和私房钱盒"));
   }
   function envelope(i){
     open("新春红包",hint(["奶奶：扫得真干净！","爷爷：这春联贴得正！","二婶：小鸡终于回来啦！"][i])+
@@ -835,7 +867,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
       case "spot":v.tutorial=true;save();canAt=null;task=-1;match=null;return visit(i);
       case "touch":
         if(match)return compete();
-        if(task>=0)return work();
+        if(task>=0)return ui&&ui.route(task).far?arrive(task):work();
         if(item===3&&v.bites){v.bites--;itemAt=t;fx.play("crack",.1,.04);if(!v.bites)item=-1;return commit();}
         if(near===1)return potMenu();
         if(near===2){
@@ -1014,8 +1046,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
     $("nyCancel").hidden=!job||busy();
     touch.hidden=riding||!!pot||busy()||(!job&&near<0)||!!(match&&match.end);
     if(!touch.hidden)touch.textContent=canAt!==null?"现在踢！":match?(match.type?"升空":"扔雪球")+" · "+(match.round+1)+"/3":
-      task===0?"扫雪 · "+progress+"/3":task===1?["贴上联","贴下联","贴横批"][progress]:
-      task===2?(w&&Math.hypot(w.pos.x-2,w.pos.z+16)>3.3?"往小鸡靠近":"抱回小鸡"):item===3&&v.bites?"吃一颗 · "+v.bites:outingSpots[near][3];
+      task>=0?(ui&&ui.route(task).far?"带我过去":jobAction()):item===3&&v.bites?"吃一颗 · "+v.bites:outingSpots[near][3];
     // Keep the foreground layer exclusively for player-triggered duets.
     if(t<showUntil&&t-burstAt>.82){
       burstAt=t;
@@ -1075,14 +1106,6 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
           const r=12+26*Math.sin(t*27+j);
           line(x,y,x+r*Math.sin(j*7),y+r*Math.cos(j*7),1.5,j%2?"#ffb838":"#fff");
         }
-      }
-    }
-    if(task===2&&w){
-      const q=w.projectPoint(2,.97,-15.4);
-      if(q.visible){
-        c.textAlign="center";c.font="bold 15px sans-serif";c.fillStyle="#a11e12";
-        c.fillRect(q.x*W-39,q.y*H-21,78,25);c.fillStyle="#fff4c9";
-        c.fillText("咯咯哒！",q.x*W,q.y*H-3);
       }
     }
     if(task===1&&!w){

@@ -2610,7 +2610,7 @@
           gun = false;
           holding = false;
           refresh();
-          toast(
+          if(!outing.hideHands())toast(
             {
               home: "回到小院",
               night: "到了村口",
@@ -2766,7 +2766,7 @@
         ? "左手香点着引线了 · 蓄力中，松手投掷"
         : "引线点着了，按住屏幕蓄力";
     } else fuse.hidden = true;
-    fx.tick(dt, $("veil").hidden && !blocked);
+    fx.tick(dt, !world && $("veil").hidden && !blocked);
     frameId = requestAnimationFrame(frame);
   }
   document.addEventListener("visibilitychange", () => {

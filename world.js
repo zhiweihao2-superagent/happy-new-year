@@ -1423,17 +1423,52 @@ function buildVillage(host) {
       scene.add(sp);
       smoke.push(sp);
     }
-  const snowGeo = new T.BufferGeometry();
-  const snowPos = new Float32Array(260 * 3);
-  for (let i = 0; i < 260; i++) {
-    snowPos[i * 3] = (rand() - 0.5) * 26;
-    snowPos[i * 3 + 1] = rand() * 9;
-    snowPos[i * 3 + 2] = 8 - rand() * 46;
+  // Independent world-space trajectories. Opposite edges meet outside the fade radius.
+  const snowGeo=new T.BufferGeometry(),snowPos=new Float32Array(1800*3);
+  let snowSeed=1729;
+  for(let i=0;i<snowPos.length;i++){
+    snowSeed=snowSeed*16807%2147483647;
+    snowPos[i]=snowSeed/2147483647;
   }
-  snowGeo.setAttribute("position", new T.BufferAttribute(snowPos, 3));
-  const snowfall = new T.Points(snowGeo, new T.PointsMaterial({
-    color: 0xffffff, size: 0.045, map: fade, transparent: true, opacity: 0.8,
-    depthWrite: false }));
+  snowGeo.setAttribute("position",new T.BufferAttribute(snowPos,3));
+  const snowUniforms={elapsed:{value:0},pixels:{value:800}};
+  const snowfall=new T.Points(snowGeo,new T.ShaderMaterial({
+    uniforms:snowUniforms,transparent:true,depthWrite:false,
+    vertexShader:`
+      uniform float elapsed,pixels;
+      varying float opacity,blur,angle;
+      void main(){
+        float t=elapsed,phase=position.z*37.0+position.x*14.0;
+        float size=fract(phase*2.76),swing=t*(0.67+position.y)+phase;
+        vec2 p=position.xz*28.0;
+        p.x+=t*(0.17+size*.07)+.52*sin(t*.46+position.z*2.)+.14*sin(swing);
+        p.y+=.29*cos(t*.54+position.x*3.)+.12*cos(swing*.86);
+        p=mod(p-cameraPosition.xz+14.,28.)-14.+cameraPosition.xz;
+        float h=mod(position.y*14.-t*(.39+.41*size+.13*position.x)+.066*sin(swing),14.);
+        float ground=1.2*smoothstep(36.8,41.,-p.y)-.88*smoothstep(3.6,6.6,p.x)*step(41.,-p.y);
+        vec3 pt=vec3(p.x,h,p.y);
+        float d=distance(pt,cameraPosition);
+        vec4 eye=viewMatrix*vec4(pt,1.);
+        gl_Position=projectionMatrix*eye;
+        float width=(.017+.037*size*size)*pixels*projectionMatrix[1][1]*.5/max(.55,-eye.z);
+        blur=1.-smoothstep(.65,2.,d);
+        angle=swing*.52;
+        gl_PointSize=clamp(width*(1.+blur),1.8,19.);
+        opacity=(.52+.24*size+.09*sin(swing))*(1.-smoothstep(8.,13.8,d))
+          *smoothstep(.35,1.3,d)*smoothstep(0.,.25,h-ground)*min(1.,width*.74);
+      }`,
+    fragmentShader:`
+      varying float opacity,blur,angle;
+      void main(){
+        vec2 p=gl_PointCoord*2.-1.;
+        p=mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*p;
+        p.y*=1.24;
+        float r=length(p);
+        float a=1.-smoothstep(.36*(1.-blur),1.,r);
+        gl_FragColor=vec4(.93,.97,1.,a*opacity);
+      }`
+  }));
+  snowfall.frustumCulled=false;
   scene.add(snowfall);
   // 可进的门：每栋民房 + 自家
   const doors = [
@@ -2480,8 +2515,8 @@ function buildVillage(host) {
       const pulse = 1 + Math.sin(time * 7) * 0.13;
       placedHi.scale.set(pulse, pulse, 1);
     }
-    snowfall.position.y = -(time * 0.55 % 9);
-    snowfall.position.x = Math.sin(time * 0.35) * 0.7;
+    snowUniforms.elapsed.value=time;
+    snowUniforms.pixels.value=renderer.domElement.height;
     flash.intensity *= Math.exp(-seconds * 5);
     if (flash.intensity < 0.03) flash.intensity = 0;
     if (kick < 0.0001) kick = 0;
@@ -2547,7 +2582,7 @@ function buildVillage(host) {
     },
     traces,night:()=>nightOverride,braking:()=>worldTime<brakeTime,
     timeOfDay(value){clock=value%600;},
-    settings(q,still){steady=still;quality=q;low=q===0;resize();snowGeo.setDrawRange(0,[100,195,260][q]);},
+    settings(q,still){steady=still;quality=q;low=q===0;resize();snowGeo.setDrawRange(0,[650,1250,1800][q]);},
     obstacle(x,z){return colliders.some(b=>x>b[0]&&x<b[1]&&z>b[2]&&z<b[3]);},
     meal(on){mealTime=on;},river,groundY, onIce, brake(){vel.x=vel.z=0;},
     crackIce(x, z) {
@@ -2644,7 +2679,7 @@ function buildVillage(host) {
       return { name: best.name, line };
     },
     low() {
-      low = true;snowGeo.setDrawRange(0,100);
+      low = true;snowGeo.setDrawRange(0,650);
       resize();
     },
     light(color, power, at) {
