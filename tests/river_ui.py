@@ -13,6 +13,7 @@ with sync_playwright() as p:
  ev=a.evaluate
  ev('document.querySelector("#begin").click()')
  a.wait_for_selector('#pause')
+ a.tap("#skipLesson")
  def cmd(k):ev('k=>__ny.cmd(k)',k)
  def shot(k):
   a.wait_for_timeout(450)

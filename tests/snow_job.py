@@ -9,6 +9,7 @@ with sync_playwright() as p:
  ev=a.evaluate
  ev('document.querySelector("#begin").click()')
  a.wait_for_selector('#pause')
+ a.tap("#skipLesson")
  ev('__ny.cmd("ny:spot:0")')
  a.wait_for_function('()=>nyGuide.dataset.cmd==="ny:snowChoices"')
  a.tap('#nyGuide')

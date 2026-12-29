@@ -7,6 +7,7 @@ with sync_playwright() as p:
     page.set_default_timeout(45000)
     page.goto(sys.argv[1] if len(sys.argv)>1 else "http://127.0.0.1:4047/")
     page.tap("#begin")
+    page.tap("#skipLesson")
     page.wait_for_selector('#nyGuide[data-cmd="ny:go:shop"]')
     page.screenshot(path="/tmp/intro37.png")
     page.tap("#nyGuide")

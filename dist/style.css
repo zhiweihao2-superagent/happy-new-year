@@ -951,3 +951,17 @@ nav button{min-height:44px}
 .cashSummary{border-radius:10px;background:#80281e;color:#ffe7af;padding:10px;font-weight:bold}
 .paidList{font-size:14px;line-height:1.8;color:#5a6342;text-align:left;padding:8px}
 @media(max-width:380px){#hud header button{padding:0 6px;font-size:12px}#hud #where svg{display:none}}
+#coach{position:fixed;inset:0;pointer-events:none;z-index:80;overflow:hidden}
+#coachRing{position:absolute;border:2px solid #ffe395;box-shadow:0 0 0 160vmax #100b1d8a,0 0 16px #ffd158}
+#coachRing:after{content:"";position:absolute;inset:-3px;border:2px solid #ffdb7d;border-radius:inherit;animation:lessonGlow 1.65s ease-out infinite}
+@keyframes lessonGlow{to{inset:-13px;opacity:0}}
+@media(prefers-reduced-motion:reduce){#coachRing:after{animation:none}}
+#coachCard,#lessonGo{position:absolute;left:50%;transform:translateX(-50%);border:1px solid #f7be69;box-shadow:0 6px 22px #210b1b55}
+#coachCard{background:linear-gradient(115deg,#681f19,#391821);border-radius:18px;color:#fff4dc;font-size:16px;line-height:1.55;padding:12px 17px;width:min(336px,92vw);text-align:left}
+#coachTitle{color:#ffcd77;font-size:14px}
+#coachHint{margin-top:5px}
+#skipLesson,#lessonGo{pointer-events:auto;min-height:42px}
+#skipLesson{float:right;padding:0 12px;margin:-9px -10px -4px 0;color:#ffe5ba;background:transparent;border:none;font-size:14px}
+#lessonGo{top:52%;background:#af301b;color:white;padding:12px 24px;border-radius:14px;font-size:17px;font-weight:bold}
+#game.learning #tip,#game.learning #speech,#game.learning #toast{visibility:hidden}
+#game.learning:not(.lessonTalk) #nyGuide,#game.learning #nyPin,#game.learning #tags{visibility:hidden}
