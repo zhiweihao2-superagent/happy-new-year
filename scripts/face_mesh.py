@@ -30,7 +30,7 @@ def face(y):
         z=d*cos(a)+(relief(x,y) if cos(a)>0 else 0)
         return x*.001,y*.001,z*.001
     return row
-rings('Cheeks and chin',[face(y) for y in [-127,-123,-117,-108,-100]+list(range(-94,63,4))+[70,85,105,122,136,141]],resolution,skin)
+if not globals().get('shop',False):rings('Cheeks and chin',[face(y) for y in [-127,-123,-117,-108,-100]+list(range(-94,63,4))+[70,85,105,122,136,141]],resolution,skin)
 def stroke(x,y,w,bend,slope,col,r,lift=1.1):
     path=[]
     for j in range(-6,7):

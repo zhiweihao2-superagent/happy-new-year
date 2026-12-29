@@ -160,3 +160,8 @@
 - Blender 屋顶积雪从仓库根目录运行 blender -b -P scripts/stall_roof.py 重建，输出 dist/stall-roof.js。屋架、挂炮、货架和灯笼为实时三维几何。dist/assets/stall.webp 是从概念图取材的局部图集，招牌、红布、木材、福字、纸筒和灯罩分别映射，不使用整幅背景替代摊位。
 - GitHub Pages 的 ?demo=stall 使用独立临时进度，200 元、5 根仙女棒，进村后面对夜间摊位。正常页面沿用原存档，小游戏包不附带试玩入口。tests/stall_demo.py 检查走近摊位、购买仙女棒及存档隔离。
 - 查看正面、两侧、近景价签和屋檐。打包后约 6.05 MiB。尚未真机测帧率。
+
+## V59 老周近景
+
+老周使用独立的三维笑脸、分叉胡须、毛皮帽、深青盘扣棉袄和红围巾。脸部见 scripts/zhou_face.py，服装见 scripts/coat_mesh.py，通过 scripts/sculpt_neighbors.py 在 Blender 中导出 npc-a1。表情和动作在 dist/models.js 联动。
+验收时打开 villagers.html?who=zhou，转动检查侧脸，拜年时应点头迎客，炮响时应收起笑容、闭眼捂耳，结束后恢复。再用 ?demo=stall 检查夜景下衣服与红布的区分度。

@@ -44,6 +44,10 @@ for h in [.758,.892,1.025,1.158,1.29]:
         continue
     for s in (-1,1):
         pipe([front(h+.009*sin(j*pi/7),.08+s*(.12-.117*cos(j*pi/7)),.011) for j in range(15)],.005,edge)
+    if globals().get('shop',False):
+        for side in [-1,1]:
+            pipe([front(h,.08+side*i*.018,.018) for i in range(14)],.006,'d3a365')
+            ball(front(h,.08+side*.245,.018),(.013,.009,.01),'b88950',10)
     ball(front(h,.08,.017),(.013,.012,.012),gold,10)
 for s in (-1,1):
     for off,r,c in [(0,.012,edge),(.009,.0025,rose)]:
@@ -65,7 +69,7 @@ for j in range(tails):
     def tail(t,a):
         y=1.412-t*(.329 if not j else .213)
         x=-.093+.089*j-.039*t+.012*sin(5*t)
-        z=interp(profile,y)[1]+.046-.009*t
+        z=interp(profile,y)[1]+(.077 if globals().get("shop",False) else .046)-.009*t
         return x+.055*sin(a),y,z+.019*cos(a)
     rings('Folded wool',[lambda a,t=k/16:tail(t,a) for k in range(16,-1,-1)],14,red)
     for t in (.83,.9):

@@ -39,6 +39,9 @@ function choose(step){
 }
 document.getElementById('prev').onclick=()=>choose(-1);
 document.getElementById('next').onclick=()=>choose(1);
+if(new URLSearchParams(location.search).get("who")==="zhou"){
+  index=cast.indexOf("npc-a1");closeUp=true;document.getElementById("zoom").textContent="看全身";
+}
 choose(0);
 el.onpointerdown=e=>{start=e.clientX;el.setPointerCapture(e.pointerId)};
 el.onpointermove=e=>{if(start!==null){yaw-=(e.clientX-start)*.012;start=e.clientX}};
