@@ -2721,7 +2721,7 @@
       }
       if (outing.inPot()){
         const p=world.pos;
-        p.z=Math.min(5.79,p.z+dt*.34);p.pitch+=(-.24-p.pitch)*dt*2;
+        p.z=Math.min(5.79,p.z+dt*.34);p.pitch+=(outing.potPitch()-p.pitch)*(1-Math.exp(-dt*10));
       }else if (!blocked || burning || (motion && !motion.fixed && handThrow(motion.i))) {
         let right = +!!buttons.KeyD - +!!buttons.KeyA,
           forward = +!!buttons.KeyS - +!!buttons.KeyW;
