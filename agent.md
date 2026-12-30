@@ -210,3 +210,7 @@ dist/world.js 在启动时生成一张可平铺的积雪细节纹理，按世界
 ## V70 太平村牌匾
 
 村口正反面共用 dist/assets/taiping.webp。用 python scripts/taiping.py MaShanZheng-Regular.ttf 从完整字体生成，游戏内字体子集缺「太」。修改后核对昼夜、近景及背面字向。
+
+## V71 牌坊材质
+
+运行 python scripts/gate_grain.py 重建漆木纹理。柱梁共用纹理，横梁交换 UV 方向。瓦头、柱础沿用村内石材。

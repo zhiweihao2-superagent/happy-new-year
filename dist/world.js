@@ -1409,7 +1409,15 @@ function buildVillage(host) {
   // Three timber bays marking the village entrance. Leave the path to the
   // skating slope and the sightline to the midnight display clear.
   (function paifang(){
-    const z=-35.36,paint=0x962817,trim=0xd5a054,dark=0x482620,teal=0x21514e;
+    const z=-35.36,paint=0xa24532,trim=0xc49a61,dark=0x58352a,teal=0x47504a;
+    const grain=new T.TextureLoader().load("assets/gate-grain.webp",()=>{prev=null;});
+    const timber=new T.MeshLambertMaterial({map:grain,vertexColors:true});
+    // Rotate the grain along the long axis without duplicating the texture.
+    const across=cube.clone(), uv=across.attributes.uv;
+    for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getY(i),uv.getX(i));
+    function box(x,y,z,w,h,d,c,rx=0,ry=0,rz=0,mat=timber){
+      put(w>h&&mat===timber?across:cube,x,y,z,w,h,d,c,rx,ry,rz,mat);
+    }
     const beam=(x,y,w,h,d,c)=>box(x,y,z,w,h,d,c);
     for(const side of [-1,1]){
       for(const outer of [false,true]){
@@ -1417,12 +1425,13 @@ function buildVillage(host) {
         block(x,z,.64,.7);
         shade(x,z,2.3,1.87);
         for(const [y,w,height] of [[.09,.79,.18],[.35,.6,.38],[.57,.69,.09]]){
-          box(x,y,z,w,height,w,0xbcb3a4,0,0,0,stoneMat);
+          box(x,y,z,w,height,w,0xe2e1dc,0,0,0,stoneMat);
         }
-        cyl(x,(h+.58)/2,z,.195,h-.58,.195,paint);
+        cyl(x,(h+.58)/2,z,.195,h-.58,.195,paint,0,0,0,timber);
         for(const y of [.67,.77,h-.52,h-.41])cyl(x,y,z,.205,.039,.205,trim);
         for(const f of [-1,1]){
-          box(x,1.67,z+f*.193,.042,1.64,.016,0xd34223);
+          box(x,.49,z+f*.304,.58,.046,.036,0x958d83,0,0,0,stoneMat);
+          box(x,.213,z+f*.304,.58,.041,.036,0xcecabf,0,0,0,stoneMat);
           for(let k=0;k<3;k++)
             box(x,h-.32+k*.113,z+f*.16,.5+k*.2,.104,.52+k*.17,k===1?paint:teal);
         }
@@ -1472,11 +1481,11 @@ function buildVillage(host) {
         box(x,y+.255,z,step*1.28,.16,.2,dark,0,0,roll);
         box(x,y+.36,z,step*1.28,.087,.225,snow,0,0,roll,snowMat);
         for(const f of [-1,1]){
-          box(x,y+.09,z+f*.36,step*1.23,.14,.82,0x372f30,f*.39,0,roll);
+          box(x,y+.09,z+f*.36,step*1.23,.14,.82,0x938c91,f*.39,0,roll,roofMat);
           box(x,y+.181,z+f*.39,step*1.24,.082,.82,0xe2e8f2,f*.39,0,roll,snowMat);
           box(x,y-.098,z+f*.46,.102,.11,.55,paint,f*.21,0,roll);
-          cyl(x,y-.048,z+f*.778,.09,.127,.09,0x504443,Math.PI/2);
-          cyl(x,y-.048,z+f*.847,.047,.016,.047,0x967251,Math.PI/2);
+          cyl(x,y-.048,z+f*.778,.09,.127,.09,[0x776f68,0x656468,0x837b72][i%3],Math.PI/2,0,0,stoneMat);
+          cyl(x,y-.048,z+f*.847,.061,.016,.061,0x858181,Math.PI/2,0,0,stoneMat);
         }
       }
     }
