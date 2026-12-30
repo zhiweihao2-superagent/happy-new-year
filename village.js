@@ -1316,7 +1316,23 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
     },angry(name){return ui&&v.upset[ui.names.indexOf(name)]>=2;},
     inPot:()=>!!pot,potPitch,handle,tick,drawGrip,purchase,record,fire,trouble,hideHands:()=>riding||!!pot||canAt!==null||item>=0&&item<5||!!match||task>=0||duet===1&&t<showUntil,
     dawn(){v.sculpt=0;if(w)w.newSnow();task=-1;v.steps=[0,0,0];v.upset={};v.scattered=false;v.morning=true;v.pending=null;v.greeting=null;},snow(){interact(0,true);},
-    shot(){v.lit++;save();}};
+    shot(index){
+      v.lit++;
+      const n=w?.village.people[index];
+      if(!n){save();return;}
+      n.reactUntil=t+2.4;n.talkUntil=t+2;n.faceUntil=t+2;
+      // Keep the reaction alive during a burst without stacking reprimands.
+      if(t<(n.shotUntil||0)){n.shotUntil=t+2.4;save();return;}
+      n.shotUntil=t+2.4;
+      n.backAt=t;n.away=Math.atan2(n.x-w.pos.x,n.z-w.pos.z);
+      if(n===w.village.kid)village.flee(t);
+      else{
+        v.upset[index]=(v.upset[index]||0)+1;
+        trouble(n.name);
+      }
+      save();
+      return n.name+"：「哎哟！别朝人放，去空地玩！」";
+    }};
 }
 
 // Neighbouring courtyards. No screen-space launches, camera kick or local flash.

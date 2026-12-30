@@ -117,6 +117,7 @@
     blocked = false,
     gun = false,
     aim = { x: 0.5, y: 0.37 },
+    gunTouch=null,gunButton=null,
     holding = false,
     nextShot = 0,
     now = 0,
@@ -289,6 +290,7 @@
   }
   function resetMove() {
     buttons = {};
+    gunTouch=gunButton=null;
     if (!charge) look = null; // 蓄力中保留拖动转视角（点火 close 不能清 look）
     holding = false;
     stick = null;
@@ -385,7 +387,7 @@
     $("tip").textContent = unlit
       ? "已摆 " + unlit + " 个 · 自由转视角，准星对准鞭炮点「点火」，挨个点"
       : gun
-      ? "拖动准星 · 按住连发"
+      ? "滑屏转视角 · 点按单发 · 按住连发"
       : quantity(s.sel)
         ? names[s.sel] +
           " × " +
@@ -1819,7 +1821,7 @@
       blocked = false;
       if (i === 9) {
         gun = true;
-        setAim(0.5, 0.4);
+        setAim(0.5, 0.5);
         refresh();
       } else {
         if (m.fixed && !floorItem) floorItem = m.target;
@@ -1872,14 +1874,6 @@
     if (thrown) refresh();
     else close();
     if (anchorIceCheck(i)) {}
-    if (world && world.react && i !== 1 && !free) {
-      const npc = world.react(floorItem&&floorItem.anchor);
-      if (npc) {
-        $("speech").textContent = npc.name + "：「" + npc.line + "」";
-        $("speech").hidden = false;
-        speechUntil = now + 2.6;
-      }
-    }
     if (i === 11) {
       replay = points;
       if (world) {
@@ -1914,6 +1908,14 @@
       } else {
         const a = anchorAhead(2.3);
         if (a) anchor = [a.x, 0.3, a.z];
+      }
+    }
+    if (world && world.react && i !== 1 && !free) {
+      const npc = world.react(anchor?{x:anchor[0],z:anchor[2]}:null);
+      if (npc) {
+        $("speech").textContent = npc.name + "：「" + npc.line + "」";
+        $("speech").hidden = false;
+        speechUntil = now + 2.6;
       }
     }
     if(!free||floorObj)outing.fire(i,anchor,station);
@@ -1979,8 +1981,8 @@
     $("aim").style.borderColor = hit() === "wood" ? "orange" : "#ffffde";
   }
   function hit() {
-    if (scene !== "home") return "";
     if (world) return world.hit(aim.x, aim.y);
+    if (scene !== "home") return "";
     if (aim.x > 0.79 && aim.y > 0.39 && aim.y < 0.59) return "wood";
     if (Math.hypot(aim.x - 0.45, aim.y - 0.44) < 0.09) return "snow";
     return "";
@@ -1992,15 +1994,19 @@
       refresh();
       return;
     }
-    outing.shot();
+    const impact=world?.shotHit(aim.x,aim.y);
+    const response=outing.shot(impact?.index);
+    if(response){
+      $("speech").textContent=response;$("speech").hidden=false;speechUntil=now+2.6;
+    }
     nextShot = now + 0.25;
     awardStamp(8);
-    const target = hit();
+    const target = impact?impact.kind:hit();
     if (world) world.recoil();
     if (world && world.rayPoint) {
       const [mx,my]=gear?.muzzle || [.72,.69];
       fx.shot(aim.x, aim.y, world.rayPoint(mx,my,1.3),
-        world.rayPoint(aim.x, aim.y, target === "wood" ? 4.6 : 13));
+        world.rayPoint(aim.x, aim.y, impact.distance));
     } else fx.shot(aim.x, aim.y);
     if (target === "wood" && !s.wood) {
       const fine = Math.min(10, s.money);
@@ -2072,7 +2078,7 @@
         ["bag", "pick", "use", "close", "shop", "stall", "item"].includes(name)))) return;
     let i = _i;
     if (gun) {
-      gun = false;
+      gun = false;holding=false;gunTouch=gunButton=null;
       refresh();
     }
     if(name==="lesson")return startLesson();
@@ -2458,8 +2464,9 @@
     wasShot = gun;
     if (gun) {
       e.currentTarget.setPointerCapture(e.pointerId);
-      holding = true;
-      shoot();
+      gunButton=e.pointerId;gunTouch=null;
+      actionLook=[e.clientX,e.clientY];setAim(.5,.5);
+      holding=true;shoot();
       return;
     }
     if (startCharge(e.pointerId))
@@ -2474,7 +2481,7 @@
   };
   let actionLook = null;
   $("action").onpointermove = (e) => {
-    if (!charge || charge.id !== e.pointerId || !world) return;
+    if (!world || !(gun&&gunButton===e.pointerId || charge&&charge.id===e.pointerId)) return;
     if (actionLook) {
       world.pos.yaw -= (e.clientX - actionLook[0]) * .005*gains[options.sense];
       world.pos.pitch = clip(
@@ -2483,12 +2490,12 @@
     actionLook = [e.clientX, e.clientY];
   };
   $("action").onpointerup = (e) => {
-    actionLook = null;
+    gunButton=null;actionLook = null;
     holding = false;
     if (charge && charge.id === e.pointerId) endCharge(false);
   };
   $("action").onpointercancel = $("action").onlostpointercapture = (e) => {
-    holding = false;
+    gunButton=null;actionLook=null;holding = false;
     if (charge && charge.id === e.pointerId) {
       actionLook = null;
       endCharge(true);
@@ -2526,11 +2533,11 @@
   function aimAt(e) {
     let x = e.clientX / innerWidth,
       y = e.clientY / innerHeight;
-    if (gun) setAim(x, y);
+    if (gun&&!world) setAim(x,y);
     if (sparkler) reach = [x, y];
   }
   surface.onpointerdown = (e) => {
-    if (!started || !$("veil").hidden) return;
+    if (!started || !$("veil").hidden || (gun&&look)) return;
     surface.setPointerCapture(e.pointerId);
     look = [e.pointerId, e.clientX, e.clientY];
     aimAt(e);
@@ -2541,8 +2548,8 @@
       return;
     }
     if (gun) {
-      holding = true;
-      shoot();
+      if(gunButton===null&&!holding)
+        gunTouch={id:e.pointerId,x:e.clientX,y:e.clientY,at:performance.now()};
       return;
     }
     if(outing.hideHands())return;
@@ -2566,7 +2573,11 @@
       Math.hypot(e.clientX - pressPending.x, e.clientY - pressPending.y) > 64
     )
       pressPending = null; // 大幅快速拖动 = 看四周；蓄力中拖动转视角瞄准
-    if (!gun && world && $("veil").hidden) {
+    if(gun&&gunTouch&&world){
+      if(Math.hypot(e.clientX-gunTouch.x,e.clientY-gunTouch.y)<10)return;
+      gunTouch=null;
+    }
+    if (world && $("veil").hidden) {
       // 往右划往右看、往上划往上看（蓄力瞄准拖动同向）
       world.pos.yaw -= (e.clientX - look[1]) * .005*gains[options.sense];
       world.pos.pitch = clip(
@@ -2580,6 +2591,13 @@
     look[2] = e.clientY;
   };
   surface.onpointerup = surface.onpointercancel = (e) => {
+    if(gun&&look&&look[0]!==e.pointerId)return;
+    if(gunTouch&&gunTouch.id===e.pointerId){
+      gunTouch=null;
+      if(gun&&e.type==="pointerup"){
+        setAim(e.clientX/innerWidth,e.clientY/innerHeight);shoot();
+      }
+    }
     const wasPending =
       pressPending && pressPending.id === e.pointerId && e.type === "pointerup";
     if (wasPending && pressPending.waitTap) {
@@ -2592,7 +2610,10 @@
     }
     pressPending = null;
     if (charge && charge.id === e.pointerId) endCharge(e.type !== "pointerup");
-    holding = false;
+    if(gunButton===null&&!buttons.Space){
+      holding=false;
+      if(gun&&world)setAim(.5,.5);
+    }
     look = null;
     if (!sparkler) reach = null;
   };
@@ -2623,7 +2644,7 @@
   };
   window.onblur = resetMove;
   function forwardStep(e) {
-    if (!world || gun || blocked || !started || !$("veil").hidden) return;
+    if (!world || blocked || !started || !$("veil").hidden) return;
     if (
       e.code === "ArrowUp" ||
       e.code === "ArrowDown" ||
@@ -2745,8 +2766,7 @@
           : world.pos.z < -22 ? "night" : world.pos.z < -6 ? "street" : "home";
         if (zone !== scene) {
           scene = zone;
-          gun = false;
-          holding = false;
+          if(scene==="home"&&s.wood){gun=false;holding=false;gunTouch=gunButton=null;}
           refresh();
           if(!outing.hideHands())toast(
             {
@@ -2779,9 +2799,14 @@
     else drawHands();
     if (gear) gear.draw();
     bounce = Math.max(0, bounce - dt);
+    if(gun&&gunTouch&&performance.now()-gunTouch.at>=180){
+      setAim(gunTouch.x/innerWidth,gunTouch.y/innerHeight);
+      gunTouch=null;holding=true;
+    }
     if (holding) shoot();
     if (gun && world) {
-      let danger = hit() === "wood";
+      const kind=hit();
+      let danger = kind==="wood"||kind==="person";
       $("aim").classList.toggle("danger", danger);
     }
 
