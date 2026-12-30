@@ -1446,12 +1446,22 @@ function buildVillage(host) {
     beam(0,3.23,4.59,.54,.43,paint);
     beam(0,2.935,4.64,.069,.47,trim);
     beam(0,3.56,5.08,.135,.63,teal);
+    // Shared baked Ma Shan Zheng strokes keep the same brushwork on every device.
+    const boardMap=new T.TextureLoader().load("assets/taiping.webp",()=>{prev=null;});
+    boardMap.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+    const plaque=regTint(new T.MeshBasicMaterial({map:boardMap,vertexColors:true}),.85);
     for(const face of [-1,1]){
       box(0,3.24,z+face*.249,4.17,.35,.08,teal);
       for(const side of [-1,1])for(let j=0;j<3;j++)
         box(side*(1.2+j*.24),3.24,z+face*.31,.125,.125,.04,trim,0,0,.785);
-      box(0,3.246,z+face*.32,2.12,.728,.125,dark);
-      inscription(scene,"太平村",1.994,.633,0,3.246,z+face*.39,"#401e19","#ffda83").rotation.y=face<0?Math.PI:0;
+      box(0,3.246,z+face*.32,2.24,.798,.14,dark);
+      put(plane,0,3.246,z+face*.393,2.108,.66,1,white,0,face<0?Math.PI:0,0,plaque);
+      for(const side of [-1,1]){
+        box(0,3.246+side*.357,z+face*.402,2.23,.059,.081,0x703922);
+        box(side*1.085,3.246,z+face*.402,.061,.69,.081,0x703922);
+        box(0,3.246+side*.336,z+face*.442,2.135,.015,.013,trim);
+        box(side*1.061,3.246,z+face*.442,.015,.67,.013,trim);
+      }
     }
     // Cambered roof strips, exposed rafters, round tile ends and snow caps.
     function eaves(cx,h,w,n){
