@@ -864,6 +864,32 @@ function buildVillage(host) {
       }
       put(panel,x,y,z,w,h,1,tint,0,yaw,0,facadeMats[0]);
     }
+    // Wrap the gate's brickwork around both rear corners. The return
+    // overlaps the wing wall at z=7.5 and the rear run at z=9.65.
+    function rearWall(x,z,length,yaw){
+      const c=Math.cos(yaw),s=Math.sin(yaw);
+      const X=(u,v)=>x+c*u+s*v,Z=(u,v)=>z-s*u+c*v;
+      const n=Math.ceil(length/.62),w=length/n;
+      box(x,.98,z,length,1.96,.42,0x483633,0,yaw);
+      for(let j=0;j<n;j++){
+        const u=(j+.5)*w-length/2;
+        bricks(X(u,.213),1.09,Z(u,.213),w+.001,1.63,yaw,0xe9deda,j%2);
+      }
+      for(const [y,h,color] of [[.14,.28,0xbdb8b6],[.303,.046,0xe2d6be]])
+        box(X(0,.229),y,Z(0,.229),length,h,.1,color,0,yaw,0,stoneMat);
+      box(X(0,.221),1.87,Z(0,.221),length,.09,.038,0x382627,0,yaw);
+      const count=Math.round(length/.2);
+      for(let j=0;j<count;j++){
+        const u=length*((j+.5)/count-.5);
+        cyl(X(u,.154),1.99,Z(u,.154),.092,.38,.092,0x504849,Math.PI/2+.18,yaw);
+        cyl(X(u,.34),1.955,Z(u,.34),.061,.02,.061,0x645a56,Math.PI/2,yaw);
+      }
+      cap(x,2.093,z,length+.04,.131,.71,0,yaw);
+    }
+    for(const side of [-1,1]){
+      rearWall(side*4.92,9.65,2.98,Math.PI);
+      rearWall(side*6.2,8.56,2.22,-side*Math.PI/2);
+    }
     // Old red lacquer with long fibres, abrasions and a dark splash zone.
     const lacquer=canvas(512,(c,n)=>{
       const g=c.createLinearGradient(0,0,0,n);
@@ -1114,8 +1140,6 @@ function buildVillage(host) {
     const x=side*4.75;
     treeSpots.push([side*5.23,11.4,6.1,side<0?2:1],[side*7.43,13.5,7.3,0]);
     const beam=(dx,y,z,w,h,d,tilt=0)=>box(x+dx,y,z,w,h,d,white,0,0,tilt,woodMat);
-    box(x,.64,9.42,3.08,1.28,.34,white,0,0,0,wallMat);
-    cap(x,1.31,9.42,3.22,.154,.43);
     driftLine(x,9.11,3.8,1.73,.46);
     shade(x,8.09,3.46,2.85);
     for(const k of [-1,1]){
