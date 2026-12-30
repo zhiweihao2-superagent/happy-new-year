@@ -606,7 +606,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
       return tell("刚才吓到"+ui.names[j]+"了，点这里去道歉 ›","find:"+j);
     }
     if(near<0&&!s.stamps[6]&&t<24){
-      tell("去鞭炮摊买鞭炮  ›\n"+(s.money<1?"先给长辈拜年领压岁钱":"有 "+s.money+" 元压岁钱，去挑一盒吧"),"go:shop");
+      tell("去鞭炮摊买鞭炮  ›\n"+(s.money<1?"先给长辈拜年领压岁钱":"有 "+fmt(s.money)+"压岁钱，去挑一盒吧"),"go:shop");
       return;
     }
     if(firstStep&&near<0&&t<24){
@@ -659,10 +659,10 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
     else tell(label+" · "+outingSpots[id][3]+" ›\n"+clues[id],"touch");
   }
   function main(){
-    open("年味手册",'<div class="nyIntro">第 '+s.day+' 天 · '+phase()+'　压岁钱 '+fmt(s.money)+' 元</div>'+
+    open("年味手册",'<div class="nyIntro">第 '+s.day+' 天 · '+phase()+'　压岁钱 '+fmt(s.money)+'</div>'+
       '<div class="nyList">'+["村里寻宝","小虎作伴","零食玩具","赚钱任务","除夕守岁","隐藏成就","童年成绩单","私房钱盒"].map((n,j)=>
         button(["spots","friend","goods","jobs","time","goals","card","bank"][j],n+
-        "<small>"+[v.found.length+" / 8 处",v.friend?"同行中":"邀请小虎","鞭炮摊 · 7 样","剩 "+remaining()+" 元","倒计时 · 烟花",goals().filter(g=>g[1]>=g[2]).length+" / 7 枚","生成纪念图片",fmt(v.hidden)+" 元"][j]+"</small>","nyTile")).join("")+"</div>"+
+        "<small>"+[v.found.length+" / 8 处",v.friend?"同行中":"邀请小虎","鞭炮摊 · 7 样","剩 "+remaining()+" 元","倒计时 · 烟花",goals().filter(g=>g[1]>=g[2]).length+" / 7 枚","生成纪念图片",fmt(v.hidden)][j]+"</small>","nyTile")).join("")+"</div>"+
       button("intro","怎么玩？看引导","mini")+make("visit","去拜年领红包","red")+make("shop","买鞭炮","mini"));
   }
   function phase(){
@@ -758,9 +758,9 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
     v.duet=true;showUntil=t+4;toast("和小虎一起点亮仙女棒");save();
   }
   function shop(){
-    menu("零食和玩具",hint("兜里 "+fmt(s.money)+" 元 · 购买后可随时使用")+
+    menu("零食和玩具",hint("兜里 "+fmt(s.money)+" · 购买后可随时使用")+
       goods.map((n,j)=>'<div class="nyRow"><b>'+n+'</b>'+
-      button("buy:"+j,prices[j]+" 元","mini")+
+      button("buy:"+j,fmt(prices[j]),"mini")+
       (v.loot[j]||j===3&&v.bites?button("use:"+j,j===5?(v.torch?"关灯":"开灯"):j===4?"放飞":j===3&&v.bites?"接着吃":"用 ×"+v.loot[j],"mini"):"")+"</div>").join(""));
   }
   function useGood(i){
@@ -816,7 +816,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
   }
   function bank(){
     menu("妈妈和私房钱盒",hint("妈妈：「压岁钱给我保管好不好？」")+
-      hint("身上 "+fmt(s.money)+" 元　妈妈 "+fmt(v.mom)+" 元　盒里 "+fmt(v.hidden)+" 元")+
+      hint("身上 "+fmt(s.money)+"　妈妈 "+fmt(v.mom)+"　盒里 "+fmt(v.hidden))+
       button("mom","给妈妈保管一半")+button("hide","藏进盒里 · 最多 10 元")+
       button("take","取回盒里的钱")+button("back","向妈妈取回")+button("home","我自己保管"));
   }
@@ -841,7 +841,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
     const title=v.trouble>=3?"全村最皮的小孩":v.duet?"小虎的好搭档":v.received>=100?"拜年小能手":"年味收藏家";
     function text(str,y,size){p.textAlign="center";p.fillStyle="#ffe6aa";p.font="bold "+size+"px serif";p.fillText(str,450,y,762);}
     text("重返童年过大年",266,80);text("二〇〇八 · 我又回到老家",351,39);
-    ["收到红包　"+fmt(v.received)+" 元","燃放鞭炮　"+v.lit+" 次","挨过批评　"+v.trouble+" 次","雪人飞帽　"+v.hats+" 次","兜里还剩　"+fmt(s.money)+" 元"].forEach((line,j)=>text(line,493+j*97,49));
+    ["收到红包　"+fmt(v.received),"燃放鞭炮　"+v.lit+" 次","挨过批评　"+v.trouble+" 次","雪人飞帽　"+v.hats+" 次","兜里还剩　"+fmt(s.money)].forEach((line,j)=>text(line,493+j*97,49));
     text("我的童年称号",1024,32);text(title,1130,65);text("大年 · 第 "+s.day+" 天",1220,28);
     const url=a.toDataURL("image/png");
     menu("童年成绩单",'<img class="nyCard" alt="童年成绩单" src="'+url+'"><a class="nySave" download="童年成绩单.png" href="'+url+'">保存图片</a><small>也可长按图片保存，再分享给朋友</small>');
@@ -932,7 +932,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
         pay(amount);record(amount);s.earned=round(s.earned+amount);v.jobs[i]=s.day;
         v.pending=null;v.greeting=null;commit();fx.play("",.36,.08,550,1150);
         return menu("收到 "+amount+" 元红包",hint(["好孩子，过年好！","福气来啦，祝你快快长大！"][v.hello||0])+
-          hint("小虎：走，去老周那儿买炮！")+make("stall","去鞭炮摊","red")+make("close","我再逛逛","mini")+hint("妈妈：「压岁钱先给妈妈保管？」")+button("bank","看看怎么保管")+button("jobs","再看赚钱任务"));
+          make("chatHost:"+["刘奶奶","孙爷爷","二婶"][i],"留下聊聊 · 涨好感")+hint("小虎：走，去老周那儿买炮！")+make("stall","去鞭炮摊","red")+make("close","我再逛逛","mini")+hint("妈妈：「压岁钱先给妈妈保管？」")+button("bank","看看怎么保管")+button("jobs","再看赚钱任务"));
       }
       case "bank":return bank();
       case "hide":case "mom":{
