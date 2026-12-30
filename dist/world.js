@@ -304,7 +304,7 @@ function buildVillage(host) {
         #endif
         gl_FragColor.rgb+=vec3(.71,.88,1.)*sparkle*.64;
         float door=abs(abs(p.x)-5.45);
-        float dz=min(min(abs(p.y+13.),abs(p.y+21.)),min(abs(p.y+31.),min(abs(p.y-4.),abs(p.y+3.))));
+        float dz=min(min(abs(p.y+13.),abs(p.y+21.)),min(abs(p.y-4.),abs(p.y+3.)));
         gl_FragColor.rgb+=vec3(.23,.101,.027)*exp(-.62*door*door-.41*dz*dz);
       `;
       shader.fragmentShader="uniform float winterNight;uniform sampler2D detailMap;\n"+shader.fragmentShader.replace("vec3 delta=surfacePos-burstOrigin;",
@@ -343,10 +343,6 @@ function buildVillage(host) {
     brick = new T.MeshLambertMaterial({ map: brickMap, vertexColors: true }),
     ground = regTint(new T.MeshBasicMaterial({
       map: realTex("ground", 17, 17), vertexColors: true }), 0.52),
-    riverMat = regTint(new T.MeshBasicMaterial({
-      map: realTex("river", 5, 1), vertexColors: true }), 0.6),
-    iceMat = regTint(new T.MeshBasicMaterial({
-      map: realTex("river", 10, 6), vertexColors: true }), 0.95),
     woodMat = new T.MeshLambertMaterial({ map: woodMap, vertexColors: true }),
     stoneMat = new T.MeshLambertMaterial({ map: stoneMap, vertexColors: true }),
     snowMat = new T.MeshLambertMaterial({ map: snowMap, vertexColors: true }),
@@ -354,6 +350,46 @@ function buildVillage(host) {
     wallMat = new T.MeshLambertMaterial({ map: wallMap, vertexColors: true }),
     fu = new T.MeshBasicMaterial({ map: sign("福"), vertexColors: true });
   winterSurface(ground,false);
+  // Same world-space powder and exposure as the lane. The slope contributes
+  // relief, fading to the exact ground colour as the bank levels out.
+  const driftMat=regTint(new T.MeshBasicMaterial({map:ground.map}),.52);
+  winterSurface(driftMat,false);
+  const shadeSnow=driftMat.onBeforeCompile;
+  driftMat.customProgramCacheKey=()=>"bank69";
+  driftMat.onBeforeCompile=shader=>{
+    shadeSnow(shader);
+    shader.vertexShader="varying vec3 snowSlope;\n"+shader.vertexShader.replace(
+      "#include <project_vertex>","#include <project_vertex>\n snowSlope=normalMatrix*normal;");
+    shader.fragmentShader="varying vec3 snowSlope;\n"+shader.fragmentShader.replace(
+      "vec3 delta=surfacePos-burstOrigin;",`
+      vec3 n=normalize(snowSlope);
+      vec3 lightDir=mat3(viewMatrix)*vec3(-.43,.65,-.42);
+      float reliefLight=dot(n,lightDir)-.65;
+      gl_FragColor.rgb*=clamp(1.+reliefLight*.48,.59,1.105);
+      vec3 delta=surfacePos-burstOrigin;`);
+  };
+  // A tapered height field follows the terrain and sinks below it at its rim.
+  function driftLine(x,z,length,width,high,alongZ=false,floor=groundY){
+    const nx=Math.max(10,Math.ceil((alongZ?width:length)*8));
+    const nz=Math.max(10,Math.ceil((alongZ?length:width)*8));
+    const g=new T.PlaneGeometry(alongZ?width:length,alongZ?length:width,nx,nz);
+    g.rotateX(-Math.PI/2);
+    const p=g.attributes.position;
+    for(let i=0;i<p.count;i++){
+      const X=x+p.getX(i),Z=z+p.getZ(i);
+      const a=alongZ?Z:X,b=alongZ?X:Z;
+      const u=(alongZ?p.getZ(i):p.getX(i))*2/length;
+      const v=(alongZ?p.getX(i):p.getZ(i))*2/width;
+      const center=.13*Math.sin(a*1.73+b)+.052*Math.sin(a*5.26);
+      const d=(v-center)/(.81+.089*Math.sin(a*2.63));
+      const ridge=Math.max(0,1-d*d)**2*Math.min(1,Math.max(0,1-u*u)*length*.52)**2;
+      const lump=.79+.16*Math.sin(a*2.34+b)+.11*Math.cos(a*4.2-b*3)+.043*Math.cos(14*b+9*a);
+      p.setXYZ(i,X,floor(X,Z)-.009+high*ridge*lump,Z);
+    }
+    g.computeVertexNormals();
+    put(g,0,0,0,1,1,1,white,0,0,0,driftMat);
+  }
+
   // 写实建筑立面：生图砖房正立面贴到每栋房子临街面，各户色调微差
   const facadeTex = new T.TextureLoader().load(window.REAL_ASSETS.facade, () => {
     facadeMats.forEach((mt) => (mt.needsUpdate = true));
@@ -769,7 +805,7 @@ function buildVillage(host) {
     shade(x, z, 10, 10);
   }
   for (let side of [-1, 1]) {
-    for (let z of [4, -3, -13, -21, -31])
+    for (let z of [4, -3, -13, -21])
       house(side * 8, z, (-side * Math.PI) / 2);
   }
   // Courtyard gate. Sample uninterrupted masonry from the house atlas at
@@ -837,8 +873,6 @@ function buildVillage(host) {
           bricks(x,1.09,-6+face*.212,.621,1.63,yaw,[0xe5dcd7,0xe9deda,0xece5df][j%3],j%2);
           for(const [y,h,color] of [[.14,.28,0xbdb8b6],[.303,.046,0xe2d6be]])
             box(x,y,-6+face*.229,.612,h,.1,color,0,0,0,stoneMat);
-          const r=.17+.16*noise();
-          ball(x,.026,-6+face*.28,.42,r*.5,r,snow,0,0,0,snowMat);
         }
         bricks(px,1.56,-6+face*.383,.58,2.38,yaw,0xe7dbcf,0);
         paper(px,1.55,-6+face*.39,.293,2.15,face,side*face>0?0:1);
@@ -905,8 +939,8 @@ function buildVillage(host) {
   for (let sd of [-1, 1])
     for (let fx of [3.4, 5.6, 7.8]) prop("fence", sd * fx, -36.8, 1.15, 0);
   for (let sd of [-1, 1]) {
-    postLamp(sd*2.35,2.35,-36.8,.24,sd);
-    ball(sd * 2.6, 0.12, -36.4, 0.85, 0.34, 0.7, 0xb4c2da, 0, sd, 0, snowMat);
+    postLamp(sd*2.92,2.35,-36.8,.24,sd);
+    driftLine(sd*5.69,-36.69,7.35,1.94,.58);
   }
   for (let side of [-1, 1]) {
     let x = side * 2.55;
@@ -977,6 +1011,11 @@ function buildVillage(host) {
   }
   treeSpots.push([-6.4, -35.5, 6.4, 0], [6.6, -35.8, 7.1, 1],
     [-7.2, 6.5, 5.8, 2], [7.4, 5.5, 6.2, 0]);
+  for(const side of [-1,1]){
+    for(const z of [-28.94,-31.18,-33.42,-35.66])prop("fence",side*5.94,z,1.16,Math.PI/2);
+    driftLine(side*5.83,-32.4,10.34,2.45,.68,true);
+    treeSpots.push([side*7.7,-31.28,6.2,1],[side*9.25,-28.7,5.67,2]);
+  }
   const banks=[];
   for (let i = 0; i < 300; i++) {
     let x = rand() * 10 - 5,
@@ -1009,7 +1048,7 @@ function buildVillage(host) {
       for(let j=0;j<idx.length;j+=3)[idx[j],idx[j+1]]=[idx[j+1],idx[j]];
     }
     bank.computeVertexNormals();
-    put(bank,0,0,0,1,1,1,0xe3ecfc,0,0,0,snowMat);
+    put(bank,0,0,0,1,1,1,white,0,0,0,driftMat);
   }
   // One continuous drift per roadside. Feather at entrances and into the road.
   for(const side of [-1,1]){
@@ -1024,14 +1063,14 @@ function buildVillage(host) {
         const r=1-((x-cx)/w)**2-((z-cz)/d)**2;
         if(r>0)h=Math.max(h,high*r**1.52);
       }
-      const door=Math.min(...[4,-3,-13,-21,-31,...(side>0?[-26]:[])].map(at=>Math.abs(z-at)));
+      const door=Math.min(...[4,-3,-13,-21,...(side>0?[-26]:[])].map(at=>Math.abs(z-at)));
       const edge=Math.min(1,Math.max(0,(door-.82)*1.95),Math.max(0,(Math.abs(x)-3.04)*1.5),
         Math.max(0,19.5-Math.abs(z+13.5)));
       h*=edge*edge*(3-2*edge);
       pos.setXYZ(i,x,h*(1+.083*Math.sin(12*x+4*z)+.059*Math.cos(11*z-6*x))-.019,z);
     }
     geo.computeVertexNormals();
-    put(geo,0,0,0,1,1,1,0xdbe5f4,0,0,0,snowMat);
+    put(geo,0,0,0,1,1,1,white,0,0,0,driftMat);
   }
   // 梅树
   function plum(x, z) {
@@ -1102,7 +1141,7 @@ function buildVillage(host) {
     box(1, 0.639, z, 1.12, 0.074, 0.7, snow, 0, 0, 0, snowMat);
   }
 
-  // ---- 第二轮细节：年货摊、冰河石桥、生活道具、灯光倒影 ----
+  // ---- 第二轮细节：年货摊、村口牌坊、生活道具、灯光倒影 ----
   const pool = new T.MeshBasicMaterial({
     map: fade, transparent: true, depthWrite: false,
     color: 0xff8b2a, opacity: 0.25,
@@ -1169,7 +1208,7 @@ function buildVillage(host) {
   for(const x of [-2.01,2.01])for(const z of [-6.88,-5.12])lightPool(x,z,1.92,1.86);
   // 每栋房子门前一滩暖光、石阶和门垫
   for (let side of [-1, 1])
-    for (let z of [4, -3, -13, -21, -31]) {
+    for (let z of [4, -3, -13, -21]) {
       lightPool(side * 5.55, z, 2.6, 3.4);
       box(side * 5.82, 0.045, z, 0.62, 0.05, 1.7, white, 0, 0, side * 0.2, stoneMat); // 门口斜坡石板
       box(side * 5.45, 0.025, z, 0.7, 0.05, 1.25, 0xa52a20);
@@ -1248,11 +1287,7 @@ function buildVillage(host) {
     for(const side of [-1,1]){
       put(plane,x-1.21,.024,z+side*.94,2.7,2.44,1,white,-Math.PI/2,0,0,spill);
       shade(x-.685,z+side*1.43,.8,.82);
-      for(let j=0;j<9;j++){
-        const dx=-.75+.103*j, dz=side*(1.53+.073*Math.cos(3.5*j));
-        ball(x+dx,.07,z+dz,.205,.084+.037*Math.sin(7*j),.207,0xc8d3e3,0,.13*j,0,snowMat);
-      }
-      ball(x-.84,.078,z+side*1.454,.283,.178,.224,0xcdd5e4,0,0,0,snowMat);
+      driftLine(x-.17,z+side*1.5,2.28,1.07,.22);
     }
     box(x,.871,z,1.32,.108,3,white,0,0,0,woodMat);
     box(x,.443,z,1.14,.796,2.84,0xb69077,0,0,0,woodMat);
@@ -1278,7 +1313,7 @@ function buildVillage(host) {
         const top=2.545+dx*.172;
         box(x+dx,top/2,z+dz,.109,top,.114,white,0,0,0,woodMat);
         box(x+dx,.109,z+dz,.22,.218,.23,white,0,0,0,stoneMat);
-        ball(x+dx,.086,z+dz,.267,.126,.252,0xc5d3e1,0,0,0,snowMat);
+
         for(const dy of [.08,.12,.16])cyl(x+dx,top-dy,z+dz,.081,.026,.081,0x92683c);
         beam([dx,top-.41,dz],[dx,top-.067,dz-side*.362],.042);
       }
@@ -1287,7 +1322,7 @@ function buildVillage(host) {
       beam([-.67,1.979,dz],[-.24,2.483,dz],.046);
       beam([.76,2.03,dz],[.295,2.581,dz],.043);
       box(x+.09,2.56,z+dz,1.99,.096,.11,white,0,0,.169,woodMat);
-      ball(x+.12,.063,z+side*1.56,.736,.182,.272,0xbfcce0,0,0,0,snowMat);
+      driftLine(x+.11,z+side*1.56,2.35,.97,.23);
       box(x+.901,.274,z+side*1.043,.485,.513,.647,0xb09077,0,0,0,woodMat);
     }
     for(const dx of [-.755,.12,.898])
@@ -1371,32 +1406,73 @@ function buildVillage(host) {
       halos[halos.length-1].userData.sway=[X,Z,2.393-Y];
     }
   })();
-  // 冰河 + 石桥（村口尽头，可走过桥）
-  (function river() {
-    box(0, 0.015, -32.7, 20, 0.03, 2.5, 0x8fa8c8, 0, 0, 0, riverMat);
-    // 第七轮：删掉河面红黄反光线，只留冰纹
-    for (let side of [-1, 1]) {
-      block(side * 5.6, -32.7, 8.8, 2.5);
-      for (let i = 0; i < 4; i++)
-        prop("reeds", side * (2.2 + i * 1.9), -31.55, 1.05, null);
-    }
-    for (let i = 0; i < 9; i++) {
-      let z = -33.85 + i * 0.29, y = 0.16 + Math.sin((i / 8) * Math.PI) * 0.34;
-      box(0, y, z, 2.15, 0.13, 0.31, i % 2 ? 0xb8aca2 : 0xcabfb2, 0, 0, 0, stoneMat);
-      box(0, y + 0.075, z, 2.2, 0.03, 0.2, snow, 0, 0, 0, snowMat);
-    }
-    for (let side of [-1, 1]) {
-      for (let i = 0; i < 5; i++) {
-        let z = -33.8 + i * 0.56,
-          y = 0.16 + Math.sin((i / 4) * Math.PI) * 0.34;
-        cyl(side * 1.02, y + 0.34, z, 0.045, 0.68, 0.045, white, 0, 0, 0, woodMat);
-        ball(side * 1.02, y + 0.72, z, 0.085, 0.07, 0.085, snow);
+  // Three timber bays marking the village entrance. Leave the path to the
+  // skating slope and the sightline to the midnight display clear.
+  (function paifang(){
+    const z=-35.36,paint=0x962817,trim=0xd5a054,dark=0x482620,teal=0x21514e;
+    const beam=(x,y,w,h,d,c)=>box(x,y,z,w,h,d,c);
+    for(const side of [-1,1]){
+      for(const outer of [false,true]){
+        const x=side*(outer?4.52:2.11),h=outer?2.77:3.69;
+        block(x,z,.64,.7);
+        shade(x,z,2.3,1.87);
+        for(const [y,w,height] of [[.09,.79,.18],[.35,.6,.38],[.57,.69,.09]]){
+          box(x,y,z,w,height,w,0xbcb3a4,0,0,0,stoneMat);
+        }
+        cyl(x,(h+.58)/2,z,.195,h-.58,.195,paint);
+        for(const y of [.67,.77,h-.52,h-.41])cyl(x,y,z,.205,.039,.205,trim);
+        for(const f of [-1,1]){
+          box(x,1.67,z+f*.193,.042,1.64,.016,0xd34223);
+          for(let k=0;k<3;k++)
+            box(x,h-.32+k*.113,z+f*.16,.5+k*.2,.104,.52+k*.17,k===1?paint:teal);
+        }
+        driftLine(x,z+.31,1.92,1.17,.215);
       }
-      box(side * 1.02, 0.86, -32.7, 0.07, 0.07, 2.5, white, 0.1, 0, 0, woodMat);
+      const x=side*3.31;
+      beam(x,2.33,2.41,.32,.31,paint);
+      beam(x,2.54,2.55,.07,.48,trim);
+      for(const face of [-1,1]){
+        box(x,2.33,z+.164*face,1.68,.205,.035,teal);
+        for(let j=-2;j<=2;j++)box(x+.305*j,2.33,z+.19*face,.108,.108,.035,trim,0,0,.785);
+      }
+      lantern(x,1.74,z,.262,2.17);
+      lightPool(x,z,2.56,2.2);
+      // Decorative braces beneath the main lintel.
+      for(const f of [-1,1]){
+        box(side*1.72,2.765,z+f*.12,.97,.138,.128,paint,0,0,-side*.79);
+        box(side*1.73,2.775,z+f*.185,.91,.034,.021,trim,0,0,-side*.79);
+      }
     }
-    postLamp(-1.45,1.65,-31.35,.21,-1);
-    postLamp(1.45,1.65,-34.05,.21,1);
-    lightPool(0, -31.2, 3.4, 1.6);
+    beam(0,3.23,4.59,.54,.43,paint);
+    beam(0,2.935,4.64,.069,.47,trim);
+    beam(0,3.56,5.08,.135,.63,teal);
+    for(const face of [-1,1]){
+      box(0,3.24,z+face*.249,4.17,.35,.08,teal);
+      for(const side of [-1,1])for(let j=0;j<3;j++)
+        box(side*(1.2+j*.24),3.24,z+face*.31,.125,.125,.04,trim,0,0,.785);
+      box(0,3.246,z+face*.32,2.12,.728,.125,dark);
+      inscription(scene,"太平村",1.994,.633,0,3.246,z+face*.39,"#401e19","#ffda83").rotation.y=face<0?Math.PI:0;
+    }
+    // Cambered roof strips, exposed rafters, round tile ends and snow caps.
+    function eaves(cx,h,w,n){
+      const step=w/n;
+      for(let i=0;i<n;i++){
+        const u=(i+.5)*2/n-1,x=cx+u*w*.5;
+        const lift=.27*u**4,y=h+lift,roll=Math.atan(2.16*u**3/w);
+        box(x,y+.255,z,step*1.28,.16,.2,dark,0,0,roll);
+        box(x,y+.36,z,step*1.28,.087,.225,snow,0,0,roll,snowMat);
+        for(const f of [-1,1]){
+          box(x,y+.09,z+f*.36,step*1.23,.14,.82,0x372f30,f*.39,0,roll);
+          box(x,y+.181,z+f*.39,step*1.24,.082,.82,0xe2e8f2,f*.39,0,roll,snowMat);
+          box(x,y-.098,z+f*.46,.102,.11,.55,paint,f*.21,0,roll);
+          cyl(x,y-.048,z+f*.778,.09,.127,.09,0x504443,Math.PI/2);
+          cyl(x,y-.048,z+f*.847,.047,.016,.047,0x967251,Math.PI/2);
+        }
+      }
+    }
+    eaves(0,3.78,5.84,31);
+    for(const side of [-1,1])eaves(side*3.5,2.82,3.08,17);
+    shade(0,z,10.6,2.37);
   })();
   // 沿街生活道具：立体模型（柴垛/水缸/长椅/自行车/晾衣绳）
   for (let [x, z] of [[-4.9, -8.6], [4.9, -16.2], [-4.9, -25.8]]) {
@@ -1420,7 +1496,7 @@ function buildVillage(host) {
   // ---- 黑网吧：村口东侧、自家这边小路过去（第九轮）----
   (function cafe() {
     const x = 8, z = -26;
-    // The houses at -21 and -31 leave a three-metre bay between their walls.
+    // Last storefront before the village entrance.
     const face=-Math.PI/2;
     box(x,1.5,z,4,3,2.98,white,0,0,0,wallMat);
     block(x,z,4,2.98);
@@ -1473,15 +1549,9 @@ function buildVillage(host) {
       box(5.22,2.79,z+side*1.127,.038,.038,.298,0xffd091,0,0,0,lit);
     }
     lightPool(x - 3.4, z, 3, 4);
-    // 小路：从村街东侧踩实的雪路通到网吧门口，两侧雪堆+脚印
-    for (let i = 0; i < 26; i++) {
-      const px = 3.2 + i * 0.11, pz = -23.4 - i * 0.1;
-      ball(px, 0.012, pz, 0.34, 0.02, 0.3, 0xc7d2e6, 0, i, 0, snowMat);
-      if (i % 3 === 0) {
-        ball(px + 0.55, 0.06, pz + 0.4, 0.4, 0.16, 0.36, 0xa7b8d2, 0, i, 0, snowMat);
-        ball(px - 0.5, 0.06, pz - 0.45, 0.38, 0.15, 0.34, 0xb4c2da, 0, i * 2, 0, snowMat);
-      }
-    }
+    // Leave a flat approach to the cafe between the windrows.
+    driftLine(4.62,-24.15,2.95,.98,.245);
+    driftLine(4.67,-27.59,2.84,1.1,.29);
     prop("bench", 5.0, -24.6, 0.95, -Math.PI / 2);
     prop("jar", 5.1, -27.6, 0.92, null);
   })();
@@ -1562,32 +1632,16 @@ function buildVillage(host) {
       winterSurface(skirtMat,false);
       scene.add(new T.Mesh(skirtGeo,skirtMat));
     }
-    for (let sd of [-1, 1]) { // 坡道两侧雪堆护栏，高度随坡面
-      for (let j = 0; j < 7; j++) {
-        const z = -36.9 - j * 0.68;
-        ball(sd * 2.5, gy(z) + 0.12, z, 0.68, 0.34, 0.66,
-          j % 2 ? 0xa7b8d2 : 0xbcc9de, 0, j, 0, snowMat);
-        ball(sd * 2.95, gy(z) + 0.02, z - 0.3, 0.8, 0.26, 0.7,
-          0x9fb0cc, 0, j * 2, 0, snowMat);
-      }
+    for(const sd of [-1,1]){
+      driftLine(sd*2.62,-38.92,6.3,2.03,.58,true);
       postLamp(sd*2.3,2.5,-40.6,.23,sd);
     }
-    // Irregular snow banks break up the straight edge of the ice plane.
-    for(let i=0;i<39;i++){
-      const x=6.8+i*.99;
-      for(const z of [-40.55,-63.8]){
-        ball(x,.31,z+.24*Math.cos(i*1.73),.98,.18+.12*Math.sin(i*2),.73,
-          i%3?0xd6e3f4:0xb3c6d8,0,i*.6,0,snowMat);
-      }
-    }
-    // A low snow rim and lanterns mark the far turn and the route back.
-    for(let j=0;j<=24;j++){
-      const z=-40.95-j*.94;
-      ball(river.east+1.35+.27*Math.sin(j),.32,z,1.38,.42+.15*Math.cos(j),1.21,0xd3e3f6,0,j*.1,0,snowMat);
-      if(j>12)ball(6.1,.54,z,.62,.51,.8,0xc1cee5,0,j*.2,0,snowMat);
-      if(j%6===2)prop("reeds",river.east+1,z,1.2,null,.55);
-    }
-    for(const z of [-43.8,-48.3]){
+    const iceHeight=()=>.32;
+    for(const z of [-40.96,-63.55])driftLine(25.8,z,40.1,2.25,.48,false,iceHeight);
+    driftLine(river.east+1.24,-52.36,25.2,3.68,.94,true,iceHeight);
+    driftLine(6.17,-57.86,13.08,2.07,.89,true,iceHeight);
+    for(let j=2;j<=24;j+=6)prop("reeds",river.east+1,-40.95-j*.94,1.2,null,.55);
+    for(const z of [-43.1,-48.3]){
       postLamp(6.1,2.56,z,.25,-1);
     }
     // 冰面只保留材质内的细纹。跳过旧白条的随机序列，保持岸边布景位置。
@@ -1595,19 +1649,13 @@ function buildVillage(host) {
     for (let i = 0; i < 26; i++) // 平台脚印（静态雪痕）
       ball(-1.5 + Math.sin(i * 0.4) * 1.6 + (i % 2 ? 0.18 : -0.18), 1.205,
         -41.2 - i * 0.42, 0.09, 0.006, 0.17, 0x8fa2c4, 0, i % 2 ? 0.15 : -0.15);
-    // 平台南缘/冰面西缘雪堆封缝，消盒体硬边
-    for (let j = 0; j < 12; j++)
-      ball(-6.2 + j * 1.05, 1.18, -40.85, 0.72, 0.24, 0.55,
-        j % 2 ? 0xa7b8d2 : 0xc3cfe2, 0, j * 1.7, 0, snowMat);
-    for (let j = 0; j < 10; j++)
-      if(j<2||j>6)ball(6.25, .36, -41.6 - j * 1.12, 0.5, 0.2, 0.62,
-        j % 2 ? 0xb4c2da : 0xa7b8d2, 0, j, 0, snowMat);
+    for(const sd of [-1,1])driftLine(sd*4.48,-40.93,5.28,1.76,.39);
+    driftLine(6.23,-42.14,3.14,1.42,.31,true);
+    driftLine(6.23,-50.78,4.93,1.58,.39,true);
     // 路西侧封死：立体栅栏+雪堆
     for (let fz of [-42.6, -45.1, -47.6, -50.1])
       prop("fence", -6.6, fz, 1.15, Math.PI / 2, 1.2);
-    for (let j = 0; j < 9; j++)
-      ball(-6.05, 1.3, -41.8 - j * 1.2, 0.7, 0.3, 0.75,
-        j % 2 ? 0xa7b8d2 : 0xbcc9de, 0, j * 1.3, 0, snowMat);
+    driftLine(-6.04,-46.98,13.86,2.33,.66,true);
     // 河边空地道具：芦苇、雪橇、柴垛、灯笼杆
     for (let j = 0; j < 7; j++)
       if(j<2||j>4)prop("reeds", 6.05, -42.2 - j * 1.55, 1.25, null, .38);
@@ -1657,7 +1705,7 @@ function buildVillage(host) {
   }
   groups.clear();
 
-  // ---- NPC：守摊、扫雪、玩仙女棒的孩子、桥边邻居 ----
+  // ---- NPC：守摊、扫雪、玩仙女棒的孩子、村口邻居 ----
   const people = [];
   function person(x,z,tex,height,name,lines){
     const model=MODELS.villager(height,tex);
@@ -1694,8 +1742,8 @@ function buildVillage(host) {
   person(-3.55, -15.6, "npc-b0", 1.66, "二婶",
     ["谁家孩子啊，炮都扔我脚边了！", "过年就得热闹，接着放！",
      "小心点，别往人堆里扔。"]);
-  person(2.25, -30.7, "npc-b2", 1.72, "桥边李叔",
-    ["桥上滑，站稳了再点火！", "这一下，河里的鱼都醒了。",
+  person(2.25, -30.7, "npc-b2", 1.72, "村口李叔",
+    ["过了牌坊，走雪坡去滑冰！", "这一下，河里的鱼都醒了。",
      "往冰面上扔，听个脆响。"]);
   person(-3.55, -28.4, "npc-b1", 1.68, "孙爷爷",
     ["哎哟，我这盘棋都让你震乱了。", "过年放炮，图个热闹！",
@@ -1737,7 +1785,7 @@ function buildVillage(host) {
   const smoke = [];
   const smokeMat = new T.SpriteMaterial({ map: fade, color: 0xdfe6f5,
     transparent: true, depthWrite: false, opacity: 0.32 });
-  for (let side of [-1, 1]) for (let z of [4, -3, -13, -21, -31])
+  for (let side of [-1, 1]) for (let z of [4, -3, -13, -21])
     for (let i = 0; i < 2; i++) {
       const sp = new T.Sprite(smokeMat.clone());
       sp.userData = { x: side * 8.7, z: z - 1.1, off: i / 2 + rand() * 0.2 };
@@ -1801,8 +1849,6 @@ function buildVillage(host) {
     { id: "first", name: "爷爷奶奶家", x: -5.7, z: -13, kind: "family0" },
     { id: "second", name: "姥姥姥爷家", x: 5.7, z: -13, kind: "family1" },
     { id: "li", name: "李叔家", x: 5.7, z: -21, kind: "guest", host: "李叔" },
-    { id: "sun", name: "孙爷爷家", x: -5.7, z: -31, kind: "guest", host: "孙爷爷" },
-    { id: "zhou", name: "周婶家", x: 5.7, z: -31, kind: "guest", host: "周婶" },
     { id: "cafe", name: "黑网吧", x: 5.82, z: -26, kind: "cafe" },
     { id: "stall", name: "鞭炮摊", x: 2.55, z: -19.3, kind: "stall" },
   ];
@@ -2876,7 +2922,7 @@ function buildVillage(host) {
     return "";
   }
   return {
-    village:{scene,people,fade,set lampBoost(v){lampBoost=v;},kid:people[1],hat,nose:snowFigure.children[0].userData.nose},
+    village:{scene,driftMat,people,fade,set lampBoost(v){lampBoost=v;},kid:people[1],hat,nose:snowFigure.children[0].userData.nose},
     pos,
     setNight(k) {
       const v = Math.max(0, Math.min(1, k));

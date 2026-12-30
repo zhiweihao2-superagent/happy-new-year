@@ -3,7 +3,7 @@
 const outingSpots=[
   ["雪人",-1.63,-.4,"逗逗雪人"],["铁锅",-2.2,2.6,"玩铁锅"],["易拉罐",1.55,-9,"踢罐子"],
   ["积雪树",-2.6,-11,"摇树枝"],["鸡群",2,-16,"追小鸡"],["冰面",8,-44,"敲冰面"],
-  ["雪堆",2.7,-23.6,"翻雪堆"],["大钟",-2,-31,"敲新年钟"]
+  ["雪堆",2.7,-23.6,"翻雪堆"],["大钟",-4.15,-32.05,"敲新年钟"]
 ];
 function outingScene(w){
   const {scene,kid,hat,nose}=w.village,T=THREE;
@@ -89,7 +89,7 @@ function outingScene(w){
     const m=new T.Mesh(new T.PlaneGeometry(size,size*.84),new T.MeshBasicMaterial({map:shadeMap,transparent:true,depthWrite:false}));
     m.position.set(x,.022,z);m.rotation.x=-Math.PI/2;parent.add(m);return m;
   }
-  for(const j of [1,2,3,4,6,7]){
+  for(const j of [1,2,3,4,7]){
     const [,x,z]=outingSpots[j];shadow(root,x,z,[0,1.32,.51,2.4,1.9,0,3,2.4][j]);
   }
   const basin=MODELS.sculpt("pan");
@@ -151,19 +151,21 @@ function outingScene(w){
     g.userData={neck,legs};g.scale.setScalar(j===0?1.12:.82+j*.06);
   }
   // A single wind-shaped bank with small surface ripples and a hollow.
-  const bank=new T.PlaneGeometry(2.86,1.94,38,26);
-  const points=bank.attributes.position;
-  for(let j=0;j<points.count;j++){
-    const x=points.getX(j),z=points.getY(j);
-    const edge=Math.max(0,1-x*x*.48-z*z*1.08);
-    const bump=.58+.12*Math.sin(x*4+z)+.058*Math.cos(z*9-x*2)+.022*Math.sin(x*17+z*9);
-    points.setZ(j,Math.pow(edge,.77)*bump-.015);
+  function packedDrift(parent,scale,phase){
+    const bank=new T.PlaneGeometry(3.1,2.1,38,26);
+    const points=bank.attributes.position;
+    for(let j=0;j<points.count;j++){
+      const x=points.getX(j),z=points.getY(j);
+      const edge=Math.max(0,1-x*x*.44-z*z*.96);
+      const bump=.51+.093*Math.sin(x*3+z+phase)+.04*Math.cos(z*8-x*2)+.018*Math.sin(x*15+z*9);
+      points.setZ(j,edge*edge*(1.16*bump+.06*Math.sin(5*x-4*z+phase)));
+    }
+    bank.computeVertexNormals();
+    const mesh=new T.Mesh(bank,w.village.driftMat);
+    mesh.rotation.x=-Math.PI/2;mesh.scale.setScalar(scale);mesh.position.y=-.007;
+    parent.add(mesh);return mesh;
   }
-  bank.computeVertexNormals();
-  const drift=new T.Mesh(bank,finish(["#ccdaef","#f3f9ff","#e3ecfc"],null,3));
-  drift.rotation.x=-Math.PI/2;pile.add(drift);
-  for(let j=0;j<12;j++)part(pile,0,white,Math.sin(j*7)*1.16,.022,.64*Math.cos(j*7),.053+j*.002,.042,.052);
-  bake(pile);
+  const drift=packedDrift(pile,1,0);
   // Keep the village entrance snowman separate from the courtyard quest.
   const buddy=group(pile,0,0,0),snowBody=group(buddy,0,0,0),snowHead=group(buddy,0,0,0);
   const outfit=group(snowHead,0,0,0);
@@ -209,6 +211,7 @@ function outingScene(w){
     if(stage!==oldStage){formed=oldStage<0?-10:t;oldStage=stage;}
     const f=Math.min(1,(t-formed)/.68),k=f*f*(3-2*f);
     const progress=Math.max(0,stage-1+k);
+    drift.position.y=-.012;
     drift.scale.z=1-.71*Math.min(1,progress*.65);
     buddy.visible=stage>0;
     if(!buddy.visible)return;
@@ -265,10 +268,8 @@ function outingScene(w){
   // Revisit the doorway after the errand to see both strips and the lintel.
   const drifts=[-2.13,-1.63,-1.13].map((x,j)=>{
     const drift=group(root,x,0,.5+.11*Math.sin(j*2));
-    for(let k=-2;k<=2;k++){
-      part(drift,0,k%2?0xfffaff:0xe1ebfa,k*.071,.053,.1*Math.cos(k*4),.146,.108-.018*Math.abs(k),.185);
-    }
-    bake(drift);shadow(drift,0,0,.66);return drift;
+    packedDrift(drift,.34,j*2.7);
+    return drift;
   });
   const paving=group(root,-1.63,.017,.5);
   for(let j=-2;j<=2;j++)for(let i=-1;i<=1;i++)

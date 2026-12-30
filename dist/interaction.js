@@ -45,7 +45,7 @@ function villageInteractions(w,s,v){
       if(jobs[id]>=0)return job(jobs[id]);
       if(id===0)return ["老周 · 鞭炮摊\n选一种喜欢的炮，点价格购买 ›","go:stall"];
       if(id===1)return ["小虎：一起去玩吧！\n点这里邀请同行，能一起放烟花、比赛 ›","friend"];
-      return ["李叔：过桥往右，下雪坡就到冰面\n点这里去河边找冰车 ›","bankSide"];
+      return ["李叔：过牌坊往右，下雪坡就到冰面\n点这里去河边找冰车 ›","bankSide"];
     }
     if(kind==="door")return [id.name+" · "+({cafe:"进屋玩排雷、翻翻乐",own:"进屋看账单或出门拜年",shop:"进店选商品",stall:"找老周买鞭炮"}[id.kind]||"敲门拜年，选句吉祥话")+" ›","go:enter"];
     if(kind==="station")return id==="wood"?["柴火垛 · 对准顶部的金圈摆放 ›","go:wood"]:["砖台 · 选好烟花放上去，再划火柴 ›","go:"+id];
