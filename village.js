@@ -11,7 +11,7 @@ const potChoices=[
   {id:3,name:"地老鼠",label:"翻过头顶",height:2.1,time:1.36,turns:3,size:.24},
   {id:5,name:"二踢脚",label:"飞过屋檐",height:5.1,time:2.16,turns:5,size:.29}
 ];
-function outingScene(w){
+function outingScene(w,fx){
   const {scene,kid,hat,nose}=w.village,T=THREE;
   const root=new T.Group();scene.add(root);
   const geo=[new T.SphereGeometry(1,12,8),new T.CylinderGeometry(1,1,1,20),
@@ -364,7 +364,7 @@ function outingScene(w){
     sit(dog,.245,.42,-.07);dog.visible=true;dog.scale.set(.8,.75,.8);
     dog.rotation.y=a+Math.sin(t*2)*.32;
   }
-  const rescue=yardRescue(w,root,group,part,bake,pipe);
+  const rescue=yardRescue(w,root,group,part,bake,pipe,fx);
   const flurry=group(root,-2.6,0,-11);
   for(let i=0;i<15;i++)part(flurry,0,white,Math.sin(i*7)*.84,0,Math.cos(i*7)*.84,.025,.031,.026);
   const home=[kid.x,kid.z], started=items.map(()=>-99);
@@ -534,7 +534,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
   const defaults={steps:[0,0,0],upset:{},tips:[],owned:[],found:[],scolds:[],jobs:[0,0,0],loot:[0,0,0,0,0,0,0],
     hidden:0,mom:0,received:s.earned||0,spent:0,lit:0,hats:0,trouble:0,record:0};
   const v=s.outing=Object.assign(defaults,s.outing||{});
-  const village=w&&w.village?outingScene(w):null;
+  const village=w&&w.village?outingScene(w,fx):null;
   const ui=w&&village?villageInteractions(w,s,v):null;
   let context=null,riding=false,returnAt=0;
   v.watchUntil=0;

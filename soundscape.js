@@ -16,7 +16,7 @@ function villageAudio(ctx){
   function bake(key){
     if(cache[key])return cache[key];
     const length={chain:3.55,boom:2.1,crack:.65,launch:1,spin:.43,fuse:.9,
-      spray:.62,drum:.64,gong:2.8,clash:1.25,snowL:.26,snowR:.26,glide:.61,brake:.34,coin:.58};
+      splash:.88,spray:.62,drum:.64,gong:2.8,clash:1.25,snowL:.26,snowR:.26,glide:.61,brake:.34,coin:.58};
     const buf=ctx.createBuffer(1,Math.floor(length[key]*sr),sr),a=buf.getChannelData(0);
     function layer(start,duration,fn){
       const k=Math.floor(start*sr),n=Math.min(a.length-k,Math.floor(duration*sr));
@@ -31,7 +31,18 @@ function villageAudio(ctx){
           +bass*2.8*Math.exp(-t*4/size)+.45*Math.sin(1.9*(1-Math.exp(-t*85))+t*335/size)*Math.exp(-t*22/size));
       });
     }
-    if(key==="chain"){
+    if(key==="splash"){
+      let low=0,mid=0;
+      layer(0,.86,t=>{
+        const n=R()*2-1;
+        low+=.055*(n-low);mid+=.38*(n-mid);
+        return (low*2+mid*.45)*Math.min(1,t*27)*Math.exp(-4*t);
+      });
+      for(let j=0;j<32;j++){
+        const hz=320+R()*1500;
+        layer(R()*.51,.13,t=>.11*Math.sin(t*hz*6.28*(1+t*2))*Math.exp(-46*t));
+      }
+    }else if(key==="chain"){
       let t=.01;
       while(t<3.06){
         hit(t,.4+R()*.6,.11+R()*.12);

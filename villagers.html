@@ -1772,6 +1772,7 @@ scarfTailMat());
           head.updateMatrix();
           target.set(side*.144,-.068,.009).applyMatrix4(head.matrix);
         }else target.set(side*.154,1.425,-.008);
+        if(rig.bucket&&index===0)target.copy(rig.bucket);
         wrist.lerp(target,p);
         const arc=Math.sin(p*Math.PI);
         wrist.z+=(granny?.39:.21)*arc;
@@ -1823,7 +1824,7 @@ scarfTailMat());
         rig.arms[0].rotation.x=-.15;
         rig.arms[0].rotation.z=-.12;
         const lift=greeting+(1-greeting)*alarm;
-        sleeves[0](lift,wave,lift?alarm/lift:0);
+        sleeves[0](rig.bucket?1:lift,wave,lift?alarm/lift:0);
         arm.rotation.x=-.19;
         arm.rotation.z=.14;
         if(role==="npc-a1"){
@@ -1860,7 +1861,8 @@ scarfTailMat());
       const park=Math.min(1,pose*1.9);
       broom.position.x+=(.47-broom.position.x)*park;
       broom.quaternion.slerp(parked,park);
-      sleeves.forEach(move=>move(pose));
+      broom.visible=!rig.bucket;
+      sleeves.forEach((move,j)=>move(rig.bucket&&j===0?1:pose));
     };
     return g;
   }
