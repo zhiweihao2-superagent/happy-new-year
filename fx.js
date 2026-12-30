@@ -29,7 +29,7 @@ function festivalFX(canvas) {
   const recycled=[];
   function adaptBudget(dtMs) { // DeepSeek 片段审查采用：更激进降预算
     if (dtMs > 20) budget = Math.max(0.25, budget * 0.8);
-    else if (dtMs < 12) budget = Math.min(ceiling, budget + 0.04);
+    else if (dtMs < 18) budget = Math.min(ceiling, budget + 0.009);
     return budget;
   }
   const emit = (n) => Math.max(2, Math.round(n * budget));
@@ -138,13 +138,29 @@ function festivalFX(canvas) {
     const p=recycled.pop()||{};
     p.x=o[0];p.y=o[1];p.z=o[2];p.vx=vx;p.vy=vy;p.vz=vz;p.color=color;
     p.life=p.ttl=life;p.g=g;p.size=size||.012;p.floor=api.floor(o[0],o[2])+.025;
-    p.seed=R()*tau;wparticles.push(p);
+    p.seed=R()*tau;p.fork=false;wparticles.push(p);return p;
   }
-  function hazeW(o, n) {
-    for (let i = 0; i < n; i++)
-      wpuffs.push({ x: o[0] + (R() - 0.5) * 0.5, y: o[1] + R() * 0.15,
-        z: o[2] + (R() - 0.5) * 0.5, life: 1, dx: R() * 0.4 - 0.15,
-        r: 0.25 + R() * 0.7 });
+  // Bake one soft, irregular plume. Small lobes soften the silhouette as it rolls.
+  let smokeMap;
+  function smokeSprite(){
+    if(smokeMap)return smokeMap;
+    const img=document.createElement("canvas");
+    img.width=img.height=128;
+    const ctx=img.getContext("2d");
+    for(let i=0;i<80;i++){
+      const a=i*2.4,d=38*Math.sqrt(i/80),r=10+19*(.5+.5*Math.sin(i*73));
+      const x=64+Math.cos(a)*d,y=64+Math.sin(a)*d*.85;
+      const g=ctx.createRadialGradient(x,y,0,x,y,r);
+      g.addColorStop(0,y<65?"#f1eddfa0":"#acb3c388");
+      g.addColorStop(.55,"#c4cad743");g.addColorStop(1,"#bac4d000");
+      ctx.fillStyle=g;ctx.fillRect(x-r,y-r,2*r,2*r);
+    }
+    smokeMap=img;return img;
+  }
+  function hazeW(o,n,scale=1){
+    for(let i=0;i<n&&wpuffs.length<48;i++)
+      wpuffs.push({x:o[0],y:o[1],z:o[2],life:1,roll:R()*3,
+        dx:(R()-.5)*.7,dz:(R()-.5)*.55,r:(.46+R()*.49)*scale});
   }
   function flashW(o, col, strength) {
     wflares.push({ x: o[0], y: o[1], z: o[2], col, life: 1, strength });
@@ -156,9 +172,9 @@ function festivalFX(canvas) {
     n = emit(n);
     if (opts.boom !== false) boom(big,api.pan(o[0],o[2]));
     flashW(o, col, big ? 2 : 0.65);
-    if (opts.haze !== false) hazeW(o, big ? 2 : 1);
+    if (opts.haze !== false) hazeW(o,big?2:1,opts.scale);
     if (o[1] < 2.4 && opts.paper !== false) {
-      if (opts.haze !== false) hazeW(o, 2);
+      if (opts.haze !== false) hazeW(o,2,opts.scale);
       const height=o[1]-api.floor(o[0],o[2]);
       if(height<.32 && opts.haze!==false && !api.onIce?.(o[0],o[2])){
         const count=emit(9);
@@ -174,10 +190,10 @@ function festivalFX(canvas) {
           age: 0, floor: api.floor(o[0],o[2])+.022,
           angle: R() * 6, color: j % 5 ? "#cc1b0c" : "#ffbc43" });
     }
-    if (opts.ring !== false && !big && o[1] < 1)
+    if (opts.ring !== false && !big && o[1] < 1 && !api.onIce?.(o[0],o[2]))
       wrings.push({ x: o[0], y: o[1], z: o[2], col, life: 1,
         r: big ? 2.6 : 1.1 });
-    let speed = big ? 6.2 : 2.6;
+    let speed = big ? 6.2 : opts.speed || 2.6;
     for (let i = 0; i < n; i++) {
       let a = R() * tau, e = Math.acos(2 * R() - 1);
       let v = speed * (shape === "ring" ? 1 : 0.25 + 0.85 * Math.sqrt(R()));
@@ -202,8 +218,11 @@ function festivalFX(canvas) {
       sparkW(o,v*dx,v*dy,v*dz,i%6?col:"#fff1c5",
         (.73+R()*.54)*(willow?2:big?1.2:.54),
         willow?3.9:big?2.2:4.6, .009+R()*.011);
-      if(big && i%4===0)
-        sparkW(o,-dx*2.2,-dy*2.2,-dz*2.2,"#ffdd8e",.67,1.9,.018);
+      if(big && i%4===0){
+        // A second, smaller crown survives the initial flash.
+        const core=shape==="ring"?3.36:2.25+R()*.74;
+        sparkW(o,-dx*core,-dy*core,-dz*core,i%8?gold:"#fff2b9",.92+R()*.19,2.2,.019);
+      }
     }
     if (shape === "peony")
       for (let j = 0; j < 7; j++) {
@@ -218,10 +237,10 @@ function festivalFX(canvas) {
     wrockets.push({ x: o[0], y: o[1], z: o[2], ex: e[0], ey: e[1],
       ez: e[2], age: 0, span: span || 0.75, col, shape, small });
     cue("launch",small?.13:.26,api.pan(o[0],o[2]),0,1/(span||.75));
-    hazeW(o, 1);
+    hazeW(o,1,small?.31:1);
   }
   function sprayW(o, vx, vy, vz, color, life) {
-    sparkW(o, vx, vy, vz, color, life || 0.75, 4.2, 0.008 + R() * 0.01);
+    return sparkW(o, vx, vy, vz, color, life || 0.75, 4.2, 0.008 + R() * 0.01);
   }
   const paper = [];
   function burst(x, y, col, n, shape, opts) {
@@ -302,7 +321,7 @@ function festivalFX(canvas) {
     const at = (dx, dy, dz) => [o[0] + dx, o[1] + dy, o[2] + dz];
     if (i === 0 && ready) {
       const impact=at(0,-.24,0);
-      burstW(impact,"#ffd890",33,"",{ring:false});
+      burstW(impact,"#ffd890",33,"",{ring:false,scale:.52,speed:3.6});
       for(let j=0;j<emit(22);j++){
         const a=j*2.4, v=2+R()*2;
         sparkW(impact,v*Math.cos(a),.4+R(),v*Math.sin(a),"#fff7d2",.16+R()*.2,7,.014);
@@ -322,7 +341,7 @@ function festivalFX(canvas) {
         glow(q.x, q.y, 0.07 * q.s, "#ffffff", 1); }
       if (ready) { cue("fuse",.12,0,0,1.3); once(0.51); }
     }
-    if (i === 2 || i === 3) {
+    if ((i === 2 || i === 3)&&!s.end) {
       let a;
       if(i===2){
         const phi=t*10+Math.sin(t*6),r=.15+t*.22;
@@ -336,20 +355,31 @@ function festivalFX(canvas) {
         if(api.block(m.x,z))m.angle=Math.PI-m.angle;else m.z=z;
         a=[m.x,api.floor(m.x,m.z)+.075+.09*Math.abs(Math.sin(t*17)),m.z];
       }
-      let q = proj(a[0], a[1], a[2]);
-      if (q && q.visible) glow(q.x, q.y, 0.14 * q.s, gold, 1);
-      for (let j = 0; j < dt * 80 * budget; j++) {
-        let th = R() * tau;
-        sprayW(a, Math.cos(th) * (0.7 + R()), R() * 1.2,
-          Math.sin(th) * (0.7 + R()), i === 2 ? gold : colors[3], 0.43);
+      // Two opposed rotating jets on the bee, a backward skid on the runner.
+      const bee=i===2,angle=bee?t*22:s.runner.angle;
+      const q=proj(...a);
+      if(q&&q.visible){
+        glow(q.x,q.y,.34*q.s,bee?gold:colors[3],.78);
+        glow(q.x,q.y,.11*q.s,"#fffadc",1);
       }
+      s.carry=(s.carry||0)+dt*(48+88*budget);
+      const jets=Math.floor(s.carry);s.carry-=jets;
+      for(let j=0;j<jets;j++){
+        const f=j/jets,theta=angle+(bee?Math.PI*(j%2)-22*dt*f:0)+(R()-.5)*.55;
+        const v=1.4+R()*2.8;
+        const source=s.prev?a.map((x,k)=>x+(s.prev[k]-x)*f):a;
+        sparkW(source,Math.sin(theta)*v,bee?-.5-R()*1.3:.3+R()*1.7,
+          Math.cos(theta)*v,j%4===0?"#fff7dc":bee?gold:j%3?colors[3]:"#ff762d",
+          .22+R()*.31,bee?2.3:6,.009+R()*.008);
+      }
+      s.prev=a;
       if (ready) { cue("spin",.15,api.pan(a[0],a[2]),0,i===2?1+t*.18:.64+R()*.12); once(.32); }
-      if (t > 2.8 && !s.end) { s.end = true;
+      if (t > 2.8) { s.end = true;
         burstW(a, i === 2 ? gold : colors[3], 49); }
     }
     if (i === 4 && ready) { launchW(o, at(0, 7.5, 0), ice, "ring", 1); once(4); }
     if (i === 5 && ready) {
-      burstW(o, gold, 36);
+      burstW(o,gold,46,"",{speed:5.4,scale:1.32});
       launchW(o, at(0, 6.8, 0), "#ff5637", "peony", 0.81);
       once(4);
     }
@@ -357,14 +387,14 @@ function festivalFX(canvas) {
       let a=at(Math.sin(t*16)*.12,.25-t*.064,.38-t*.25);
       if(ready)api.settle(a[0]+R()*.45-.225,a[2]+R()*.45-.225,t*7,"#d62516");
       const sparse = s.beat % 4 === 0;
-      burstW(a, sparse?gold:colors[0], sparse?18:9, "", { boom: false, ring: false,
-        paper: sparse, haze: sparse });
+      burstW(a, sparse?gold:colors[0], sparse?26:13, "", { boom: false, ring: false,
+        paper:sparse,haze:sparse,speed:sparse?4.3:3,scale:.75 });
       if(sparse){
         for(let j=0;j<emit(9);j++)
           sparkW(a,(R()-.5)*3,1+R()*2,R()-.5,"#ffba49",.49,6,.012);
       }
 
-      once(t < 1.2 ? 0.17 : t < 2.2 ? 0.13 : 0.1);
+      once((t<1.2?.16:t<2.2?.12:.09)*(s.beat%3===1?.72:1.1));
     }
     if ((i === 7 || i === 8) && t < 4.75) {
       // Schedule each of the seven jets even on the low graphics preset.
@@ -376,18 +406,29 @@ function festivalFX(canvas) {
         let k = (s.jet=(s.jet||0)+1)%7;
         let spread = i === 7 ? (R() - 0.5) * 0.5 : (k - 3) * 0.3 + R() * 0.05;
         let v = i===7 ? 3.7+1.35*Math.sin(t*5)+R()*1.8 : 4.3+.7*Math.cos((k-3)*.7)+R()*.5;
-        const side=Math.sin(spread)*v*(i===7 ? .55 : .83);
-        sprayW(at(0, 0.25, 0),side*Math.cos(yaw),Math.cos(spread)*v,
+        const side=Math.sin(spread)*v*(i===7 ? .68 : .83);
+        // Finer sparks peel away from the plume. The fan opens in seven lanes.
+        if(i===7&&k%3===0){
+          const th=R()*tau;
+          sparkW(at(0,.25,0),Math.cos(th)*1.4,v*.64,Math.sin(th)*1.4,
+            "#ff8831",.56+R()*.58,6.4,.009);
+        }
+        const star=sprayW(at(0, 0.25, 0),side*Math.cos(yaw),Math.cos(spread)*v,
           -side*Math.sin(yaw)+(R()-.5)*.45,
-          i === 7 ? (t % 1 < 0.5 ? gold : ice) : ["#26ffe2", "#a278ff", ice][k % 3],
+          i === 7 ? (t % 1 < 0.5 ? gold : ice) : ["#ff78a9","#ad86ff","#42f5e6","#fff3a6"][3-Math.abs(k-3)],
           1 + R() * 0.25);
+        if(star)star.fork=R()<.46;
       }
       let q = proj(o[0], o[1] + 0.25, o[2]);
-      if (q && q.visible) glow(q.x, q.y, 0.3 * q.s, i === 7 ? gold : ice, 0.85);
+      if(q&&q.visible){
+        glow(q.x,q.y,.39*q.s,i===7?gold:ice,.74);
+        glow(q.x,q.y,.13*q.s,"#fff8de",.9);
+      }
       if (ready) { if(api.light)api.light(i===7?gold:ice,.72,o); cue("spray",.21,api.pan(o[0],o[2]),0,i===7?.95:1.26); hazeW(o, 1); once(.41); }
     }
     if (i === 10 && ready && s.beat < 6) {
-      launchW(o, at(s.beat % 2 ? 2.2 : -2.2, 6.5 + (s.beat % 3), 0),
+      const side=s.beat%2?2.2:-2.2,yaw=s.yaw||0;
+      launchW(o,at(side*Math.cos(yaw),6.5+s.beat%3,-side*Math.sin(yaw)),
         [colors[0], colors[3], gold][s.beat % 3],
         ["peony", "ring", "willow"][s.beat % 3]);
       once(1);
@@ -558,22 +599,21 @@ function festivalFX(canvas) {
         b = y - 50 + t * 11;
       const sparse = beat % 4 === 0;
       burst(a, b, colors[0], 3, "", { boom: false, ring: false,
-        paper: sparse, haze: sparse });
+        paper:sparse,haze:sparse });
       if(sparse){
         for(let j=0;j<emit(9);j++)
-          sparkW(a,(R()-.5)*3,1+R()*2,R()-.5,"#ffba49",.49,6,.012);
+          spark(a,b,(R()-.5)*u*.64,-u*(.22+R()*.45),"#ffba49",.49,u*1.25,1.2);
       }
 
-      once(t < 1.2 ? 0.17 : t < 2.2 ? 0.13 : 0.1);
+      once((t<1.2?.16:t<2.2?.12:.09)*(s.beat%3===1?.72:1.1));
     }
     if ((i === 7 || i === 8) && t < 4.75) {
       // Schedule each of the seven jets even on the low graphics preset.
       s.carry=(s.carry||0)+dt*(i===8?84:52)*(.8+.68*budget);
       const jets=Math.floor(s.carry);
       s.carry-=jets;
-      const yaw=s.yaw||0;
       for (let j=0;j<jets;j++) {
-        let k = Math.floor(R() * 7),
+        let k = (s.jet=(s.jet||0)+1)%7,
           angle =
             -Math.PI * 0.5 +
             (i === 7 ? (R() - 0.5) * 0.45 : (k - 3) * 0.269 + R() * 0.04);
@@ -586,7 +626,7 @@ function festivalFX(canvas) {
             ? t % 1 < 0.5
               ? gold
               : ice
-            : ["#26ffe2", "#a278ff", ice][k % 3],
+            : ["#ff78a9","#ad86ff","#42f5e6","#fff3a6"][3-Math.abs(k-3)],
           1 + R() * 0.25,
         );
       }
@@ -794,7 +834,7 @@ function festivalFX(canvas) {
       const trail=p.ember?.033:.062;
       c.lineTo(p.x-p.vx*trail,p.y-p.vy*trail);
       c.stroke();
-      if (i % 5 === 0) glow(p.x, p.y, p.size * 4, p.color, 0.6 * fade);
+      if (i % 5 === 0 || p.split) glow(p.x, p.y, p.size * 4, p.color, 0.6 * fade);
       c.fillStyle = "#fff6c7";
       c.fillRect(p.x - 1, p.y - 1, 1.8, 1.8);
     }
@@ -837,16 +877,19 @@ function festivalFX(canvas) {
         if(spot?.visible)glow(spot.x,spot.y,Math.min(w*.28,p.r*spot.s*(1.6-p.life)),"#daeaff",p.life*.78);
         continue;
       }
-      p.life -= dt * 0.59;
+      p.life -= dt * .69;
+      if(p.life<=0){wpuffs.splice(i,1);continue;}
+      p.z+=p.dz*dt*p.life;
       p.y += dt * 0.35;
       p.x += (p.dx+.32*(1-p.life)) * dt;
       let q = proj(p.x, p.y, p.z);
       if(q && q.visible){
-        const radius=Math.min(w,p.r*(1.8-p.life)*q.s);
-        glow(q.x,q.y,radius,"#b4adb0",p.life*.35);
-        glow(q.x+radius*.18,q.y-radius*.27,radius*.68,"#ffead7",p.life*.25);
+        const age=1-p.life,radius=Math.min(w*.56,p.r*(.21+1.3*Math.sqrt(age))*q.s);
+        c.save();c.translate(q.x,q.y);c.rotate(p.roll+age*.83);
+        c.globalAlpha=.32*p.life*Math.min(1,age*16);
+        c.drawImage(smokeSprite(),-radius,-radius,2*radius,2*radius);
+        c.restore();
       }
-      if (p.life <= 0) wpuffs.splice(i, 1);
     }
     c.globalCompositeOperation="lighter";
     for (let i = wrockets.length - 1; i >= 0; i--) {
@@ -857,23 +900,47 @@ function festivalFX(canvas) {
         y = r.y + (r.ey - r.y) * (1 - Math.pow(1 - a, 1.55)),
         z = r.z + (r.ez - r.z) * a;
       let q = proj(x, y, z);
-      if (q && q.visible) glow(q.x, q.y, 0.14 * q.s, r.col, 1);
+      if(q&&q.visible){
+        // Project the flight path continuously, including between slow frames.
+        const tracer=r.shape==="tracer",span=tracer?.38:.22;
+        c.lineCap="round";
+        for(let j=5;j>0;j--){
+          const f=Math.max(0,a-span*j/5),g=Math.max(0,a-span*(j-1)/5);
+          if(g===f)continue;
+          const point=k=>proj(r.x+(r.ex-r.x)*k,r.y+(r.ey-r.y)*(1-(1-k)**1.55),r.z+(r.ez-r.z)*k);
+          const tail=point(f),head=point(g);
+          if(!tail?.visible||!head?.visible)continue;
+          c.beginPath();c.moveTo(tail.x,tail.y);c.lineTo(head.x,head.y);
+          c.globalAlpha=(6-j)*.087;c.strokeStyle=r.col;
+          c.lineWidth=Math.min(9,Math.max(2,head.s*.055));c.stroke();
+          c.lineWidth*=.32;c.strokeStyle="#fff3b8";c.globalAlpha=(6-j)*.19;c.stroke();
+        }
+        c.lineCap="butt";
+        glow(q.x,q.y,.27*q.s,r.col,.86);
+        glow(q.x,q.y,.095*q.s,"#ffffea",1);
+      }
       for (let j = 0; j < dt * 30 * budget; j++)
         sparkW([x, y, z], R() * 0.3 - 0.15, -0.4 - R() * 0.5,
           R() * 0.3 - 0.15, gold, 0.4, 0.6, 0.012);
       if (a === 1) {
         wrockets.splice(i, 1);
-        burstW([x, y, z], r.col, r.small ? 16 : 70, r.shape);
+        if(r.shape==="tracer")burstW([x,y,z],r.col,24,"",{ring:false,speed:4.8,scale:.46,paper:false});
+        else burstW([x,y,z],r.col,r.small?16:70,r.shape);
       }
     }
     for (let i = wflares.length - 1; i >= 0; i--) {
       let p = wflares[i];
       let q = proj(p.x, p.y, p.z);
       if (q && q.visible) {
-        glow(q.x, q.y, 1.5 * p.strength * q.s, p.col, p.life * 0.56);
-        let gnd = proj(p.x, 0.05, p.z);
-        if (gnd && gnd.visible)
-          glow(gnd.x, gnd.y, 2.2 * gnd.s, p.col, p.life * 0.24);
+        const pulse=p.life**5,extent=Math.min(w*.69,p.strength*q.s);
+        glow(q.x,q.y,extent*1.45,p.col,p.life*p.life*.52);
+        glow(q.x,q.y,extent*(.15+.45*pulse),"#fff4cf",pulse);
+        const gnd=proj(p.x,api.floor(p.x,p.z)+.045,p.z);
+        if(gnd?.visible&&p.y<2.4){
+          c.save();c.translate(gnd.x,gnd.y);c.scale(1,.29);
+          glow(0,0,Math.min(w*.7,1.65*extent),p.col,p.life**3*.49);
+          c.restore();
+        }
       }
       p.life -= dt * 2.7;
       if (p.life <= 0) wflares.splice(i, 1);
@@ -882,13 +949,13 @@ function festivalFX(canvas) {
       let p = wrings[i];
       let q = proj(p.x, p.y, p.z);
       if (q && q.visible) {
-        c.strokeStyle = p.col;
-        c.globalAlpha = p.life * 0.6;
-        c.lineWidth = 1;
-        c.beginPath();
+        // Broken skirt of kicked-up snow instead of a drawn ellipse.
         const radius=(1-p.life)*p.r*q.s;
-        c.ellipse(q.x,q.y,radius,radius*.24,0,0,tau);
-        c.stroke();
+        for(let j=0;j<12;j++){
+          const angle=j*2.4,r=radius*(.78+.19*Math.sin(j*15));
+          glow(q.x+r*Math.cos(angle),q.y+r*.24*Math.sin(angle),
+            radius*.26+1,"#daeaff",.24*p.life);
+        }
       }
       p.life -= dt * 3;
       if (p.life <= 0) wrings.splice(i, 1);
@@ -901,35 +968,59 @@ function festivalFX(canvas) {
         if(i<wparticles.length)wparticles[i]=tail;
         continue;
       }
-      // Fixed shutter interval avoids 60 Hz trails shrinking to pinpoints.
-      const exposure=Math.min(p.ttl-p.life,p.ttl>1.5 ? .195 : p.ttl>=1 ? .135 : .091);
-      const ox=p.x-p.vx*(exposure-dt), oy=p.y-p.vy*(exposure-dt), oz=p.z-p.vz*(exposure-dt);
+      // Reconstruct the arc in world space so camera turns leave no screen ghosts.
+      const age=p.ttl-p.life,willow=p.ttl>1.5;
+      const exposure=Math.min(age,willow?.42:p.ttl>=1?.18:.086);
+      const back=Math.expm1(1.12*exposure)/1.12-dt;
+      const ox=p.x-p.vx*back,oz=p.z-p.vz*back;
+      const oy=Math.max(p.floor,p.y-p.vy*back-p.g*(back+dt-exposure)/1.12);
       let drag = Math.exp(-dt * 1.12);
       p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
       p.vy = p.vy * drag - p.g * dt;
       p.vx *= drag; p.vz *= drag;
       if (p.y < p.floor) { p.y = p.floor; p.vy = Math.abs(p.vy) * 0.35; }
+      if(p.fork&&p.vy<.18){
+        p.fork=false;
+        // Shed two cool sparks once at the apex, within the existing pool.
+        const origin=[p.x,p.y,p.z],dx=Math.cos(p.seed),dz=Math.sin(p.seed);
+        for(let sign=-1;sign<=1;sign+=2){
+          sparkW(origin,p.vx*.65+sign*dx,.28+R()*.84,p.vz+sign*dz,
+            sign>0?p.color:"#fff3c4",.23+R()*.22,5.6,.008);
+        }
+      }
       let a = proj(ox, oy, oz), b = proj(p.x, p.y, p.z);
       if (!a || !b || !a.visible || !b.visible) continue;
       let fade = Math.min(1, p.life * 3);
       const hot=p.life/p.ttl;
-      const flicker=hot>.45?1:.72+.28*Math.sin(time*43+p.seed);
-      const width=Math.max(.88,Math.min(5,p.size*b.s));
-      c.globalAlpha=fade*flicker*.23;
-      c.lineWidth=width*2.7;
-      c.strokeStyle=p.color;
-      c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke();
-      c.globalAlpha=fade*flicker*.94;
-      c.lineWidth=width;
-      c.strokeStyle = p.color;
-      c.beginPath();
-      c.moveTo(b.x, b.y);
-      c.lineTo(b.x+(a.x-b.x)*.64,b.y+(a.y-b.y)*.64);
+      const flicker=hot>.5?1:.75+.25*Math.sin(time*43+p.seed);
+      const width=Math.max(.88,Math.min(4,p.size*b.s));
+      const intensity=fade*flicker;
+      const dx=a.x-b.x,dy=a.y-b.y;
+      const tint=hot<.24&&p.color===gold?"#ff6924":p.color;
+      c.globalAlpha=intensity*.28;
+      c.lineWidth=width*2.5;
+      c.strokeStyle=tint;
+      c.beginPath();c.moveTo(a.x,a.y);
+      c.quadraticCurveTo(b.x+dx*.5,b.y+dy*.5-p.g*exposure*exposure*b.s*.25,b.x,b.y);
       c.stroke();
-      if(i%3===0)glow(b.x,b.y,width*5,p.color,.58*fade);
-      c.globalAlpha=fade*flicker;
-      c.fillStyle = "#fff6c7";
-      c.fillRect(b.x - 1, b.y - 1, 1.8, 1.8);
+      c.globalAlpha=intensity*.92;
+      c.lineWidth=width;
+      c.beginPath();c.moveTo(b.x,b.y);
+      c.lineTo(b.x+dx*.51,b.y+dy*.51-p.g*exposure*exposure*b.s*.12);
+      c.stroke();
+      if(p.seed<2.4||willow)glow(b.x,b.y,width*6,tint,.64*intensity);
+      if(willow&&budget>.48){
+        for(let k=1;k<=4;k++){
+          const f=(k+.22*Math.sin(p.seed*k+time*13))*.22;
+          c.globalAlpha=intensity*(1-f);
+          c.fillStyle=k%2?gold:"#fff5bf";
+          c.fillRect(b.x+dx*f,b.y+dy*f-p.g*exposure*exposure*b.s*f*(1-f)*.5,1.45,1.45);
+        }
+      }
+      c.globalAlpha=intensity;
+      c.fillStyle=hot<.26?tint:"#fff6cf";
+      const core=Math.min(3,width+1);
+      c.fillRect(b.x-core*.5,b.y-core*.5,core,core);
     }
     c.globalAlpha = 1;
     c.globalCompositeOperation = "source-over";
@@ -1030,7 +1121,7 @@ function festivalFX(canvas) {
           sparkW(from,Math.cos(a)*.65,R()*.73,Math.sin(a)*.65,
             j%2?gold:"#fff4cd",.08+R()*.1,1.7,.004);
         }
-        launchW(from, to, colors[Math.floor(R() * 5)], "ring", 0.22, true);
+        launchW(from, to, colors[Math.floor(R() * 5)], "tracer", 0.22, true);
         return;
       }
       flash(0.72 * w, 0.69 * h, gold, 0.34);
