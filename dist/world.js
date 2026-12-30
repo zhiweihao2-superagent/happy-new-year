@@ -232,11 +232,38 @@ function buildVillage(host) {
     for(let j=0;j<6;j++)fissure(sample()*n,sample()*n,j,24);
   });
   frost.wrapS=frost.wrapT=T.MirroredRepeatWrapping;
+  // Tileable snow relief. Store two slopes, height and loose crystals together.
+  const powder=canvas(256,(c,n)=>{
+    let seed=671;
+    const rnd=()=> (seed=seed*16807%2147483647)/2147483647;
+    const field=new Float32Array(n*n),image=c.createImageData(n,n);
+    for(let size=4;size<=128;size*=2){
+      const grid=Float32Array.from({length:size*size},()=>rnd()-.5);
+      const sample=(x,y)=>grid[(y%size)*size+x%size];
+      const mix=(a,b,t)=>a+(b-a)*t*t*(3-2*t);
+      for(let i=0;i<field.length;i++){
+        const u=(i%n)*size/n,v=(i>>8)*size/n,x=Math.floor(u),y=Math.floor(v);
+        field[i]+=Math.pow(4/size,.72)*mix(
+          mix(sample(x,y),sample(x+1,y),u-x),
+          mix(sample(x,y+1),sample(x+1,y+1),u-x),v-y);
+      }
+    }
+    const value=(x,y)=>field[(y&255)*n+(x&255)];
+    for(let i=0;i<field.length;i++){
+      const x=i%n,y=i>>8;
+      image.data.set([128+860*(value(x-1,y)-value(x+1,y)),
+        128+860*(value(x,y-1)-value(x,y+1)),128+field[i]*158,100+rnd()*155],4*i);
+    }
+    c.putImageData(image,0,0);
+  });
+  powder.wrapS=powder.wrapT=T.RepeatWrapping;
+  const winterNight={value:0};
   function winterSurface(mat,ice){
-    mat.customProgramCacheKey=()=>ice?"ice60":"road60";
+    mat.customProgramCacheKey=()=>ice?"ice60":"road67";
     mat.onBeforeCompile=shader=>{
       reflectBurst(shader);
-      shader.uniforms.detailMap={value:ice?frost:snowMap};
+      shader.uniforms.detailMap={value:ice?frost:powder};
+      shader.uniforms.winterNight=winterNight;
       const finish=ice?`
         float bubbles=texture2D(detailMap,p*.129).r;
         float sky=pow(1.-clamp(eyeDir.y,0.,1.),3.);
@@ -244,21 +271,44 @@ function buildVillage(host) {
         gl_FragColor.rgb=mix(gl_FragColor.rgb*vec3(.78,.91,1.),vec3(.62,.77,.96),sky*streak*.65);
         gl_FragColor.rgb+=vec3(.64,.82,.98)*bubbles*.47;
       `:`
-        float grain=texture2D(detailMap,p*.51).r;
-        float offset=p.x-.22*sin(p.y*.46)-.075*sin(p.y*1.05);
-        float d=abs(abs(offset)-.64)+.14*(grain-.8);
-        float lane=smoothstep(-36.,-30.,p.y)*(1.-smoothstep(1.,5.,p.y));
-        float tread=.85+.15*sin(48.*p.y+14.*d);
-        float rut=(1.-smoothstep(.045,.127,d))*tread*lane;
-        gl_FragColor.rgb*=1.+(grain-.81)*.37;
-        gl_FragColor.rgb=mix(gl_FragColor.rgb,gl_FragColor.rgb*vec3(.67,.61,.58),rut);
-        gl_FragColor.rgb+=.045*lane*(1.-smoothstep(.0,.04,abs(d-.138)));
+        vec4 relief=texture2D(detailMap,p*vec2(.43,.57));
+        vec4 fine=texture2D(detailMap,vec2(p.y-p.x,p.x+p.y)*1.28);
+        float drift=texture2D(detailMap,p*.103).b-.5;
+        float fleck=fine.a-.695;
+        float heightNoise=relief.b-.5;
+        vec2 slope=(relief.rg-.5)*.46+(fine.rg-.5)*.21;
+        float offset=p.x-.19*sin(p.y*.46)-.065*sin(p.y*1.05);
+        float lane=smoothstep(-37.,-31.,p.y)*(1.-smoothstep(-5.,3.,p.y));
+        float path=1.-smoothstep(.64,2.5,abs(offset)+drift*.88+heightNoise*.43);
+        float compaction=clamp(.08+.66*path*lane+.28*drift+.23*heightNoise,0.,1.);
+        float across=abs(offset)-.65+.094*heightNoise+.032*(fine.b-.5);
+        float edge=abs(across);
+        float tread=.81+.19*smoothstep(-.6,.6,sin(p.y*46.+edge*28.+heightNoise*4.));
+        float cover=smoothstep(-.34,.29,heightNoise+.45*drift+.15*(fine.b-.5));
+        float rut=(1.-smoothstep(.018,.17,edge))*tread*lane*(.44+.56*cover);
+        float ridge=(1.-smoothstep(.01,.093,abs(edge-.15)))*lane*cover;
+        slope.x+=sign(across*offset)*ridge*.14;
+        float grain=dot(slope,vec2(-.58,.49))+.21*fleck;
+        grain+=.065*(fine.b-.5)+.067*drift;
+        vec3 chilled=mix(vec3(.84,.895,.945),vec3(.625,.73,.91),winterNight);
+        vec3 fresh=chilled*(1.+grain+.095*heightNoise+.073*drift);
+        vec3 photo=texture2D(map,p/6.82).rgb;
+        float wear=clamp(compaction*.49+rut*.35-.072*ridge,0.,.85);
+        vec3 snow=mix(fresh,photo*vec3(.96,.99,1.04)+grain*.5,wear);
+        snow*=1.-.121*rut+.014*ridge;
+        float sparkle=smoothstep(.944,.999,fine.a)*smoothstep(.45,.96,
+          dot(normalize(vec3(slope.x,.32,slope.y)),eyeDir));
+        gl_FragColor.rgb=diffuse*snow;
+        #ifdef USE_COLOR
+          gl_FragColor.rgb*=vColor.rgb;
+        #endif
+        gl_FragColor.rgb+=vec3(.71,.88,1.)*sparkle*.64;
         float door=abs(abs(p.x)-5.45);
         float dz=min(min(abs(p.y+13.),abs(p.y+21.)),min(abs(p.y+31.),min(abs(p.y-4.),abs(p.y+3.))));
         gl_FragColor.rgb+=vec3(.23,.101,.027)*exp(-.62*door*door-.41*dz*dz);
       `;
-      shader.fragmentShader="uniform sampler2D detailMap;\n"+shader.fragmentShader.replace("#include <fog_fragment>",
-        "vec2 p=surfacePos.xz;vec3 eyeDir=normalize(cameraPosition-surfacePos);"+finish+"\n#include <fog_fragment>");
+      shader.fragmentShader="uniform float winterNight;uniform sampler2D detailMap;\n"+shader.fragmentShader.replace("vec3 delta=surfacePos-burstOrigin;",
+        "vec2 p=surfacePos.xz;vec3 eyeDir=normalize(cameraPosition-surfacePos);"+finish+"\nvec3 delta=surfacePos-burstOrigin;");
     };
   }
   function regTint(mat, night) {
@@ -927,29 +977,43 @@ function buildVillage(host) {
   }
   treeSpots.push([-6.4, -35.5, 6.4, 0], [6.6, -35.8, 7.1, 1],
     [-7.2, 6.5, 5.8, 2], [7.4, 5.5, 6.2, 0]);
+  const banks=[];
   for (let i = 0; i < 300; i++) {
     let x = rand() * 10 - 5,
       z = rand() * 36 - 30;
     if (i < 125)
       box(x, 0.015, z, 0.055, 0.013, 0.102, i % 2 ? red : gold, 0, rand() * 3);
     else {
-      // 墙边雪堆：多瓣不规则堆叠，雪面纹理+蓝灰阴影+脏雪层次，与地面衔接
+      // 在路边收集积雪中心，避开摊位和小路。
       const px = Math.sign(x) * (4.35 + rand() * 1.15);
       if((px<0 && Math.abs(z+21)<2.65)||(px>0 && Math.abs(z+26)<2.24))continue;
       if((px<0 && [-28.4,-24.6,-15.6].some(road=>Math.abs(z-road)<1.85)) || (px>0 && Math.abs(z+19.3)<2.25))continue;
-      for (let j = 0; j < 4; j++)
-        ball(px + (rand() - 0.5) * 0.85, 0.02 + j * 0.045,
-          z + (rand() - 0.5) * 1.15,
-          0.55 + rand() * 0.75, 0.17 + rand() * 0.24, 0.55 + rand() * 0.6,
-          [0x9fb0cc, 0xb4c2da, 0xa7b8d2, 0xc3cfe2][j % 4],
-          0, rand() * 3, 0, snowMat);
-      ball(px, 0.3 + rand() * 0.14, z, 0.42 + rand() * 0.4,
-        0.2 + rand() * 0.16, 0.45, 0xd7e0ee, 0, rand() * 3, 0, snowMat);
-      for (let j = 0; j < 3; j++) // 脏雪/土粒
-        ball(px + (rand() - 0.5) * 1.1, 0.05, z + (rand() - 0.5) * 1.3,
-          0.16 + rand() * 0.2, 0.05, 0.14, j ? 0x8d94a8 : 0x77685e,
-          0, rand() * 3, 0, snowMat);
+      banks.push([px,z,.27+.32*rand(),.77+.58*rand(),.9+.56*rand()]);
+      // Preserve the seed used for trees and scenery further down the street.
+      for(let k=3;k<40;k++)rand();
     }
+  }
+  // One continuous drift per roadside. Feather at entrances and into the road.
+  for(const side of [-1,1]){
+    const geo=new T.PlaneGeometry(3.25,39,22,250);
+    geo.rotateX(-Math.PI/2);
+    const pos=geo.attributes.position;
+    const piles=banks.filter(([x])=>x*side>0);
+    for(let i=0;i<pos.count;i++){
+      const x=side*4.655+pos.getX(i),z=pos.getZ(i)-13.5;
+      let h=0;
+      for(const [cx,cz,high,w,d] of piles){
+        const r=1-((x-cx)/w)**2-((z-cz)/d)**2;
+        if(r>0)h=Math.max(h,high*r*r);
+      }
+      const door=Math.min(...[4,-3,-13,-21,-31,...(side>0?[-26]:[])].map(at=>Math.abs(z-at)));
+      const edge=Math.min(1,Math.max(0,(door-.82)*1.95),Math.max(0,(Math.abs(x)-3.04)*1.5),
+        Math.max(0,19.5-Math.abs(z+13.5)));
+      h*=edge*edge*(3-2*edge);
+      pos.setXYZ(i,x,h*(1+.083*Math.sin(12*x+4*z)+.059*Math.cos(11*z-6*x))-.019,z);
+    }
+    geo.computeVertexNormals();
+    put(geo,0,0,0,1,1,1,0xdbe5f4,0,0,0,snowMat);
   }
   // 梅树
   function plum(x, z) {
@@ -1452,6 +1516,7 @@ function buildVillage(host) {
       const mesh = new T.Mesh(geo, regTint(new T.MeshBasicMaterial({
         map: realTex("ground", 1, 1), vertexColors: true, side: T.DoubleSide,
       }), 0.52)); // 与地坪 ground 材质同一夜晚色温
+      winterSurface(mesh.material,false);
       scene.add(mesh);
       // 冻河冰面：平面延到背景墙，南缘斜坡裙边衔接下层地面
       const ice = new T.Mesh(new T.PlaneGeometry(39.4, 23.1),
@@ -1475,9 +1540,9 @@ function buildVillage(host) {
       skirtGeo.setAttribute("uv", new T.Float32BufferAttribute(skirtUv, 2));
       skirtGeo.setIndex(skirtIdx);
       skirtGeo.computeVertexNormals();
-      scene.add(new T.Mesh(skirtGeo, regTint(new T.MeshBasicMaterial({
-        map: realTex("ground", 1, 1), side: T.DoubleSide,
-      }), 0.52)));
+      const skirtMat=regTint(new T.MeshBasicMaterial({map:ground.map,side:T.DoubleSide}),.52);
+      winterSurface(skirtMat,false);
+      scene.add(new T.Mesh(skirtGeo,skirtMat));
     }
     for (let sd of [-1, 1]) { // 坡道两侧雪堆护栏，高度随坡面
       for (let j = 0; j < 7; j++) {
@@ -2661,6 +2726,7 @@ function buildVillage(host) {
     worldTime = time;
     if (!shouldRender(time, bounce)) return false;
     let nightFactor = nightOverride; // 第九轮昼夜轮动由 game.js 驱动
+    winterNight.value=nightFactor;
     dark = nightFactor > 0.5;
     stallLight.intensity=.47+nightFactor*1.26;
     sky.material.uniforms.night.value = nightFactor;
