@@ -1950,7 +1950,7 @@ function buildVillage(host) {
     sh.rotation.x = -Math.PI / 2;
     sh.position.y = 0.012;
     g.add(sh);
-    const npc = { g, model, talkUntil: -1, greeting:MODELS.neighbors[tex][6], x, z, name, lines,
+    const npc = { g, model, height, talkUntil: -1, greeting:MODELS.neighbors[tex][6], x, z, name, lines,
       reactUntil: -9, lineAt: 0 };
     people.push(npc);
     if(tex!=="npc-a2")block(x, z, 0.62, 0.62);
@@ -3126,24 +3126,30 @@ function buildVillage(host) {
     renderer.render(scene, cam);
     return true;
   }
-  function hit(x, y) {
-    let ray = new T.Raycaster();
-    ray.setFromCamera({ x: 2 * x - 1, y: 1 - 2 * y }, cam);
-    for (let o of [
-      ["wood", 2, -0.01, -1.7, 3.9, 1.42, -0.31],
-      ["snow", -2.3, 0, -1, -1, 2.3, 0.25],
-    ]) {
-      let p = ray.ray.intersectBox(
-        new T.Box3(
-          new T.Vector3(...o.slice(1, 4)),
-          new T.Vector3(...o.slice(4)),
-        ),
-        new T.Vector3(),
-      );
-      if (p && p.distanceTo(cam.position) < 10) return o[0];
+  // Resolve the closest impact from the same camera ray used for the trail.
+  const shotRay=new T.Raycaster(),bounds=new T.Box3(),impact=new T.Vector3();
+  function shotHit(x,y){
+    shotRay.setFromCamera({x:2*x-1,y:1-2*y},cam);
+    let distance=13,kind="",index=-1;
+    function test(type,id,x,y,z,w,h,d){
+      bounds.min.set(x-w,y,z-d);bounds.max.set(x+w,y+h,z+d);
+      if(!shotRay.ray.intersectBox(bounds,impact))return;
+      const r=impact.distanceTo(cam.position);
+      if(r>=distance||type!=="person"&&r>=10)return;
+      // Solid sections of the courtyard wall block the line of sight.
+      const dir=shotRay.ray.direction,at=(-6-cam.position.z)/dir.z;
+      if(at>0&&at<r&&Math.abs(cam.position.x+dir.x*at)>1.22&&cam.position.y+dir.y*at<2.1)return;
+      distance=r;kind=type;index=id;
     }
-    return "";
+    test("wood",-1,2.95,-.01,-1.005,.95,1.43,.695);
+    test("snow",-1,-1.65,0,-.375,.65,2.3,.625);
+    people.forEach((n,j)=>{
+      const p=n.g.position;
+      test("person",j,p.x,p.y,p.z,n.height*.19,n.height,.26);
+    });
+    return {kind,index,distance};
   }
+  function hit(x,y){return shotHit(x,y).kind;}
   return {
     village:{scene,driftMat,people,fade,set lampBoost(v){lampBoost=v;},kid:people[1],hat,nose:snowFigure.children[0].userData.nose},
     pos,
@@ -3158,7 +3164,7 @@ function buildVillage(host) {
     project,
     step,
     resize,
-    hit,
+    hit,shotHit,
     doors,
     spot(name) {
       return spots[name] || null;
