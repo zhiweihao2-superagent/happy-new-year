@@ -129,7 +129,7 @@
     placed = "",
     sparkler = false,
     burning = false,
-    warning = 0;
+    fireFine=0,warning = 0;
   let replay = null,
     strokes = [],
     word = "",
@@ -1092,7 +1092,7 @@
   function item(i, buy) {
     const rest = s.money - prices[i],
       needNight =
-        [2, 4, 5, 7, 8, 10, 11].indexOf(i) >= 0 || (i === 9 && s.wood);
+        [2, 4, 5, 7, 8, 10, 11].indexOf(i) >= 0;
     let action = locked(i)
       ? make("unlock:" + i, "评论解锁", "red")
       : buy
@@ -1127,7 +1127,7 @@
     save();
     if (
       scene !== "night" && scene !== "river" &&
-      (i === 11 || (i === 9 && s.wood))
+      (i === 11)
     )
       go("night");
     else close();
@@ -1355,7 +1355,7 @@
       state: "placed", fuseAt: 0 };
     floorItems.push(obj);
     if (world) world.placeItem(i, anchor.x, anchor.y, anchor.z, obj.id);
-    toast((anchor.surface ? "已摆在"+labels[anchor.surface]+"上" : "摆好了")+" · 对准鞭炮点火");
+    toast(anchor.surface==="wood"?"当心柴垛起火！闯祸会扣最多 10 元压岁钱":(anchor.surface ? "已摆在"+labels[anchor.surface]+"上" : "摆好了")+" · 对准鞭炮点火");
     refresh();
     return obj;
   }
@@ -1372,7 +1372,7 @@
     return true;
   }
   function burnFloor(obj) {
-    if (burnActive) { burnQueue.push(obj); return; }
+    if (burnActive||blocked) { obj.state="queued";burnQueue.push(obj);return; }
     burnActive = true;
     obj.state = "burning";
     floorItem = obj;
@@ -1918,7 +1918,13 @@
         speechUntil = now + 2.6;
       }
     }
-    if(!free||floorObj)outing.fire(i,anchor,station);
+    if(!free||floorObj){
+      outing.fire(i,anchor,station);
+      if(i!==1&&world&&anchor){
+        const pile=world.woodAt(anchor);
+        if(pile)startIncident(pile,origin);
+      }
+    }
     fx.fire(
       i,
       origin.x,
@@ -1929,10 +1935,8 @@
           floorItems = floorItems.filter((o) => o !== floorObj);
           if (world) world.clearPlaced(floorObj.id);
           burnActive = false;
-          const next = burnQueue.shift();
-          if (next) burnFloor(next);
         }
-        blocked = burnActive;
+        blocked = burnActive||!!warning;
         burning = burnActive;
         if (floorItem === floorObj || !floorObj) floorItem = null;
         if (!floorObj && world) world.clearPlaced("legacy");
@@ -1941,6 +1945,7 @@
         $("handItem").hidden = false;
         if (!thrown) resetMove();
         refresh();
+        if(warning)return;
         if (i === 11 && world) world.pos.pitch = 0.26;
         if (i === 11)
           open(
@@ -1960,13 +1965,8 @@
     let i = s.sel;
     if (locked(i)) return unlockSheet(i);
     if (!quantity(i)) return grid(false);
-    if (i === 9 && scene === "home" && s.wood)
-      return open(
-        "奶奶的叮嘱",
-        note("今天到村口去玩吧。") + make("sky", "去村口", "red"),
-      );
     if (
-      (scene === "street" && i!==0 && i!==1) ||
+      (scene === "street" && i!==0 && i!==1 && i!==9) ||
       (scene === "home" && [2, 4, 5, 7, 8, 10, 11].includes(i))
     )
       go("night");
@@ -1987,6 +1987,20 @@
     if (Math.hypot(aim.x - 0.45, aim.y - 0.44) < 0.09) return "snow";
     return "";
   }
+  function startIncident(pile,origin){
+    if(warning||outing.rescuing())return;
+    fireFine=Math.min(10,s.money);
+    s.money-=fireFine;s.fine+=fireFine;
+    s.wood=true;s.lastPile=pile.id;
+    outing.trouble("扫雪的刘奶奶");
+    if(gun)awardStamp(9);
+    gun=false;blocked=true;burning=false;resetMove();
+    warning=now+10;
+    outing.rescue(pile);
+    fx.accident(origin.x,origin.y,world?[pile.x,pile.y+pile.h*.64,pile.z]:null);
+    toast("刘奶奶：柴垛着火了！快退开，喊大人！");
+    save();refresh();
+  }
   function shoot() {
     if (!gun || blocked || !$("veil").hidden || now < nextShot) return;
     if (!use(9)) {
@@ -1995,7 +2009,7 @@
       return;
     }
     const impact=world?.shotHit(aim.x,aim.y);
-    const response=outing.shot(impact?.index);
+    const response=outing.shot(impact?.kind==="person"?impact.index:-1);
     if(response){
       $("speech").textContent=response;$("speech").hidden=false;speechUntil=now+2.6;
     }
@@ -2008,22 +2022,8 @@
       fx.shot(aim.x, aim.y, world.rayPoint(mx,my,1.3),
         world.rayPoint(aim.x, aim.y, impact.distance));
     } else fx.shot(aim.x, aim.y);
-    if (target === "wood" && !s.wood) {
-      const fine = Math.min(10, s.money);
-      s.money -= fine;
-      s.fine += fine;
-      outing.trouble("扫雪的刘奶奶");
-      s.wood = true;
-      awardStamp(9);
-      save();
-      gun = false;
-      blocked = true;
-      resetMove();
-      outing.rescue();
-      warning = now + 10;
-      fx.accident(aim.x,aim.y,world?[2.8,.8,-1]:null);
-      toast("刘奶奶：快来人啊！柴垛着火了！");
-    } else if (target === "snow") {bounce=1;outing.snow();}
+    if(target==="wood")startIncident(world?world.woodpiles[impact.index]:{id:0},aim);
+    else if (target === "snow") {bounce=1;outing.snow();}
     if (!quantity(9)) {
       gun = false;
       holding = false;
@@ -2352,11 +2352,14 @@
     if (name === "confirmPlace" && placed) beginMotion(i);
     if (name === "wood") {
       if(world){
-        const p=world.pos,dx=2.9-p.x,dz=-1-p.z;
+        const p=world.pos;
+        const distance=a=>Math.hypot(a.x-p.x,a.z-p.z);
+        const site=world.woodpiles.reduce((a,b)=>distance(a)<distance(b)?a:b);
+        const dx=site.x-p.x,dz=site.z-p.z;
         p.yaw=Math.atan2(-dx,-dz);
         p.pitch=-.16;
       }
-      toast("靠近柴垛，对准顶部，出现金圈后点摆放");
+      toast("柴垛易着火，去空地放，别让长辈担心");
     }
     if (name === "type" || name === "draw") {
       mode = name;
@@ -2766,7 +2769,6 @@
           : world.pos.z < -22 ? "night" : world.pos.z < -6 ? "street" : "home";
         if (zone !== scene) {
           scene = zone;
-          if(scene==="home"&&s.wood){gun=false;holding=false;gunTouch=gunButton=null;}
           refresh();
           if(!outing.hideHands())toast(
             {
@@ -2812,15 +2814,15 @@
 
     if (warning) {
       let left = warning - now;
-      if (left <= 0) {
+      if (left <= 0 && !burnActive) {
         warning = 0;
         blocked = false;
         refresh();
         open(
           "奶奶生气啦",
-          note("「哎哟！那可是咱家烧炕的柴！快去村口玩！」") +
+          note("「烧炕的柴都差点烧光了！以后离柴垛远点！」") +
             small(
-              "火已扑灭 · 扣了 " + fmt(s.fine)+"压岁钱 · 今天院子里禁用加特林",
+              "火已扑灭 · 本次扣了 " + fmt(fireFine)+"压岁钱",
             ) +
             make("sky", "我知道了，去村口", "red") +
             make("close", "先收起来", "mini"),
@@ -2876,6 +2878,7 @@
       $("crosshair").hidden = !preview;
       $("igniteBtn").hidden = true;
     }
+    if(!blocked&&!burnActive&&burnQueue.length&&$("veil").hidden)burnFloor(burnQueue.shift());
     for (const obj of floorItems.slice())
       if (obj.state === "lit" && now >= obj.fuseAt) burnFloor(obj);
     if (gear) gear.setNight(dayNightState(s.clockT).nightFactor);
