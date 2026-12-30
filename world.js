@@ -827,6 +827,14 @@ function buildVillage(host) {
     );
     detail(scene,"porch",X(0,2.04),0,Z(0,2.04)).rotation.y=yaw;
     for(const side of [-1,1]){
+      // The stone sill ends at y=.956. Keep the back buried under the
+      // frame and roll a thin, uneven lip over the outer edge.
+      const sill=side*2.17, phase=x*.71+z*1.39+side*2.7;
+      const wind=Math.sin(phase)*.022;
+      cap(X(sill,2.126),.961,Z(sill,2.126),1.474,.069,.279,0,yaw,0,(a,b)=>{
+        const ridge=.052+wind*a+.017*Math.sin(a*6+phase)+.009*Math.cos(15*a-phase+5*b);
+        return ridge*(1-.61*(a/.71)**8)*(1-.56*(b/.102)**4)+.005*Math.sin(a*32+phase);
+      });
       const win=new T.Sprite(glow.clone());
       win.position.set(X(side*2.07,2.18),1.59,Z(side*2.07,2.18));
       win.scale.set(2.56,1.79,1);win.userData.at=.18+(houseCount*7%11)*.061;
