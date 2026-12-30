@@ -1059,6 +1059,56 @@ function buildVillage(host) {
     driftLine(side*5.83,-32.4,10.34,2.45,.68,true);
     treeSpots.push([side*7.7,-31.28,6.2,1],[side*9.25,-28.7,5.67,2]);
   }
+  // Side yards sit behind the building line, clear of the walking lane.
+  function sideYard(side,z,w,gate){
+    const x=side*(gate?7.58:8.26),yaw=-side*Math.PI/2;
+    const front=x-side*.075;
+    const plank=(X,y,Z,d,h,b,color=white,tilt=0)=>
+      box(X,y,Z,d,h,b,color,tilt,0,0,woodMat);
+    treeSpots.push([side*11.9,z+.32,5.9,1],[side*14.4,z-1.34,7.34,2]);
+    box(side*13.6,.54,z,.35,1.08,6.2,white,0,0,0,wallMat);
+    cap(side*13.6,1.09,z,6.34,.15,.48,0,yaw);
+    driftLine(side*12.9,z,6,2.6,.58,true);
+    shade(x,z,3,w+1);
+    for(const k of [-1,1]){
+      const p=z+k*(w/2-.15);
+      box(x,.86,p,.395,1.72,.32,white,0,0,0,wallMat);
+      box(x,1.72,p,.47,.105,.416,white,0,0,0,stoneMat);
+      cap(x,1.79,p,.5,.12,.46);
+      driftLine(x-side*.25,p,1.82,1.15,.34);
+    }
+    const span=w-.6,n=Math.ceil(span/.173),step=span/n;
+    for(let i=0;i<n;i++){
+      const p=z-span/2+step*(i+.5),h=gate?1.49:1.08+.095*Math.sin(i*5);
+      plank(x,h/2,p,.07,h,step*(gate?.965:.76),i%3?0xf8d8ba:0xcda384);
+      if(!gate)cap(x,h+.009,p,.109,.064,step*.91);
+    }
+    for(const h of [.31,gate?1.24:.79])
+      plank(front,h,z,.09,.102,span,0xb99174);
+    if(gate){
+      for(const k of [-1,1]){
+        const p=z+k*span/4;
+        plank(front,.769,p,.079,.083,Math.hypot(span/2-.09,.89),0xc69a78,k*Math.atan2(.89,span/2-.09));
+        put(plane,x-side*.133,.946,p,.364,.364,1,white,0,yaw,0,fu);
+        box(x-side*.13,.72,z+k*.074,.053,.16,.074,0x312629);
+      }
+      cap(x,1.507,z,span+.05,.091,.117,0,yaw);
+      // A ladder leans against the return wall of the house.
+      for(const k of [-1,1])plank(side*(6.71+k*.213),1.048,z-w/2+.34,.067,2.18,.078,white,-.29);
+      for(let j=1;j<=6;j++)plank(side*6.71,j*.303,z-w/2+.34+(.303*j-1.048)*Math.tan(-.29),.484,.054,.061);
+    }else if(span>1){
+      const wheel=new T.TorusGeometry(.39,.037,6,24);
+      put(wheel,x-side*.2,.417,z+.27,1,1,1,white,0,yaw,0,woodMat);
+      for(let j=0;j<6;j++)plank(x-side*.2,.417,z+.27,.042,.755,.029,white,j*Math.PI/6);
+      cyl(x-side*.2,.417,z+.27,.078,.195,.078,0x544336,0,0,Math.PI/2);
+    }
+    driftLine(x-side*.41,z,w+.2,1.52,.21,true);
+  }
+  for(const sd of [-1,1]){
+    sideYard(sd,-8,3,sd===1);
+    sideYard(sd,-17,1,false);
+  }
+  sideYard(-1,-26.03,3.06,true);
   const banks=[];
   for (let i = 0; i < 300; i++) {
     let x = rand() * 10 - 5,
@@ -1093,6 +1143,10 @@ function buildVillage(host) {
     bank.computeVertexNormals();
     put(bank,0,0,0,1,1,1,white,0,0,0,driftMat);
   }
+  function smoothAlley(distance){
+    const t=Math.max(0,Math.min(1,(distance-.38)/1.22));
+    return t*t*(3-2*t);
+  }
   const benches=[[-4.6,-11.8],[4.55,-22.8],[-3.9,1.8]];
   const jars=[[4.75,-5.2],[-4.75,-18.4],[4.75,-28.6]];
   // One continuous drift per roadside. Feather at entrances and into the road.
@@ -1112,6 +1166,9 @@ function buildVillage(host) {
       const edge=Math.min(1,Math.max(0,(door-.82)*1.95),Math.max(0,(Math.abs(x)-3.04)*1.5),
         Math.max(0,19.5-Math.abs(z+13.5)));
       h*=edge*edge*(3-2*edge);
+      // Leave a shallow, swept approach to each side yard.
+      const alley=Math.min(Math.abs(z+8),side<0?Math.abs(z+26):10);
+      h*=.18+.82*smoothAlley(alley);
       // Let snow gather at the feet, keeping seats and jar shoulders exposed.
       for(const [bx,bz] of benches){
         const r=Math.hypot(x-bx,Math.max(0,Math.abs(z-bz)-.88));
@@ -1634,38 +1691,40 @@ function buildVillage(host) {
   const river={west:6.6,east:38.6,north:-61.2,south:-41.2};
   const panorama=[];
   (function riverbank() {
-    const gy = (z) => { // 与 groundY 上坡段一致的 smoothstep
-      const t = Math.max(0, Math.min(1, (-36.8 - z) / 4.2));
-      return 1.2 * t * t * (3 - 2 * t);
-    };
-    // 第九轮样机：上层地坪与下层地面全部斜坡衔接，无垂直立面。
-    // 根源：第八轮坡面虽是高度场，但坡顶平台/空地/冰面是盒体，
-    // 其南侧立面（z=-41）在坡道两侧露出来，就是 Chloe 看到的直角。
-    // 现统一为一张高度场：坡道+坡顶雪原+河边空地同图同色温同密度，
-    // 高差处（平台南缘、空地、冰面西/南缘）全部平滑斜坡过渡。
+    // Merge the snowbanks into the approach terrain. Even at a corner
+    // there is just one surface; the ice intersects its tapered toe.
+    const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
+    const mound=t=>Math.max(0,1-t*t)**2;
+    function shore(x,z){
+      const bend=.14*Math.sin(z*1.86)+.073*Math.sin(z*3.91);
+      const ripple=.15*Math.sin(x*1.43)+.081*Math.sin(x*3.26);
+      const level=groundY(x,z);
+      const under=smooth((x-6.25-bend)/.75)*smooth((-40.65-z)/.75);
+      const lip=mound((x-6.22-bend)/1.08)*smooth((-z-39.35)/1.55);
+      const entry=smooth((Math.abs(z+46)-1.7)/2.1);
+      const west=lip*(.034+entry*(.38+.34*smooth((-z-51)/2)));
+      const south=mound((z+40.75+ripple)/1.23)*smooth((x-1.85)/2.3)*.45;
+      const north=mound((z+63.25+ripple)/1.52)*smooth((x-4)/2)*.62;
+      const east=mound((x-39.92-bend)/1.52)*.89;
+      const crest=Math.hypot(west,south,north,east);
+      return level-.047*under+crest*(.87+.12*Math.sin(x*3+z)+.09*Math.cos(z*4-x)+.045*Math.sin(x*7+z*8));
+    }
     {
-      const hAt = (x,z) => {
-        if(z<=-41)return groundY(x,z)-(x>=6.6?.055:0);
-        const u=Math.min(1,Math.max(0,(-z-37)/4));
-        const edge=groundY(x,-41);
-        return gy(z)*(1-u)+u*u*edge;
-      };
-      const X0 = -28, X1 = 16, Z0 = -64, Z1 = -36.8, NX = 110, NZ = 68;
+      // Finer sampling near the reeds and ramp, coarser under open ice.
+      const xs=[],zs=[];
+      for(let i=-140;i<=230;i+=i>=10&&i<50?1:2)xs.push(i/5);
+      for(let j=-320;j<=-184;j++)zs.push(j/5);
+      const NX=xs.length-1,NZ=zs.length-1;
       const posA = [], uvA = [], colA = [], idxA = [];
       for (let j = 0; j <= NZ; j++)
         for (let i = 0; i <= NX; i++) {
-          const x = X0 + (X1 - X0) * i / NX;
-          const z = Z0 + (Z1 - Z0) * j / NZ;
-          const y = hAt(x, z);
+          const x=xs[i],z=zs[j],y=shore(x,z);
           // Start at the physical slope, below the lane at the toe. A raised
           // flat apron here used to occlude half the gate shadow and footprints.
           posA.push(x, j===NZ ? -.005 : y, z);
           // 与村街地坪同一张贴图、同一重复密度（116m/17=6.82m 一格）
           uvA.push(x / 6.82, z / 6.82);
-          const slope = Math.abs(hAt(x + 0.3, z) - y) +
-            Math.abs(hAt(x, z + 0.3) - y);
-          const shadeK = Math.max(0.88, 1 - slope * 0.55);
-          colA.push(shadeK, shadeK, Math.min(1, shadeK * 1.02));
+          colA.push(1,1,1);
         }
       for (let j = 0; j < NZ; j++)
         for (let i = 0; i < NX; i++) {
@@ -1678,42 +1737,21 @@ function buildVillage(host) {
       geo.setAttribute("color", new T.Float32BufferAttribute(colA, 3));
       geo.setIndex(idxA);
       geo.computeVertexNormals();
-      const mesh = new T.Mesh(geo, ground);
+      const mesh = new T.Mesh(geo, driftMat);
       scene.add(mesh);
-      // 冻河冰面：平面延到背景墙，南缘斜坡裙边衔接下层地面
-      const ice = new T.Mesh(new T.PlaneGeometry(39.4, 23.1),
+      // 冰面在雪坡下延伸，交线随岸边起伏
+      const ice = new T.Mesh(new T.PlaneGeometry(40.1, 23.8),
         regTint(new T.MeshBasicMaterial({
           map: realTex("river", 10, 6), side: T.DoubleSide }), 0.95));
       winterSurface(ice.material,true);
       ice.rotation.x = -Math.PI / 2;
-      ice.position.set(26.3, .32, -52.45);
+      ice.position.set(25.95, .32, -52.1);
       scene.add(ice);
-      const skirtPos = [], skirtUv = [], skirtIdx = [];
-      for (let i = 0; i <= 24; i++) {
-        const x = river.west + i * (39.4/24);
-        skirtPos.push(x, .32, -40.9, x, 0.0, -38.2);
-        skirtUv.push(x / 4, 0, x / 4, 0.7);
-        if (i < 24) { const a = i * 2;
-          skirtIdx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
-      }
-      const skirtGeo = new T.BufferGeometry();
-      skirtGeo.setAttribute("position",
-        new T.Float32BufferAttribute(skirtPos, 3));
-      skirtGeo.setAttribute("uv", new T.Float32BufferAttribute(skirtUv, 2));
-      skirtGeo.setIndex(skirtIdx);
-      skirtGeo.computeVertexNormals();
-      const skirtMat=regTint(new T.MeshBasicMaterial({map:ground.map,side:T.DoubleSide}),.52);
-      winterSurface(skirtMat,false);
-      scene.add(new T.Mesh(skirtGeo,skirtMat));
     }
     for(const sd of [-1,1]){
       driftLine(sd*2.62,-38.92,6.3,2.03,.58,true);
       postLamp(sd*2.3,2.5,-40.6,.23,sd);
     }
-    const iceHeight=()=>.32;
-    for(const z of [-40.96,-63.55])driftLine(25.8,z,40.1,2.25,.48,false,iceHeight);
-    driftLine(river.east+1.24,-52.36,25.2,3.68,.94,true,iceHeight);
-    driftLine(6.17,-57.86,13.08,2.07,.89,true,iceHeight);
     for(let j=2;j<=24;j+=6)prop("reeds",river.east+1,-40.95-j*.94,1.2,null,.55);
     for(const z of [-43.1,-48.3]){
       postLamp(6.1,2.56,z,.25,-1);
@@ -1723,16 +1761,17 @@ function buildVillage(host) {
     for (let i = 0; i < 26; i++) // 平台脚印（静态雪痕）
       ball(-1.5 + Math.sin(i * 0.4) * 1.6 + (i % 2 ? 0.18 : -0.18), 1.205,
         -41.2 - i * 0.42, 0.09, 0.006, 0.17, 0x8fa2c4, 0, i % 2 ? 0.15 : -0.15);
-    for(const sd of [-1,1])driftLine(sd*4.48,-40.93,5.28,1.76,.39);
-    driftLine(6.23,-42.14,3.14,1.42,.31,true);
-    driftLine(6.23,-50.78,4.93,1.58,.39,true);
+    driftLine(-4.48,-40.93,5.28,1.76,.39);
     // 路西侧封死：立体栅栏+雪堆
     for (let fz of [-42.6, -45.1, -47.6, -50.1])
       prop("fence", -6.6, fz, 1.15, Math.PI / 2, 1.2);
     driftLine(-6.04,-46.98,13.86,2.33,.66,true);
     // 河边空地道具：芦苇、雪橇、柴垛、灯笼杆
     for (let j = 0; j < 7; j++)
-      if(j<2||j>4)prop("reeds", 6.05, -42.2 - j * 1.55, 1.25, null, .38);
+      if(j<2||j>4){
+        const z=-42.2-j*1.55;
+        prop("reeds",6.05,z,1.25,null,shore(6.05,z)-.21);
+      }
     for(let i=0;i<14;i++){
       const x=2.5+.28*i;
       ball(x,groundY(x,-46)+.02,-46+(i%2?.11:-.11),.16,.012,.08,0x9daec5);
@@ -2163,12 +2202,9 @@ function buildVillage(host) {
   resize();
   function groundY(x, z) {
     if (z >= -36.8) return 0;
-    if (z > -41) { // 上坡
-      const t = (-36.8 - z) / 4.2;
-      return 1.2 * t * t * (3 - 2 * t);
-    }
     const u=Math.max(0,Math.min(1,(x-3.6)/3));
-    return 1.2-.88*u*u*(3-2*u);
+    const t=Math.min(1,(-36.8-z)/4.2);
+    return (1.2-.88*u*u*(3-2*u))*t*t*(3-2*t);
   }
   function onIce(x, z) {
     return x > river.west && x < river.east && z <= river.south && z > river.north;
