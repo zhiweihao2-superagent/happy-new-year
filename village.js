@@ -5,6 +5,12 @@ const outingSpots=[
   ["积雪树",-2.6,-11,"摇树枝"],["鸡群",2,-16,"追小鸡"],["冰面",8,-44,"敲冰面"],
   ["雪堆",2.7,-23.6,"翻雪堆"],["大钟",-4.15,-32.05,"敲新年钟"]
 ];
+// Cartoon flight profiles shared by the menu, camera and scene animation.
+const potChoices=[
+  {id:0,name:"摔炮",label:"轻轻弹起",height:.65,time:.82,turns:1,size:.27},
+  {id:3,name:"地老鼠",label:"翻过头顶",height:2.1,time:1.36,turns:3,size:.24},
+  {id:5,name:"二踢脚",label:"飞过屋檐",height:5.1,time:2.16,turns:5,size:.29}
+];
 function outingScene(w){
   const {scene,kid,hat,nose}=w.village,T=THREE;
   const root=new T.Group();scene.add(root);
@@ -363,8 +369,8 @@ function outingScene(w){
   for(let i=0;i<15;i++)part(flurry,0,white,Math.sin(i*7)*.84,0,Math.cos(i*7)*.84,.025,.031,.026);
   const home=[kid.x,kid.z], started=items.map(()=>-99);
   // A small game prop tucked under the inverted pot. The lid pivots on its rim.
-  const pellet=MODELS.snap();
-  pellet.scale.setScalar(.27);root.add(pellet);pellet.visible=false;
+  const props=new Map();
+  let pellet,profile=potChoices[0];
   const handle=group(pan,0,0,0);
   pipe(handle,0x241915,.028,[[-.119,.018,0],[-.08,-.049,0],[.08,-.049,0],[.119,.018,0]]);
   bake(handle);
@@ -373,8 +379,15 @@ function outingScene(w){
   return {
     cart,
     trigger(i,t,d){if(i===1)tiltAt=t;started[i]=t;if(i===2)distance=d;if(i===5)w.crackIce(8,-44);},
-    cover(t){coverAt=t;},
-    flip(t){coverAt=null;flight=t;pellet.visible=false;},
+    cover(t,choice){
+      coverAt=t;
+      if(!props.has(choice.id)){
+        const model=choice.id===0?MODELS.snap():MODELS.buildItem(choice.id);
+        model.scale.setScalar(choice.size);root.add(model);props.set(choice.id,model);
+      }
+      pellet=props.get(choice.id);
+    },
+    flip(t,choice){profile=choice;coverAt=null;flight=t;if(pellet)pellet.visible=false;},
 
     rescue,
     scare(t){scared=t;},
@@ -437,10 +450,10 @@ function outingScene(w){
       hat.userData.flight=Math.max(0,Math.min(1,elapsed/1.32,(7-elapsed)/.86));
       hat.rotation.x=up*.64;
       const age=t-flight;
-      const u=Math.min(1,age/1.2),v=Math.min(1,Math.max(0,(age-1.2)/.52));
+      const u=Math.min(1,age/profile.time),v=Math.min(1,Math.max(0,(age-profile.time)/.52));
       const rock=Math.max(0,1-(t-tiltAt)/.65)*Math.sin((t-tiltAt)*18);
-      pan.position.y=.077+.17*(1-u)+5.9*u*(1-u)+1.21*v*(1-v)+.08*Math.abs(rock);
-      pan.rotation.x=Math.PI*(1+3*u)+.42*Math.sin(v*Math.PI)+.24*rock;
+      pan.position.y=.077+.17*(1-u)+4*profile.height*u*(1-u)+Math.min(1.45,profile.height*.68)*v*(1-v)+.08*Math.abs(rock);
+      pan.rotation.x=Math.PI*(1+profile.turns*u)+.42*Math.sin(v*Math.PI)+.24*rock;
       pan.rotation.y=2*Math.PI*(u+v);
       if(coverAt!==null){
         const age=t-coverAt, f=Math.min(1,Math.max(0,(age-.42)/.89));
@@ -575,33 +588,41 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
   let focus=-1,pot=null,canAt=null,firstStep=!v.tutorial;
   const guide=$("nyGuide"),pin=$("nyPin");
   const clues=[
-    "碰一碰雪人，看帽子和鼻子飞起来","挑一响摔炮，看看铁锅能翻多高",
+    "碰一碰雪人，看帽子和鼻子飞起来","选个能盖住的鞭炮，越大飞得越高",
     "瞄准金色区域出脚，挑战最远距离","摇动树枝，当心积雪落下来",
     "轻轻招呼鸡群，留意戴红领巾的那只","敲一敲，看看脚下的冰纹",
     "每天首次翻雪堆，捡到 2 元","敲钟点亮整条街的灯笼"
   ];
   function potMenu(){
-    const count=s.bag[0]*3+s.left;
-    menu("铁锅翻翻乐",hint("小虎：「你猜它能在空中翻几圈？」")+
-      hint("选好后会自动演出，背包还剩 "+count+" 响摔炮。")+
-      (count?button("cover","扣锅挑战 · 用 1 响摔炮","red"):make("item:0","去买摔炮","red"))+
+    menu("铁锅翻翻乐",hint("越大飞得越高！每次用 1 响或 1 盒。烟花和整串炮盖不住。")+
+      potChoices.map(c=>{
+        const count=c.id===0?s.bag[0]*3+s.left:s.bag[c.id];
+        const label=c.name+" · "+c.label;
+        return count?button("cover:"+c.id,label+" · 余 "+count+(c.id?" 盒":" 响"),s.sel===c.id?"red":"choice"):
+          make("item:"+c.id,label+" · 去买");
+      }).join("")+
       button("knock","敲敲锅沿 · 免费")+
       "<small>仅限游戏里的夸张特效，请勿在现实中模仿。</small>");
+  }
+  function potPitch(){
+    const u=Math.max(0,Math.min(1,(t-pot.start-2.35)/pot.choice.time));
+    const height=4*pot.choice.height*u*(1-u);
+    return -.24+Math.atan2(height,3.2)*.99;
   }
   function potTick(){
     const age=t-pot.start;
     if(age>=2.35&&!pot.fired){
       pot.fired=true;
-      village.flip(t);
+      village.flip(t,pot.choice);
       fx.potBurst([-2.2,.09,2.6]);
       v.lit++;v.potWins=(v.potWins||0)+1;
       interact(1,true);
       w.village.people.forEach(n=>{if(Math.hypot(n.x+2.2,n.z-2.6)<9)n.reactUntil=t+2;});
     }
-    if(age>3.57&&!pot.clang){pot.clang=true;fx.cue("clash",.36,0,0,.56);}
-    if(age>4.26){
+    if(age>2.35+pot.choice.time&&!pot.clang){pot.clang=true;fx.cue("clash",.36,0,0,.56);}
+    if(age>3.06+pot.choice.time){
+      toast(pot.choice.name+" · "+pot.choice.label+"！铁锅落地啦");
       pot=null;
-      toast("铁锅落地！去试试踢罐子吧");
     }
   }
   function jobAction(){
@@ -628,7 +649,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
     }
     if(pot){
       const age=t-pot.start;
-      tell(age<.45?"摔炮就位":age<1.32?"铁锅倒扣中":age<2.35?"小虎：快退开！":age<3.55?"翻起来啦！":"当啷！铁锅落地");
+      tell(age<.45?pot.choice.name+"就位":age<1.32?"铁锅倒扣中":age<2.35?"小虎：快退开！":age<2.35+pot.choice.time?pot.choice.label+"！":"当啷！铁锅落地");
       return;
     }
     if(!ui)return;
@@ -801,7 +822,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
     const coin=i===6&&v.dug!==s.day;
     if(coin){focus=6;pay(2);s.earned=round(s.earned+2);v.dug=s.day;msg="捡到两块钱！还可以接着堆雪人";}
     if(village)village.trigger(i,t,d);
-    if(i===1&&blast&&pot===null)village.flip(t);
+
     effect(i===6&&!coin?0:i,x,z,["#fffaf3","#ffdf84","#ffd35c","#ffffff","#ffe1ae","#96ebff","#ffcf63","#ff8245"][i]);
     toast(msg);commit();
   }
@@ -816,6 +837,13 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
     if(w&&i!==1){
       const a=anchor||[w.pos.x,0,w.pos.z];
       outingSpots.forEach(([,x,z],j)=>{
+        if(j===1){
+          const choice=potChoices.find(c=>c.id===i);
+          if(!pot&&choice&&Math.hypot(x-a[0],z-a[2])<1.8){
+            village.flip(t,choice);interact(1,true);
+          }
+          return;
+        }
         if((j===0&&station==="snow")||Math.hypot(x-a[0],z-a[2])<1.8)interact(j,true);
       });
       if(Math.hypot(a[0]+1.12,a[2]+14.9)<3.2)village.scare(t);
@@ -969,9 +997,13 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
           button("spot:1","第一站 · 去玩铁锅","red")+button("skip","我先自己逛","mini"));
       case "skip":firstStep=false;v.tutorial=true;commit();return close();
       case "knock":if(near===1){close();interact(1);}return;
-      case "cover":
-        if(!village||near!==1||busy()||!use(0))return;
-        visit(1);pot={start:t};village.cover(t);v.tutorial=true;commit();return;
+      case "cover":{
+        const choice=potChoices.find(c=>c.id===(arg==null?0:i));
+        if(!village||near!==1||busy())return;
+        if(!choice)return toast("铁锅盖不住，换个小鞭炮吧");
+        if(!use(choice.id))return potMenu();
+        visit(1);pot={start:t,choice};village.cover(t,choice);v.tutorial=true;commit();return;
+      }
       case "home":riding=false;firstStep=false;canAt=null;task=-1;match=null;item=-1;showUntil=0;return main();
       case "spots":return menu("村里寻宝",hint("点卡片前往。到村口先翻雪堆，再滚雪球、装扮雪人。")+
         '<div class="nyList">'+outingSpots.map(([name],j)=>button("spot:"+j,(v.found.includes(j)?"✓ ":"")+(j===6?"雪堆 · 堆雪人":name)+"<small>"+(j===6?snowLabel():outingSpots[j][3])+" ›</small>","nyTile")).join("")+"</div>"+
@@ -1282,7 +1314,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
       open(ui.names[context.id],hint(line.split("\n")[0])+button(key,line.split("\n")[1]||"好，我知道了","red")+make("close","再逛逛"));
       return true;
     },angry(name){return ui&&v.upset[ui.names.indexOf(name)]>=2;},
-    inPot:()=>!!pot,handle,tick,drawGrip,purchase,record,fire,trouble,hideHands:()=>riding||!!pot||canAt!==null||item>=0&&item<5||!!match||task>=0||duet===1&&t<showUntil,
+    inPot:()=>!!pot,potPitch,handle,tick,drawGrip,purchase,record,fire,trouble,hideHands:()=>riding||!!pot||canAt!==null||item>=0&&item<5||!!match||task>=0||duet===1&&t<showUntil,
     dawn(){v.sculpt=0;if(w)w.newSnow();task=-1;v.steps=[0,0,0];v.upset={};v.scattered=false;v.morning=true;v.pending=null;v.greeting=null;},snow(){interact(0,true);},
     shot(){v.lit++;save();}};
 }
