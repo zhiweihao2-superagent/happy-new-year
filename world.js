@@ -1109,6 +1109,53 @@ function buildVillage(host) {
     sideYard(sd,-17,1,false);
   }
   sideYard(-1,-26.03,3.06,true);
+  // The two gaps beside the player's house face the courtyard, not the street.
+  for(const side of [-1,1]){
+    const x=side*4.75;
+    treeSpots.push([side*5.23,11.4,6.1,side<0?2:1],[side*7.43,13.5,7.3,0]);
+    const beam=(dx,y,z,w,h,d,tilt=0)=>box(x+dx,y,z,w,h,d,white,0,0,tilt,woodMat);
+    box(x,.64,9.42,3.08,1.28,.34,white,0,0,0,wallMat);
+    cap(x,1.31,9.42,3.22,.154,.43);
+    driftLine(x,9.11,3.8,1.73,.46);
+    shade(x,8.09,3.46,2.85);
+    for(const k of [-1,1]){
+      const px=x+k*1.035;
+      box(px,.18,7.85,.259,.36,.27,white,0,0,0,stoneMat);
+      beam(k*1.035,1.245,7.85,.146,1.93,.155);
+      beam(k*.825,1.957,7.85,.079,.61,.113,k*.77);
+      driftLine(px,7.65,1.46,1.25,.267);
+    }
+    beam(0,2.19,7.85,2.37,.132,.172);
+    if(side<0){
+      cap(x,2.267,7.85,2.4,.089,.222);
+      prop("fence",x,8.48,1.03,0);
+      // Tied ears of corn interspersed with strings of dried peppers.
+      const cob=new T.CylinderGeometry(.039,.021,.218,10);
+      const pepper=new T.CylinderGeometry(.023,.003,.108,6);
+      for(let j=-2;j<=2;j++){
+        const X=x+j*.325,redPepper=Math.abs(j)===1;
+        cyl(X,2.111,7.744,.008,.273,.008,0xb79257);
+        cyl(X,2.248,7.85,.008,.226,.008,0xb79257,Math.PI/2);
+        const n=redPepper?20:11;
+        for(let i=0;i<n;i++){
+          const a=i*2.4+j,r=redPepper?.036:.055;
+          const u=X+r*Math.sin(a),v=7.744+r*Math.cos(a),y=1.974-i*(redPepper?.033:.049);
+          const tint=redPepper?(i%3?0xb9210b:0xe84713):(i%3?0xe59722:0xffc452);
+          put(redPepper?pepper:cob,u,y,v,1,1,1,tint,-.39*Math.cos(a),0,.39*Math.sin(a));
+          if(!redPepper)for(let k=0;k<6;k++)
+            cyl(u+.39*Math.sin(a)*(.032*k-.08),y+.08-.032*k,v+.39*Math.cos(a)*(.032*k-.08),.039-k*.0027,.01,.039-k*.0027,0xffbd46,-.39*Math.cos(a),0,.39*Math.sin(a));
+        }
+      }
+    }else{
+      for(const k of [-1,1])beam(k*1.035,1.21,9.07,.13,2.42,.13);
+      beam(0,2.37,9.07,2.34,.14,.176);
+      box(x,2.392,8.41,2.47,.137,1.86,white,-.147,0,0,roofMat);
+      cap(x,2.478,8.41,2.51,.15,1.94,-.147);
+      for(let j=-6;j<=6;j++)cyl(x+.185*j,2.267,7.492,.073,.097,.073,0x554442,Math.PI/2);
+      prop("bike",x,8.12,1.18,Math.PI-.17);
+      lantern(x-.66,1.746,7.82,.148,2.138);
+    }
+  }
   const banks=[];
   for (let i = 0; i < 300; i++) {
     let x = rand() * 10 - 5,
