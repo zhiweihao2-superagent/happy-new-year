@@ -297,8 +297,6 @@
     }
     stack.frustumCulled=false;
     g.add(stack);
-    var snowM = new T.MeshLambertMaterial({ map: snowTex() });
-    mesh(g, SPH, snowM, 0, rows * 0.2 + 0.05, 0, w * 0.5, 0.09, d * 0.52);
     return g;
   }
   function buildJar() {
@@ -319,9 +317,6 @@
       .forEach(function (p) { pts.push(new T.Vector2(p[0], p[1])); });
     mesh(g, new T.LatheGeometry(pts, 20), clay, 0, 0, 0);
     mesh(g, CYL, mat(0x1c2129), 0, 0.965, 0, 0.3, 0.02, 0.3); // 缸口暗水/冰
-    var snowM = new T.MeshLambertMaterial({ map: snowTex() });
-    mesh(g, new T.TorusGeometry(0.33, 0.045, 8, 20), snowM,
-      0, 1.0, 0, 1, 1, 1, Math.PI / 2, 0, 0);
     return g;
   }
   function buildBench() {
@@ -335,8 +330,6 @@
       mesh(g, BOX, wood, s * 0.62, 0.22, -0.17, 0.08, 0.46, 0.08, -0.12, 0, 0);
       mesh(g, BOX, wood, s * 0.62, 0.1, 0, 0.06, 0.05, 0.44);
     }
-    var snowM = new T.MeshLambertMaterial({ map: snowTex() });
-    mesh(g, BOX, snowM, -0.3, 0.5, 0, 0.8, 0.035, 0.42);
     return g;
   }
   function buildLantern(r) {

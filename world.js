@@ -258,7 +258,7 @@ function buildVillage(host) {
   });
   powder.wrapS=powder.wrapT=T.RepeatWrapping;
   const winterNight={value:0};
-  function winterSurface(mat,ice){
+  function winterSurface(mat,ice,untouched=false){
     mat.customProgramCacheKey=()=>ice?"ice60":"road67";
     mat.onBeforeCompile=shader=>{
       reflectBurst(shader);
@@ -278,7 +278,7 @@ function buildVillage(host) {
         float heightNoise=relief.b-.5;
         vec2 slope=(relief.rg-.5)*.46+(fine.rg-.5)*.21;
         float offset=p.x-.19*sin(p.y*.46)-.065*sin(p.y*1.05);
-        float lane=smoothstep(-37.,-31.,p.y)*(1.-smoothstep(-5.,3.,p.y));
+        float lane=${untouched?"0.":"1."}*smoothstep(-37.,-31.,p.y)*(1.-smoothstep(-5.,3.,p.y));
         float path=1.-smoothstep(.64,2.5,abs(offset)+drift*.88+heightNoise*.43);
         float compaction=clamp(.08+.66*path*lane+.28*drift+.23*heightNoise,0.,1.);
         float across=abs(offset)-.65+.094*heightNoise+.032*(fine.b-.5);
@@ -293,7 +293,7 @@ function buildVillage(host) {
         vec3 chilled=mix(vec3(.84,.895,.945),vec3(.625,.73,.91),winterNight);
         vec3 fresh=chilled*(1.+grain+.095*heightNoise+.073*drift);
         vec3 photo=texture2D(map,p/6.82).rgb;
-        float wear=clamp(compaction*.49+rut*.35-.072*ridge,0.,.85);
+        float wear=${untouched?"0.":"clamp(compaction*.49+rut*.35-.072*ridge,0.,.85)"};
         vec3 snow=mix(fresh,photo*vec3(.96,.99,1.04)+grain*.5,wear);
         snow*=1.-.121*rut+.014*ridge;
         float sparkle=smoothstep(.944,.999,fine.a)*smoothstep(.45,.96,
@@ -353,21 +353,46 @@ function buildVillage(host) {
   // Same world-space powder and exposure as the lane. The slope contributes
   // relief, fading to the exact ground colour as the bank levels out.
   const driftMat=regTint(new T.MeshBasicMaterial({map:ground.map}),.52);
-  winterSurface(driftMat,false);
-  const shadeSnow=driftMat.onBeforeCompile;
-  driftMat.customProgramCacheKey=()=>"bank69";
-  driftMat.onBeforeCompile=shader=>{
-    shadeSnow(shader);
-    shader.vertexShader="varying vec3 snowSlope;\n"+shader.vertexShader.replace(
-      "#include <project_vertex>","#include <project_vertex>\n snowSlope=normalMatrix*normal;");
-    shader.fragmentShader="varying vec3 snowSlope;\n"+shader.fragmentShader.replace(
-      "vec3 delta=surfacePos-burstOrigin;",`
-      vec3 n=normalize(snowSlope);
-      vec3 lightDir=mat3(viewMatrix)*vec3(-.43,.65,-.42);
-      float reliefLight=dot(n,lightDir)-.65;
-      gl_FragColor.rgb*=clamp(1.+reliefLight*.48,.59,1.105);
-      vec3 delta=surfacePos-burstOrigin;`);
-  };
+  function snowRelief(mat,untouched){
+    winterSurface(mat,false,untouched);
+    const shadeSnow=mat.onBeforeCompile;
+    mat.customProgramCacheKey=()=>untouched?"cap72":"bank69";
+    mat.onBeforeCompile=shader=>{
+      shadeSnow(shader);
+      shader.vertexShader="varying vec3 snowSlope;\n"+shader.vertexShader.replace(
+        "#include <project_vertex>","#include <project_vertex>\n snowSlope=normalMatrix*normal;");
+      shader.fragmentShader="varying vec3 snowSlope;\n"+shader.fragmentShader.replace(
+        "vec3 delta=surfacePos-burstOrigin;",`
+        vec3 n=normalize(snowSlope);
+        vec3 lightDir=mat3(viewMatrix)*vec3(-.43,.65,-.42);
+        float reliefLight=dot(n,lightDir)-.65;
+        gl_FragColor.rgb*=clamp(1.+reliefLight*.48,.59,1.105);
+        vec3 delta=surfacePos-burstOrigin;`);
+    };
+  }
+  snowRelief(driftMat,false);
+  // Rounded, wind-scoured edges. Geometry is baked into a shared static batch.
+  const capMat=regTint(new T.MeshBasicMaterial({map:ground.map}),.52);
+  snowRelief(capMat,true);
+  function cap(x,y,z,w,h,d,pitch=0,yaw=0,roll=0,profile=null,rise=null){
+    const nx=Math.max(3,Math.ceil(w*(profile?23:7))), nz=Math.max(3,Math.ceil(d*(profile?14:7)));
+    const g=new T.PlaneGeometry(w,d,nx+2,nz+2);
+    g.rotateX(-Math.PI/2);
+    const p=g.attributes.position,seed=x*13+z*23+y*11;
+    const rim=Math.min(.065,h*.55,w*.16,d*.16);
+    for(let j=-1,k=0;j<=nz+1;j++)for(let i=-1;i<=nx+1;i++,k++){
+      const u=Math.max(-1,Math.min(1,2*i/nx-1)),v=Math.max(-1,Math.min(1,2*j/nz-1));
+      const lip=i<0||i>nx||j<0||j>nz;
+      const a=u*(w*.5-rim),b=v*(d*.5-rim);
+      const n=.51*Math.sin(seed+a*6+b*4)+.29*Math.sin(12*b-15*a)+.2*Math.cos(seed+b*21+a*22);
+      const inset=lip?rim*(1+n*.33):0;
+      const X=a+u*inset,Z=b+v*inset;
+      const top=profile?profile(X,Z):h*(.57+.22*n-.24*(u**6+v**6));
+      p.setXYZ(k,X,(lip?-h*(.5+.22*n):top)+(rise?rise(X):0),Z);
+    }
+    g.computeVertexNormals();
+    put(g,x,y,z,1,1,1,white,pitch,yaw,roll,capMat);
+  }
   // A tapered height field follows the terrain and sinks below it at its rim.
   function driftLine(x,z,length,width,high,alongZ=false,floor=groundY){
     const nx=Math.max(10,Math.ceil((alongZ?width:length)*8));
@@ -526,12 +551,12 @@ function buildVillage(host) {
       for(let j=-5;j<=5;j++){
         let y=h*(.87+.09*Math.cos(j*4));
         part(cube,j*.202,y/2,0,.159,y,.076,j%2?0x7c4936:0x633522);
-        part(orb,j*.202,y,.005,.092,.045,.061,snow);
+        cap(x+j*.202*c,base+y+.009,z-j*.202*s,.182,.038+.015*Math.sin(j*8+x+z),.111,0,angle);
       }
     }else if(name==="sign"){
       part(cube,0,.64,0,.112,1.28,.105,brown);
       part(cube,0,1.31,0,.97,.37,.13,0x784531);
-      part(cube,0,1.52,0,1,.058,.17,snow);
+      cap(x,base+1.512,z,1,.065,.17,0,angle);
       for(const d of [-1,1])part(orb,d*.436,1.31,.067,.022,.022,.012,gold);
     }else if(name==="bike"){
       const dark=0x25202b,steel=0x9f9b94,paint=0x235950;
@@ -544,6 +569,7 @@ function buildVillage(host) {
       part(orb,-.24,.966,0,.15,.049,.099,dark);
       part(cube,.31,1.064,0,.045,.048,.48,steel);
       part(cube,-.57,.747,0,.46,.038,.24,steel);
+      cap(x-.57*c,base+.775,z+.57*s,.45,.04,.23,0,angle);
       part(cylinder,0,.31,.037,.111,.05,.111,dark,0,1.57);
       stick(.02,.32,.18,.03,.012,dark,.051);
       part(cube,.55,.938,0,.303,.215,.29,0x795238);
@@ -646,11 +672,32 @@ function buildVillage(host) {
       else if (name === "wood") { m3 = MODELS.buildWoodpile(1.9, 1.25, 0.95); sc = height / 1.25; }
       else if (name === "jar") { m3 = MODELS.buildJar(); sc = height / 0.95; }
       else { m3 = MODELS.buildBench(); sc = height / 0.85; }
-      if(name==="wood")support("wood",x,z,.95*sc,.494*sc,(u,v)=>
-        baseY+sc*(1.25+.09*Math.sqrt(Math.max(0,1-(u/(.95*sc))**2-(v/(.494*sc))**2))));
       if(name==="jar")support("jar",x,z,.31*sc,.31*sc,()=>baseY+.975*sc);
-      if(name==="bench")support("bench",x,z,.23*sc,.75*sc,(u,v)=>
-        baseY+sc*(-v*Math.sin(yaw)<.1*sc?.5175:.485));
+      // The same height function drives the snow mesh and firework placement.
+      if(name==="wood"){
+        const top=(u,v)=>sc*(1.318-.086*(u/(.86*sc))**8-.035*(v/(.47*sc))**6+
+          .017*Math.cos(u*26.45/sc)+.012*Math.sin(v*12/sc+x+u*6));
+        cap(x,baseY+1.198*sc,z,1.81*sc,.13*sc,.99*sc,0,0,0,(a,b)=>top(a,b)-1.198*sc);
+        support("wood",x,z,.86*sc,.47*sc,(a,b)=>baseY+top(a,b));
+      }
+      if(name==="bench"){
+        const top=(a,b)=>sc*(.032+.009*Math.cos(a*14/sc+z)-.043*(a/((.36+.047*Math.sin(b*17/sc+z))*sc))**6-.012*(b/(.21*sc))**6);
+        cap(x,baseY+.485*sc,z+.3*sc*Math.sin(yaw),.83*sc,.042*sc,.44*sc,0,yaw,0,top);
+        support("bench",x,z,.23*sc,.75*sc,(u,v)=>{
+          const a=-v*Math.sin(yaw)+.3*sc;
+          return baseY+.485*sc+(Math.abs(a)<.4*sc?Math.max(0,top(a,u*Math.sin(yaw))):0);
+        });
+      }
+      if(name==="jar"){
+        const ring=new T.TorusGeometry(.33,.046,8,40),p=ring.attributes.position;
+        for(let i=0;i<p.count;i++){
+          const t=Math.atan2(p.getY(i),p.getX(i));
+          const k=.76+.32*Math.sin(t*3+x)+.19*Math.cos(t*7+z)+.09*Math.sin(t*15);
+          p.setZ(i,p.getZ(i)*k+.018*(k-.7));
+        }
+        ring.computeVertexNormals();
+        put(ring,x,baseY+sc,z,sc,sc,sc,white,-Math.PI/2,0,0,capMat);
+      }
       m3.scale.setScalar(sc);
       if (yaw != null) m3.rotation.y = yaw;
       g3.add(m3);
@@ -725,22 +772,10 @@ function buildVillage(host) {
       );
       // 积雪层沿坡面法线偏移，贴合瓦面不穿模
       let ts = t + i * 0.07;
-      box(
-        x + ts * Math.sin(yaw),
-        h + 0.14,
-        z + ts * Math.cos(yaw),
-        w + 0.06,
-        0.11,
-        d * 0.55,
-        snow,
-        angle,
-        yaw,
-        0,
-        snowMat,
-      );
+      cap(x+ts*Math.sin(yaw),h+.14,z+ts*Math.cos(yaw),w+.06,.12,d*.55,angle,yaw);
     }
     box(x, h + d * 0.125 + 0.11, z, w + 0.25, 0.23, 0.22, 0x463236, 0, yaw);
-    box(x, h + d * 0.125 + 0.24, z, w + 0.27, 0.1, 0.22, snow, 0, yaw, 0, snowMat);
+    cap(x, h + d * 0.125 + 0.24, z, w + 0.27, 0.1, 0.22, 0, yaw);
   }
   function inscription(parent,text,w,h,x,y,z,back="#8d1917",ink="#ffe0a0"){
     const tile=document.createElement("canvas");
@@ -881,8 +916,8 @@ function buildVillage(host) {
           const x=side*(1.83+(j+.5)*.2);
           cyl(x,1.99,-6+face*.154,.092,.38,.092,0x504849,Math.PI/2+face*.18);
           cyl(x,1.955,-6+face*.34,.061,.02,.061,0x645a56,Math.PI/2);
-          ball(x,2.075,-6+face*.12,.155,.054+noise()*.054,.22,snow,0,0,0,snowMat);
         }
+        cap(side*4.03,2.089,-6+face*.145,4.45,.115,.398,face*.13);
         timber(side*1.82,2.891,-6+face*.855,.76,.142,.127);
         timber(px,2.775,-6+face*.42,.25,.108,.44);
         lantern(side*2.01,2.44,-6+face*.855,.214,2.82);
@@ -929,8 +964,8 @@ function buildVillage(host) {
         cyl(x,3.066,-6+face*.951,.089,.115,.089,0x53484a,Math.PI/2);
         cyl(x,3.066,-6+face*1.012,.06,.018,.06,0x695953,Math.PI/2);
         cyl(x,3.066,-6+face*1.024,.027,.017,.027,0x97867b,Math.PI/2);
-        ball(x,3.157,-6+face*.94,.148,.051+noise()*.044,.113,snow,0,0,0,snowMat);
       }
+      cap(0,3.165,-6+face*.927,4.51,.106,.242,face*.23);
     }
     shade(0,-6,5.3,2.1);
   })();
@@ -1050,6 +1085,8 @@ function buildVillage(host) {
     bank.computeVertexNormals();
     put(bank,0,0,0,1,1,1,white,0,0,0,driftMat);
   }
+  const benches=[[-4.6,-11.8],[4.55,-22.8],[-3.9,1.8]];
+  const jars=[[4.75,-5.2],[-4.75,-18.4],[4.75,-28.6]];
   // One continuous drift per roadside. Feather at entrances and into the road.
   for(const side of [-1,1]){
     const geo=new T.PlaneGeometry(3.25,39,22,250);
@@ -1067,6 +1104,13 @@ function buildVillage(host) {
       const edge=Math.min(1,Math.max(0,(door-.82)*1.95),Math.max(0,(Math.abs(x)-3.04)*1.5),
         Math.max(0,19.5-Math.abs(z+13.5)));
       h*=edge*edge*(3-2*edge);
+      // Let snow gather at the feet, keeping seats and jar shoulders exposed.
+      for(const [bx,bz] of benches){
+        const r=Math.hypot(x-bx,Math.max(0,Math.abs(z-bz)-.88));
+        h=Math.min(h,.13+.58*r*r);
+      }
+      for(const [jx,jz] of jars)
+        h=Math.min(h,.16+.35*((x-jx)**2+(z-jz)**2));
       pos.setXYZ(i,x,h*(1+.083*Math.sin(12*x+4*z)+.059*Math.cos(11*z-6*x))-.019,z);
     }
     geo.computeVertexNormals();
@@ -1138,7 +1182,7 @@ function buildVillage(host) {
     support(z>0?"brick":"stand",1,z,.56,.35,()=>.676);
     const stack=clayBlock.clone();
     stack.position.set(1,0,z);scene.add(stack);
-    box(1, 0.639, z, 1.12, 0.074, 0.7, snow, 0, 0, 0, snowMat);
+    cap(1, 0.639, z, 1.12, 0.074, 0.7, 0, 0);
   }
 
   // ---- 第二轮细节：年货摊、村口牌坊、生活道具、灯光倒影 ----
@@ -1214,7 +1258,7 @@ function buildVillage(host) {
       box(side * 5.45, 0.025, z, 0.7, 0.05, 1.25, 0xa52a20);
       // 烟囱（炊烟粒子在下方单独动画）
       box(side * 8.7, 4.65, z - 1.1, 0.52, 1.25, 0.52, white, 0, 0, 0, wallMat);
-      box(side * 8.7, 5.32, z - 1.1, 0.62, 0.12, 0.62, snow, 0, 0, 0, snowMat);
+      cap(side * 8.7, 5.32, z - 1.1, 0.62, 0.12, 0.62, 0, 0);
     }
   // 第十轮鞭炮摊（老周守摊）：摊面摆 12 种鞭炮实物
   (function stall() {
@@ -1250,7 +1294,7 @@ function buildVillage(host) {
     const uv=[];
     for(let j=0;j<verts.length;j+=3)uv.push(verts[j]*.001,verts[j+2]*.001);
     roof.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
-    put(roof,x+.055,2.73,z,1,1,1,0xb8bdce,0,0,.169,snowMat);
+    put(roof,x+.055,2.73,z,1,1,1,white,0,0,.169,capMat);
     // The eave extends beyond the fascia. Icicles taper to irregular lengths.
     timber(-.96,2.414,0,.105,.114,3.47);
     for(let j=0;j<23;j++){
@@ -1436,6 +1480,8 @@ function buildVillage(host) {
             box(x,h-.32+k*.113,z+f*.16,.5+k*.2,.104,.52+k*.17,k===1?paint:teal);
         }
         driftLine(x,z+.31,1.92,1.17,.215);
+        driftLine(x+side*.16,z-.39,1.98,1.34,outer?.24:.16);
+        driftLine(x-side*.39,z,1.74,.72,.105,true);
       }
       const x=side*3.31;
       beam(x,2.33,2.41,.32,.31,paint);
@@ -1475,14 +1521,16 @@ function buildVillage(host) {
     // Cambered roof strips, exposed rafters, round tile ends and snow caps.
     function eaves(cx,h,w,n){
       const step=w/n;
+      const curve=a=>.27*(2*a/w)**4;
+      cap(cx,h+.36,z,w+.06,.105,.25,0,0,0,null,curve);
+      for(const f of [-1,1])
+        cap(cx,h+.181,z+f*.39,w+.07,.098,.855,f*.39,0,0,null,curve);
       for(let i=0;i<n;i++){
         const u=(i+.5)*2/n-1,x=cx+u*w*.5;
         const lift=.27*u**4,y=h+lift,roll=Math.atan(2.16*u**3/w);
         box(x,y+.255,z,step*1.28,.16,.2,dark,0,0,roll);
-        box(x,y+.36,z,step*1.28,.087,.225,snow,0,0,roll,snowMat);
         for(const f of [-1,1]){
           box(x,y+.09,z+f*.36,step*1.23,.14,.82,0x938c91,f*.39,0,roll,roofMat);
-          box(x,y+.181,z+f*.39,step*1.24,.082,.82,0xe2e8f2,f*.39,0,roll,snowMat);
           box(x,y-.098,z+f*.46,.102,.11,.55,paint,f*.21,0,roll);
           cyl(x,y-.048,z+f*.778,.09,.127,.09,[0x776f68,0x656468,0x837b72][i%3],Math.PI/2,0,0,stoneMat);
           cyl(x,y-.048,z+f*.847,.061,.016,.061,0x858181,Math.PI/2,0,0,stoneMat);
@@ -1491,18 +1539,18 @@ function buildVillage(host) {
     }
     eaves(0,3.78,5.84,31);
     for(const side of [-1,1])eaves(side*3.5,2.82,3.08,17);
-    shade(0,z,10.6,2.37);
+    shade(0,z,9.4,2.83);
   })();
   // 沿街生活道具：立体模型（柴垛/水缸/长椅/自行车/晾衣绳）
   for (let [x, z] of [[-4.9, -8.6], [4.9, -16.2], [-4.9, -25.8]]) {
     block(x, z, 0.9, 1.5);
     prop("wood", x, z, 1.15, null);
   }
-  for (let [x, z] of [[4.75, -5.2], [-4.75, -18.4], [4.75, -28.6]]) {
+  for (let [x, z] of jars) {
     block(x, z, 0.8, 0.8);
     prop("jar", x, z, 0.98, null);
   }
-  for (let [x, z] of [[-4.6, -11.8], [4.55, -22.8], [-3.9, 1.8]])
+  for (let [x, z] of benches)
     prop("bench", x, z, 1.02, x < 0 ? Math.PI / 2 : -Math.PI / 2);
   block(-4.72, -14.9, 0.5, 1.7);
   prop("bike", -4.72, -14.9, 1.18, Math.PI / 2);
@@ -1561,7 +1609,7 @@ function buildVillage(host) {
     detail(scene,"meter",5.91,1.73,z+1.349).rotation.y=face;
     box(5.81,2.5,z,.16,.128,2.48,0x492c20);
     box(5.67,2.84,z,.78,.56,2.97,0x47342b);
-    box(5.61,3.15,z,.95,.105,3.07,white,0,0,0,snowMat);
+    cap(5.61,3.15,z,.95,.105,3.07);
     inscription(scene,"电 脑 维 修",1.61,.382,5.26,2.83,z,"#dfc99f","#372418").rotation.y=face;
     for(const side of [-1,1]){
       box(5.252,2.825,z+side*1.127,.05,.146,.412,0x302322);
@@ -1594,14 +1642,16 @@ function buildVillage(host) {
         const edge=groundY(x,-41);
         return gy(z)*(1-u)+u*u*edge;
       };
-      const X0 = -28, X1 = 16, Z0 = -64, Z1 = -35.2, NX = 110, NZ = 72;
+      const X0 = -28, X1 = 16, Z0 = -64, Z1 = -36.8, NX = 110, NZ = 68;
       const posA = [], uvA = [], colA = [], idxA = [];
       for (let j = 0; j <= NZ; j++)
         for (let i = 0; i <= NX; i++) {
           const x = X0 + (X1 - X0) * i / NX;
           const z = Z0 + (Z1 - Z0) * j / NZ;
           const y = hAt(x, z);
-          posA.push(x, y + 0.012, z);
+          // Start at the physical slope, below the lane at the toe. A raised
+          // flat apron here used to occlude half the gate shadow and footprints.
+          posA.push(x, j===NZ ? -.005 : y, z);
           // 与村街地坪同一张贴图、同一重复密度（116m/17=6.82m 一格）
           uvA.push(x / 6.82, z / 6.82);
           const slope = Math.abs(hAt(x + 0.3, z) - y) +
@@ -1620,10 +1670,7 @@ function buildVillage(host) {
       geo.setAttribute("color", new T.Float32BufferAttribute(colA, 3));
       geo.setIndex(idxA);
       geo.computeVertexNormals();
-      const mesh = new T.Mesh(geo, regTint(new T.MeshBasicMaterial({
-        map: realTex("ground", 1, 1), vertexColors: true, side: T.DoubleSide,
-      }), 0.52)); // 与地坪 ground 材质同一夜晚色温
-      winterSurface(mesh.material,false);
+      const mesh = new T.Mesh(geo, ground);
       scene.add(mesh);
       // 冻河冰面：平面延到背景墙，南缘斜坡裙边衔接下层地面
       const ice = new T.Mesh(new T.PlaneGeometry(39.4, 23.1),
