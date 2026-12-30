@@ -246,3 +246,7 @@ dist/world.js 在启动时生成一张可平铺的积雪细节纹理，按世界
 ## V79 加特林操作和人物反应
 
 滑动场景转向，轻点按触点单发，长按连发。发射按钮按住拖动可同时转动镜头。shotHit 统一计算最近命中点和特效终点，人物用当前模型位置。连发保持捂耳动作，同一人连续受惊只记一次。运行 python tests/gatling.py http://localhost:5970/ 验证。
+
+## V80 柴垛事件
+
+world.woodpiles 从五处木柴模型生成，命中、落点与救火共用同一位置。普通燃放与加特林共用 startIncident，仙女棒与回放除外。每场最多扣 10 元，余额不为负，村民归位后可再次触发。s.wood 仅标记当天有焦痕，lastPile 保存最后一次位置。运行 tests/woodpiles.py 和 tests/gatling.py 验证。

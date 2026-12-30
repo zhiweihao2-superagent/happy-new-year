@@ -625,7 +625,11 @@ function buildVillage(host) {
   }
   // Use the same dimensions and transforms as the prop builders. Select the
   // nearest visible support in front of the player, then inset from its edge.
-  const supports=[];
+  const supports=[],woodpiles=[];
+  function woodAt([x,y,z]){
+    return woodpiles.find(p=>Math.abs(x-p.x)<=p.rx+.12&&Math.abs(z-p.z)<=p.rz+.12&&
+      y>=p.y-.1&&y<=p.y+p.h+.38);
+  }
   function support(kind,x,z,rx,rz,height){
     supports.push({kind,x,z,rx,rz,height});
   }
@@ -678,6 +682,7 @@ function buildVillage(host) {
         const top=(u,v)=>sc*(1.318-.086*(u/(.86*sc))**8-.035*(v/(.47*sc))**6+
           .017*Math.cos(u*26.45/sc)+.012*Math.sin(v*12/sc+x+u*6));
         cap(x,baseY+1.198*sc,z,1.81*sc,.13*sc,.99*sc,0,0,0,(a,b)=>top(a,b)-1.198*sc);
+        woodpiles.push({id:woodpiles.length,x,y:baseY,z,rx:.95*sc,rz:.51*sc,h:1.36*sc});
         support("wood",x,z,.86*sc,.47*sc,(a,b)=>baseY+top(a,b));
       }
       if(name==="bench"){
@@ -3141,7 +3146,7 @@ function buildVillage(host) {
       if(at>0&&at<r&&Math.abs(cam.position.x+dir.x*at)>1.22&&cam.position.y+dir.y*at<2.1)return;
       distance=r;kind=type;index=id;
     }
-    test("wood",-1,2.95,-.01,-1.005,.95,1.43,.695);
+    for(const p of woodpiles)test("wood",p.id,p.x,p.y,p.z,p.rx,p.h,p.rz);
     test("snow",-1,-1.65,0,-.375,.65,2.3,.625);
     people.forEach((n,j)=>{
       const p=n.g.position;
@@ -3164,7 +3169,7 @@ function buildVillage(host) {
     project,
     step,
     resize,
-    hit,shotHit,
+    hit,shotHit,woodpiles,woodAt,
     doors,
     spot(name) {
       return spots[name] || null;

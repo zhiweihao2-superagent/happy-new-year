@@ -33,7 +33,8 @@ function villageInteractions(w,s,v){
       if(i!==1||!v.friend)offer(n.x,n.z,3.5,"person",i);
     });
     if(door)offer(door.x,door.z,Infinity,"door",door);
-    for(const key of ["brick","wood","stand"]){
+    for(const p of w.woodpiles)offer(p.x,p.z,2.75,"station","wood");
+    for(const key of ["brick","stand"]){
       const a=w.spot(key);if(a)offer(a[0],a[2],2.75,"station",key);
     }
     if(w.village.dog)offer(w.village.dog.x,w.village.dog.z,2.55,"dog",0);
@@ -48,7 +49,7 @@ function villageInteractions(w,s,v){
       return ["李叔：过牌坊往右，下雪坡就到冰面\n点这里去河边找冰车 ›","bankSide"];
     }
     if(kind==="door")return [id.name+" · "+({cafe:"进屋玩排雷、翻翻乐",own:"进屋看账单或出门拜年",shop:"进店选商品",stall:"找老周买鞭炮"}[id.kind]||"敲门拜年，选句吉祥话")+" ›","go:enter"];
-    if(kind==="station")return id==="wood"?["柴火垛 · 对准顶部的金圈摆放 ›","go:wood"]:["砖台 · 选好烟花放上去，再划火柴 ›","go:"+id];
+    if(kind==="station")return id==="wood"?["柴火垛 · 当心起火，会扣压岁钱 ›","go:wood"]:["砖台 · 选好烟花放上去，再划火柴 ›","go:"+id];
     if(kind==="dog")return ["小狗怕炮响 · 去冰面找它和小虎推车 ›","bankSide"];
   }
   return {choose,describe,job,route,names,jobs};

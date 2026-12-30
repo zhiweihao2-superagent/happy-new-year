@@ -1133,7 +1133,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
     if(village){
       w.meal(clock>=80&&clock<130);
       v.today=s.day;village.frame(t,dt,v,clock,task,progress,riding);
-      village.rescue.frame(t,s.wood);
+      village.rescue.frame(t,s.wood&&w.woodpiles[s.lastPile||0]);
     }
     const phaseName=phase();
     if(phaseName!==lastPhase){
@@ -1308,7 +1308,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
       line(0,0,0,77,5,"#ffe09d");c.rotate(age*28);line(-72,0,72,0,11,"#e95520");oval(0,0,8,8,"#ffe888");c.restore();
     }
   }
-  return {remaining,rescue(){if(village)village.rescue.begin(t);},talk(){
+  return {remaining,rescue(p){if(village)village.rescue.begin(t,p);},rescuing:()=>village&&village.rescue.active(),talk(){
       if(!context||context.kind!=="person"||task>=0)return false;
       const [line,key]=ui.describe(context);
       open(ui.names[context.id],hint(line.split("\n")[0])+button(key,line.split("\n")[1]||"好，我知道了","red")+make("close","再逛逛"));
