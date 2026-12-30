@@ -1085,6 +1085,22 @@ function buildVillage(host) {
     driftLine(side*5.83,-32.4,10.34,2.45,.68,true);
     treeSpots.push([side*7.7,-31.28,6.2,1],[side*9.25,-28.7,5.67,2]);
   }
+  // Continuous pickets and rails on axis-aligned runs, following the snow.
+  function fenceRun(x,z,endX,endZ){
+    const dx=endX-x,dz=endZ-z,n=Math.ceil(Math.hypot(dx,dz)/.202);
+    const yaw=Math.atan2(-dz,dx),step=Math.hypot(dx,dz)/n;
+    for(let i=0;i<=n;i++){
+      const X=x+dx*i/n,Z=z+dz*i/n,y=groundY(X,Z);
+      const h=1.05+.078*Math.sin(X*11+Z*8);
+      box(X,y+h/2-.05,Z,.161,h+.1,.09,i%2?0x7c4936:0x633522,0,yaw);
+      cap(X,y+h+.009,Z,.179,.045,.119,0,yaw);
+      if(i===n)break;
+      const a=X+dx/n,b=Z+dz/n,dy=groundY(a,b)-y;
+      for(const v of [.29,.79])
+        box((X+a)/2+.047*Math.sin(yaw),y+dy/2+v,(Z+b)/2+.047*Math.cos(yaw),
+          Math.hypot(step,dy)+.012,.115,.075,brown,0,yaw,Math.atan2(dy,step));
+    }
+  }
   // Side yards sit behind the building line, clear of the walking lane.
   function sideYard(side,z,w,gate){
     const x=side*(gate?7.58:8.26),yaw=-side*Math.PI/2;
@@ -1119,9 +1135,28 @@ function buildVillage(host) {
         box(x-side*.13,.72,z+k*.074,.053,.16,.074,0x312629);
       }
       cap(x,1.507,z,span+.05,.091,.117,0,yaw);
-      // A ladder leans against the return wall of the house.
-      for(const k of [-1,1])plank(side*(6.71+k*.213),1.048,z-w/2+.34,.067,2.18,.078,white,-.29);
-      for(let j=1;j<=6;j++)plank(side*6.71,j*.303,z-w/2+.34+(.303*j-1.048)*Math.tan(-.29),.484,.054,.061);
+      // The last yard has no house to support the ladder. Tie its gatepost
+      // into the roadside fence and rest both rails on the new crosspiece.
+      const edge=z-w/2, villageEnd=z<-25;
+      if(villageEnd){
+        fenceRun(-7.59,edge,-5.94,edge);
+        fenceRun(-5.94,edge,-5.94,-27.88);
+        driftLine(-6.64,edge,2.8,1.12,.285);
+      }
+      const top=villageEnd?1.44:2.04,foot=-.055;
+      const rise=top-foot,run=.56,angle=-Math.atan2(run,rise);
+      const contact=edge+(villageEnd?.086:.035);
+      if(villageEnd){
+        plank(-6.73,1.31,edge,.74,.15,.188);
+        for(const dx of [-.32,.32])plank(-6.73+dx,.631,edge,.088,1.42,.13);
+        cap(-6.73,1.403,edge,.79,.08,.216);
+      }
+      const railZ=y=>contact+(top-y)*run/rise;
+      for(const k of [-1,1])
+        plank(side*(6.73+k*.213),(top+foot)/2,railZ((top+foot)/2),.067,Math.hypot(run,rise),.078,white,angle);
+      for(let y=.207;y<top-.07;y+=.294)
+        plank(side*6.73,y,railZ(y),.484,.054,.061);
+      shade(side*6.73,railZ(0),1.04,.54);
     }else if(span>1){
       const wheel=new T.TorusGeometry(.39,.037,6,24);
       put(wheel,x-side*.2,.417,z+.27,1,1,1,white,0,yaw,0,woodMat);
@@ -1833,10 +1868,17 @@ function buildVillage(host) {
       ball(-1.5 + Math.sin(i * 0.4) * 1.6 + (i % 2 ? 0.18 : -0.18), 1.205,
         -41.2 - i * 0.42, 0.09, 0.006, 0.17, 0x8fa2c4, 0, i % 2 ? 0.15 : -0.15);
     driftLine(-4.48,-40.93,5.28,1.76,.39);
-    // 路西侧封死：立体栅栏+雪堆
-    for (let fz of [-42.6, -45.1, -47.6, -50.1])
-      prop("fence", -6.6, fz, 1.15, Math.PI / 2, 1.2);
+    // Close both ends of the raised landing without crossing the sled route.
+    fenceRun(-6.6,-36.8,-6.6,-52.62);
+    fenceRun(6.6,-36.8,6.6,-40.73);
+    fenceRun(-6.6,-52.62,6.22,-52.62);
+    fenceRun(6.22,-52.62,6.22,-63.32);
+    for(const side of [-1,1]){
+      fenceRun(side*2.84,-36.8,side*2.84,-40.73);
+      fenceRun(side*2.84,-40.73,side*6.6,-40.73);
+    }
     driftLine(-6.04,-46.98,13.86,2.33,.66,true);
+    driftLine(-.24,-52.64,14.23,1.55,.44);
     // 河边空地道具：芦苇、雪橇、柴垛、灯笼杆
     for (let j = 0; j < 7; j++)
       if(j<2||j>4){
