@@ -22,7 +22,7 @@ def path(points,r,c,n=6):
     for a,b in zip(points,points[1:]):rod(a,b,r,r,c,n)
 def turned(x,z,rows,c,n=12):
     rings('Turned',[lambda a,y=y,r=r:(x+r*sin(a),y,z+r*cos(a)) for y,r in rows],n,c)
-oak='67361e';dark='391e19';cedar='935028';brass='d2994e';red='ae231a';snow='d9e4ed'
+oak='67361e';dark='391e19';cedar='935028';brass='d2994e';red='ae231a'
 begin('porch',(0,0,0))
 for s in [-1,1]:
     # Recessed casements match the printed winter window lights.
@@ -35,9 +35,7 @@ for s in [-1,1]:
         box(x,y,.049,1.07,.047,.063,oak)
     box(x,2.34,.05,1.24,.075,.175,dark)
     box(x,.901,.083,1.46,.11,.236,'645451',.014)
-    box(x,.983,.09,1.44,.084,.25,snow,.033)
-    for i in range(5):
-        box(x-.55+.27*i,.953,.193,.15,.075,.046,snow,.019)
+    # Snow is fitted to each sill in world.js, with independent wind exposure.
     box(s*.543,1.28,.021,.075,2.07,.09,dark)
     box(s*.487,1.28,.042,.024,2.02,.061,oak)
     box(s*.084,1.293,.065,.079,.154,.033,'281e1a')
