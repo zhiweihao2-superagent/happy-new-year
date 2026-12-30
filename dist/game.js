@@ -202,7 +202,11 @@
       ? "初" + "一二三四五六七八九十"[s.day - 1]
       : "第" + s.day + "天";
   }
-  const fmt = (n) => (Math.round(n * 10) / 10).toString().replace(/\.0$/, "");
+  // Keep the existing save format and calculate the display in whole jiao.
+  function fmt(value) {
+    const total=Math.round(value*10),yuan=Math.floor(total/10),jiao=total%10;
+    return (yuan||!jiao?yuan+"元":"")+(jiao?jiao+"角":"");
+  }
   // 拜年/好感度：每户独立。压岁钱=基础×0.5^已拜次数×(1+0.8×好感/100)
   // （DeepSeek 数值片段审查适配）；聊天+好感，拜太多不耐烦，<0.5元赶人
   const hosts = {
@@ -254,10 +258,14 @@
   };
   function greetCooldown(h) {
     // 一次进门只能要一次；出门后过 60 秒（或第二天）再进才能再要
-    if (greetedThisVisit) return -1;
+    if (greetedThisVisit && currentHost===h) return -1;
     const at = s.greetedAt[h];
     if (at != null && s.clockAbs - at < 60) return Math.ceil(60 - (s.clockAbs - at));
     return 0;
+  }
+  function chatButton(h) {
+    const label=favorOf(h)>=100?"好感已满":(s.favorGainToday[h]||0)>=18?"今日已满":"好感+";
+    return make("chatHost:"+h,"聊聊小时候（"+label+"）");
   }
   function hostSheet(h, line) {
     const kickedToday = s.kicked[h] === s.day;
@@ -269,11 +277,11 @@
           " 次" + (kickedToday ? " · 今天被赶出来过，明天再来" :
           cd === -1 ? " · 红包已经给过啦" :
           cd > 0 ? " · 刚给过红包，过会儿再来（约 " + cd + " 秒）" :
-          " · 再拜压岁钱约 " + fmt(visitReward(h)) + " 元")) +
+          " · 再拜压岁钱约 " + fmt(visitReward(h)))) +
         (kickedToday || cd !== 0 ? "" :
           make("greetHost:" + h, "拜年 · 祝您新年好", "red")) +
         (cd!==0&&s.money>=1 ? make("shop","去鞭炮摊买鞭炮","red") : "") +
-        make("chatHost:" + h, "聊聊小时候（好感+）") +
+        chatButton(h) +
         make("close", "出门", "mini"),
       3,
       hosts[h].bg,
@@ -328,7 +336,7 @@
   }
   function refresh() {
     $("sound").innerHTML = icon(s.sound ? "sound" : "mute");
-    $("money").innerHTML = icon("visit") + fmt(s.money) + " 元";
+    $("money").innerHTML = icon("visit") + fmt(s.money);
     $("where").innerHTML =
       icon("map") +
       day() +
@@ -912,7 +920,7 @@
       "黑网吧",
       note(line || "「开机不？一小时两块，包宿十块，天亮再走。」") +
         small("昏暗屋里大头显示器排排坐，烟雾缭绕 · 压岁钱还剩 " +
-          fmt(s.money) + " 元") +
+          fmt(s.money)) +
         '<div class="desk"><div class="pcTitle">雪乡电脑室　04 号机 · 免费游戏</div><div class="launch">'+
         make("frost:0","<i>⚑</i>雪巷排雷")+make("retro:light","<i>☼</i>点灯阵")+
         make("retro:slide","<i>▦</i>数字华容道")+make("pairs","<i>福</i>翻翻乐")+
@@ -979,7 +987,7 @@
     if(visitReward(h)<.5||s.kicked[h]===s.day)return "今天先去别家";
     const cd=greetCooldown(h);
     if(cd>0)return cd+" 秒后再拜";
-    return "今天已拜 "+visitsOf(h)+" 次 · "+(i!=null&&!s.visits[i]?"至少 ":"预计 ")+fmt(visitReward(h))+" 元";
+    return "今天已拜 "+visitsOf(h)+" 次 · "+(i!=null&&!s.visits[i]?"至少 ":"预计 ")+fmt(visitReward(h));
   }
   function visits() {
     greetedThisVisit = false; currentHost = null;
@@ -995,14 +1003,18 @@
         make("bill", "回家吃饺子", "red"),
     );
   }
-  function family(i) {
+  function family(i,line) {
+    const h=i?"姥姥姥爷":"爷爷奶奶";
+    if(currentHost!==h){currentHost=h;greetedThisVisit=false;}
     if (s.visits[i] > 0)
       return hostSheet(i ? "姥姥姥爷" : "爷爷奶奶",
         i ? "「又来啦？橘子还多着呢。」" : "「又来啦？炕上暖和，再坐会儿。」");
     if (s.visits[i] < 0) return unwrap(i);
     open(
       i ? "姥姥姥爷家" : "爷爷奶奶家",
-      note(i ? "「快来吃橘子，甜得很！」" : "「哎哟，快进屋暖暖手！」") +
+      note(line || (i ? "「快来吃橘子，甜得很！」" : "「哎哟，快进屋暖暖手！」")) +
+        small("好感度 ♥ "+favorOf(h)+" · 红包至少 "+fmt(visitReward(h))) +
+        chatButton(h) +
         ["祝您身体健康！", "福如东海，寿比南山！", "恭喜发财，红包拿来！"]
           .map((v, j) => make("greet:" + i + ":" + j, v))
           .join("") +
@@ -1036,10 +1048,10 @@
   function bill() {
     open(
       "今日收获",
-      earningLink()+note("今日收入　＋" + fmt(s.earned) + " 元") +
-        note("今日花销　−" + s.spent + " 元") +
-        note("闯祸扣款　−" + s.fine + " 元") +
-        note("燃放 " + s.fired + " 次　·　还剩 " + fmt(s.money) + " 元") +
+      earningLink()+note("今日收入　＋" + fmt(s.earned)) +
+        note("今日花销　−" + fmt(s.spent)) +
+        note("闯祸扣款　−" + fmt(s.fine)) +
+        note("燃放 " + s.fired + " 次　·　还剩 " + fmt(s.money)) +
         make("tomorrow", "吃饺子，过一天", "red") +
         make("visit", "继续拜年", "mini") +
         make("close", "继续玩", "mini"),
@@ -1059,7 +1071,7 @@
     open(
       shop ? "鞭炮摊 · 老周" : "我的背包",
       small(
-        shop ? "「十二样都有，慢慢挑！」压岁钱还剩 " + s.money + " 元"
+        shop ? "「十二样都有，慢慢挑！」压岁钱还剩 " + fmt(s.money)
           : "点选一件，直接拿在手里",
       ) +
         (!shop ? make("shop","去鞭炮摊买鞭炮","red")
@@ -1083,7 +1095,7 @@
       ? make("unlock:" + i, "评论解锁", "red")
       : buy
       ? rest < 0
-        ? make("visit", "还差 " + -rest + " 元，去拜年", "red")
+        ? make("visit", "还差 " + fmt(-rest)+"，去拜年", "red")
         : make("buy:" + i, "买一盒 · " + prices[i] + " 元", "red")
       : make("use:" + i, needNight ? "去村口燃放" : "拿在手里", "red");
     open(
@@ -1095,7 +1107,7 @@
         small(
           "背包 " +
             count(i) +
-            (buy && rest >= 0 ? " · 买后剩 " + rest + " 元" : ""),
+            (buy && rest >= 0 ? " · 买后剩 " + fmt(rest) : ""),
         ) +
         action +
         make(buy ? shopKind : "bag", "返回", "mini"),
@@ -2100,28 +2112,32 @@
       return hostSheet(arg);
     }
     if (name === "chatHost") {
+      if(!hosts[arg])return;
+      if(currentHost!==arg){currentHost=arg;greetedThisVisit=false;}
       const n = s.chatCount[arg] || 0;
       const gained = s.favorGainToday[arg] || 0;
-      const gain = favorGain(n, gained);
+      const gain = Math.min(100-favorOf(arg),favorGain(n, gained));
       s.chatCount[arg] = n + 1;
       s.favorGainToday[arg] = gained + gain;
       s.favor[arg] = Math.min(100, favorOf(arg) + gain);
       save();
       const lines = chatLines[arg] || ["「小时候啊……」"];
-      return hostSheet(arg, lines[n % lines.length] + "</p><p>" +
-        (gain > 0
-          ? "好感度 ♥+" + gain + "（现在 " + favorOf(arg) + "）"
-          : "今天聊得够多啦，好感度明天再涨（现在 " + favorOf(arg) + "）"));
+      const message=lines[n%lines.length]+"</p><p>"+(gain>0
+        ?"好感度 ♥+"+gain+"（现在 "+favorOf(arg)+"）"
+        :favorOf(arg)>=100?"好感度已满 ♥100":"今天已增加 18 点好感，明天再聊吧");
+      const fam=hosts[arg].fam;
+      if(fam!=null&&s.visits[fam]<=0)return family(fam,message);
+      return hostSheet(arg,message);
     }
     if ((name==="greetHost"||name==="greetForce")&&outing.angry(arg))return hostSheet(arg,"先到街上当面道个歉吧，别再吓人了。");
-    if (name === "greetHost" && greetCooldown(arg) !== 0)
+    if ((name === "greetHost" || name === "greetForce") && greetCooldown(arg) !== 0)
       return hostSheet(arg, "「红包已经给过啦，过会儿再来。」");
     if (name === "greetHost" && favorOf(arg) < 30 && !s.warned[arg]) {
       s.warned[arg] = true; save();
       return open(
         arg + "家",
         note("好感度还低（♥" + favorOf(arg) + "），现在要红包金额少（约 " +
-          fmt(visitReward(arg)) + " 元）。先聊聊天涨好感，红包会更大。") +
+          fmt(visitReward(arg))+"）。先聊聊天涨好感，红包会更大。") +
           make("chatHost:" + arg, "先聊天涨好感", "red") +
           make("greetForce:" + arg, "就要现在要") +
           make("close", "出门", "mini"),
@@ -2156,8 +2172,7 @@
         : count <= 2 ? "「又来拜年啦？嘴真甜。」"
         : count <= 4 ? "「……你咋又来了，橘子在桌上自己拿。」"
         : "「哎哟，我这红包都快见底了。」";
-      return hostSheet(arg, mood + "</p><p>收到压岁钱 " + fmt(amount) +
-        " 元（第 " + (count + 1) + " 次，越拜越少）");
+      return hostSheet(arg, mood + "</p><p>收到压岁钱 " + fmt(amount)+"（第 " + (count + 1) + " 次，越拜越少）");
     }
     if (name === "stallGo") {
       go("street");
@@ -2204,7 +2219,7 @@
       }
       save(); refresh();
       return cafeSheet("「开机！」大头显示器嗡嗡响，玩了 " + arg +
-        " 小时。</p><p>扣了 " + price + " 元 · 还剩 " + fmt(s.money) + " 元");
+        " 小时。</p><p>扣了 " + price + " 元 · 还剩 " + fmt(s.money));
     }
     if (name === "map") return map();
     if (name === "stamps") return stampsPanel();
@@ -2255,20 +2270,22 @@
       unwrap(i);
     }
     if (name === "claim" && s.visits[i] < 0) {
+      const h=i?"姥姥姥爷":"爷爷奶奶";
+      currentHost=h;greetedThisVisit=true;s.greetedAt[h]=s.clockAbs;
       let amount = -s.visits[i];
       s.visits[i] = amount;
-      s.money += amount;
+      s.money = Math.round((s.money+amount)*10)/10;
       outing.record(amount);
-      s.earned += amount;
+      s.earned = Math.round((s.earned+amount)*10)/10;
       awardStamp(i ? 5 : 4);
       save();
       refresh();
       fx.cue("coin",.18);fx.cue("coin",.14,.2,.085,1.24);
       open(
         "新年快乐",
-        note("收到 " + fmt(amount) + " 元压岁钱") +
+        note("收到 " + fmt(amount)+"压岁钱") +
           make("shop","去鞭炮摊买鞭炮","red") +
-          make("visit","继续串门","mini") +
+          chatButton(h) + make("visit","继续串门","mini") +
           make("bill", "看一眼账本", "mini") +
           (s.visits.every(a=>a>0)?make("ny:bank","妈妈：钱给我保管吧？","mini"):""),
         i,
@@ -2301,7 +2318,7 @@
         '<div class="big">' +
           sprite(i) +
           "</div>" +
-          note(names[i] + " · 余款 " + s.money + " 元") +
+          note(names[i] + " · 余款 " + fmt(s.money)) +
           make("use:" + i, "现在就玩", "red") +
           make(shopKind, "接着挑", "mini"),
         2,
@@ -2778,7 +2795,7 @@
           "奶奶生气啦",
           note("「哎哟！那可是咱家烧炕的柴！快去村口玩！」") +
             small(
-              "火已扑灭 · 扣了 " + s.fine + " 元压岁钱 · 今天院子里禁用加特林",
+              "火已扑灭 · 扣了 " + fmt(s.fine)+"压岁钱 · 今天院子里禁用加特林",
             ) +
             make("sky", "我知道了，去村口", "red") +
             make("close", "先收起来", "mini"),

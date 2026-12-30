@@ -19,6 +19,11 @@ with sync_playwright() as p:
         assert not page.locator('#nyPin').is_visible()
         page.tap('#nyGuide')
         page.wait_for_selector('#veil:not([hidden])')
+        if name in ("爷爷奶奶家","姥姥姥爷家"):
+            h=name[:-1]
+            before=ev("__ny.state().favor").get(h,0)
+            page.tap('#sheet [data-cmd="chatHost:'+h+'"]')
+            assert ev("__ny.state().favor")[h]>before
         print(name,flush=True)
         cmd('close')
     # Walk through the gate from both sides, then try to cross each leaf.
