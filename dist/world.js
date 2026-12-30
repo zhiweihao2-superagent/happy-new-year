@@ -988,10 +988,28 @@ function buildVillage(host) {
       const px = Math.sign(x) * (4.35 + rand() * 1.15);
       if((px<0 && Math.abs(z+21)<2.65)||(px>0 && Math.abs(z+26)<2.24))continue;
       if((px<0 && [-28.4,-24.6,-15.6].some(road=>Math.abs(z-road)<1.85)) || (px>0 && Math.abs(z+19.3)<2.25))continue;
-      banks.push([px,z,.27+.32*rand(),.77+.58*rand(),.9+.56*rand()]);
+      banks.push([px,z,.43+.43*rand(),.97+.63*rand(),1.12+.64*rand()]);
       // Preserve the seed used for trees and scenery further down the street.
       for(let k=3;k<40;k++)rand();
     }
+  }
+  // Snow swept against the courtyard walls, tapering before the gate.
+  for(const side of [-1,1])for(const face of [-1,1]){
+    const bank=new T.PlaneGeometry(4.27,1.16,42,14);
+    bank.rotateX(-Math.PI/2);
+    const p=bank.attributes.position;
+    for(let i=0;i<p.count;i++){
+      const u=p.getX(i)+2.135,v=p.getZ(i)+.58;
+      const width=.81+.15*Math.sin(u*3+side)+.099*Math.cos(u*7+face);
+      const h=Math.max(0,1-(v/width)**2)**2*(.32+.09*Math.sin(4*u+face)+.043*Math.cos(u*12-v*5));
+      p.setXYZ(i,side*(1.79+u),h*Math.min(1,u*2,(4.27-u)*3)-.018,-6+face*(.185+v));
+    }
+    if(side*face<0){
+      const idx=bank.index.array;
+      for(let j=0;j<idx.length;j+=3)[idx[j],idx[j+1]]=[idx[j+1],idx[j]];
+    }
+    bank.computeVertexNormals();
+    put(bank,0,0,0,1,1,1,0xe3ecfc,0,0,0,snowMat);
   }
   // One continuous drift per roadside. Feather at entrances and into the road.
   for(const side of [-1,1]){
@@ -1004,7 +1022,7 @@ function buildVillage(host) {
       let h=0;
       for(const [cx,cz,high,w,d] of piles){
         const r=1-((x-cx)/w)**2-((z-cz)/d)**2;
-        if(r>0)h=Math.max(h,high*r*r);
+        if(r>0)h=Math.max(h,high*r**1.52);
       }
       const door=Math.min(...[4,-3,-13,-21,-31,...(side>0?[-26]:[])].map(at=>Math.abs(z-at)));
       const edge=Math.min(1,Math.max(0,(door-.82)*1.95),Math.max(0,(Math.abs(x)-3.04)*1.5),

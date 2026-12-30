@@ -164,6 +164,67 @@ function outingScene(w){
   drift.rotation.x=-Math.PI/2;pile.add(drift);
   for(let j=0;j<12;j++)part(pile,0,white,Math.sin(j*7)*1.16,.022,.64*Math.cos(j*7),.053+j*.002,.042,.052);
   bake(pile);
+  // Keep the village entrance snowman separate from the courtyard quest.
+  const buddy=group(pile,0,0,0),snowBody=group(buddy,0,0,0),snowHead=group(buddy,0,0,0);
+  const outfit=group(snowHead,0,0,0);
+  const snowSkin=finish(["#d6e4f6","#fcfdff","#e1ecf8"],null,2);
+  function packedBall(parent,rx,ry,rz){
+    const shape=new T.SphereGeometry(1,32,20),p=shape.attributes.position;
+    for(let i=0;i<p.count;i++){
+      const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+      const r=1+.018*Math.cos(11*x+8*z)*Math.sin(8*y)+.011*Math.sin(16*y-9*z);
+      p.setXYZ(i,x*rx*r,y*ry*r,z*rz*r);
+    }
+    shape.computeVertexNormals();parent.add(new T.Mesh(shape,snowSkin));
+  }
+  packedBall(snowBody,.54,.56,.51);
+  packedBall(snowHead,.407,.39,.389);
+  for(const side of [-1,1]){
+    part(outfit,0,0x242131,side*.145,.014,.363,.039,.044,.033);
+    part(outfit,0,white,side*.145-.009,.027,.392,.009,.01,.008);
+    pipe(outfit,0x694024,.021,[[side*.32,-.69,0],[side*.61,-.55,.02],[side*.82,-.31,.11]]);
+    pipe(outfit,0x553721,.014,[[side*.63,-.54,.023],[side*.75,-.47,.058],[side*.9,-.46,.05]]);
+  }
+  for(let j=-2;j<=2;j++)part(outfit,0,0x402b28,.06*j,-.168+.012*j*j,.354,.018,.018,.018);
+  part(outfit,3,0xff7821,0,-.064,.485,.062,.266,.062).rotation.x=1.66;
+  const snowCap=group(outfit,0,.196,0);snowCap.rotation.z=-.115;
+  part(snowCap,0,0xc32120,0,.092,0,.366,.258,.36);
+  part(snowCap,1,0x9e171c,0,.025,0,.379,.122,.375);
+  part(snowCap,1,0xffdf9a,0,.053,0,.382,.022,.378);
+  part(snowCap,0,0xffeed2,.052,.367,0,.094,.098,.094);
+  for(let i=0;i<44;i++){
+    const a=i*Math.PI/22;
+    part(snowCap,0,0xd33325,.37*Math.sin(a),.013,.37*Math.cos(a),.016,.06,.016);
+  }
+  bake(snowCap);
+  part(outfit,4,0xb82619,0,-.332,0,.364,.354,.74).rotation.x=Math.PI/2;
+  for(let j=0;j<3;j++){
+    const bead=part(outfit,0,0x372d2a,0,-.54-j*.146,[.441,.49,.51][j],.036,.036,.034);
+    bead.rotation.z=j;
+  }
+  pipe(outfit,red,.063,[[.204,-.34,.29],[.25,-.49,.36],[.27,-.72,.45],[.33,-.85,.458]]);
+  bake(outfit);
+  let oldStage=-1,formed=-10;
+  function buildSnow(t,stage,wave){
+    if(stage!==oldStage){formed=oldStage<0?-10:t;oldStage=stage;}
+    const f=Math.min(1,(t-formed)/.68),k=f*f*(3-2*f);
+    const progress=Math.max(0,stage-1+k);
+    drift.scale.z=1-.71*Math.min(1,progress*.65);
+    buddy.visible=stage>0;
+    if(!buddy.visible)return;
+    const roll=stage===1?k:1;
+    snowBody.position.set((roll-1)*.92,.32+.26*roll,.28*(1-roll));
+    snowBody.rotation.z=(1-roll)*2.9;snowBody.scale.setScalar(.28+.72*roll);
+    snowHead.visible=stage>=2;
+    const lift=stage===2?k:1;
+    snowHead.position.set(.81*(1-lift),.29+lift+.37*Math.sin(lift*Math.PI),.18*(1-lift));
+    snowHead.rotation.z=(lift-1)*2;
+    outfit.visible=stage>=3;
+    outfit.scale.setScalar(.01+.99*k);
+    snowCap.position.y=.196+.36*(1-k);
+    buddy.rotation.y=.18*Math.sin(t*2)*wave(6,1.6);
+  }
+
   for(const side of [-1,1]){
     const post=group(bell,side*.75,0,0);
     part(post,1,red,0,1.26,0,.105,2.52,.105).material=wood;
@@ -413,7 +474,8 @@ function outingScene(w){
         g.userData.neck.rotation.y=.38*Math.sin(t*2+j*4);
         g.userData.legs.forEach((leg,k)=>leg.rotation.x=run?Math.sin(t*20+k*Math.PI)*.67:0);
       });
-      pile.scale.y=1-wave(6,1.6)*.58;
+      buildSnow(t,state.sculpt||0,wave);
+      pile.scale.y=1-wave(6,1.6)*(state.sculpt?.08:.58);
       gong.rotation.z=wave(7,3)*Math.sin((t-started[7])*10)*.35;
       w.village.lampBoost=Math.max(0,Math.min(1,9-(t-started[7])));
       scraps.visible=state.morning&&clock<210;
@@ -483,6 +545,23 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
   const commit=()=>{save();refresh()};
   let t=0,near=-1,task=-1,progress=0,match=null,clock=0,burstAt=-10,showUntil=0,
     item=-1,itemAt=0,fxList=[],noteAt=0,activeFrame=false;
+  const sculptActions=["滚个大雪球","放上小雪球","装扮雪人","和雪人打招呼"];
+  const snowLabel=()=>v.dug===s.day?sculptActions[v.sculpt||0]:"翻雪堆";
+  let sculptAt=-10;
+  function sculptSnow(){
+    if(t-sculptAt<.7||busy()||!village)return;
+    sculptAt=t;focus=6;
+    if((v.sculpt||0)<3){
+      v.sculpt=(v.sculpt||0)+1;
+      effect(0,2.7,-23.6,"#eef7ff",12);
+      fx.play("",.13,.053,240,107);
+      commit();
+    }else{
+      village.trigger(6,t,0);
+      effect(0,2.7,-23.6,"#eef7ff",16);
+      toast("小雪人：新年好呀！");
+    }
+  }
   const goods=["辣条","泡泡糖","玻璃瓶汽水","糖葫芦","竹蜻蜓","手电筒","福袋"];
   const prices=[1,.5,2,3,2,5,5];
   const errands=["奶奶 · 扫院里的雪","爷爷 · 贴一副春联","二婶 · 找回走失的小鸡"];
@@ -652,10 +731,14 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
       pin.dataset.cmd=id===near?"ny:touch":"ny:spot:"+id;
     }
 
+    if(id===6&&near===6&&v.dug===s.day){
+      pin.hidden=true;
+      const level=v.sculpt||0;
+      return tell(level===3?"小雪人堆好啦 · 点我打招呼 ›":"村口堆雪人　"+level+"/3\n点「"+snowLabel()+"」"+["，滚出身体","，搭好脑袋","，戴上帽子和围巾"][level],"touch");
+    }
     if(id!==near)tell("前面有"+label+"　走近或点这里前往 ›","spot:"+id);
     else if(near===4&&v.jobs[2]!==s.day)tell(...ui.job(2));
     else if(near===0)tell("雪人 · 帮奶奶扫雪或选烟花 ›\n点下方「逗逗雪人」看帽子飞起来","snowChoices");
-    else if(near===6&&v.dug===s.day)tell("雪堆 · 今天已翻过，明天再来");
     else tell(label+" · "+outingSpots[id][3]+" ›\n"+clues[id],"touch");
   }
   function main(){
@@ -715,7 +798,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
       fx.play("crack",.15,.024);
     }
     const coin=i===6&&v.dug!==s.day;
-    if(coin){pay(2);s.earned=round(s.earned+2);v.dug=s.day;msg="捡到两块钱，快收好！";}
+    if(coin){focus=6;pay(2);s.earned=round(s.earned+2);v.dug=s.day;msg="捡到两块钱！还可以接着堆雪人";}
     if(village)village.trigger(i,t,d);
     if(i===1&&blast&&pot===null)village.flip(t);
     effect(i===6&&!coin?0:i,x,z,["#fffaf3","#ffdf84","#ffd35c","#ffffff","#ffe1ae","#96ebff","#ffcf63","#ff8245"][i]);
@@ -889,14 +972,15 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
         if(!village||near!==1||busy()||!use(0))return;
         visit(1);pot={start:t};village.cover(t);v.tutorial=true;commit();return;
       case "home":riding=false;firstStep=false;canAt=null;task=-1;match=null;item=-1;showUntil=0;return main();
-      case "spots":return menu("村里寻宝",hint("点卡片前往，再点画面下方的红色按钮。附近炮响也会触发不同反应。")+
-        '<div class="nyList">'+outingSpots.map(([name],j)=>button("spot:"+j,(v.found.includes(j)?"✓ ":"")+name+"<small>"+outingSpots[j][3]+" ›</small>","nyTile")).join("")+"</div>"+
+      case "spots":return menu("村里寻宝",hint("点卡片前往。到村口先翻雪堆，再滚雪球、装扮雪人。")+
+        '<div class="nyList">'+outingSpots.map(([name],j)=>button("spot:"+j,(v.found.includes(j)?"✓ ":"")+(j===6?"雪堆 · 堆雪人":name)+"<small>"+(j===6?snowLabel():outingSpots[j][3])+" ›</small>","nyTile")).join("")+"</div>"+
         hint("易拉罐最远 "+v.record+" 米"));
       case "spot":v.tutorial=true;save();canAt=null;task=-1;match=null;return visit(i);
       case "touch":
         if(match)return compete();
         if(task>=0)return ui&&ui.route(task).far?arrive(task):work();
         if(item===3&&v.bites){v.bites--;itemAt=t;fx.play("crack",.1,.04);if(!v.bites)item=-1;return commit();}
+        if(near===6&&v.dug===s.day)return sculptSnow();
         if(near===1)return potMenu();
         if(near===2){
           if(canAt===null){canAt=t;return;}
@@ -1076,7 +1160,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
     $("nyCancel").hidden=!job||busy();
     touch.hidden=riding||!!pot||busy()||(!job&&near<0)||!!(match&&match.end);
     if(!touch.hidden)touch.textContent=canAt!==null?"现在踢！":match?(match.type?"升空":"扔雪球")+" · "+(match.round+1)+"/3":
-      task>=0?(ui&&ui.route(task).far?"带我过去":jobAction()):item===3&&v.bites?"吃一颗 · "+v.bites:outingSpots[near][3];
+      task>=0?(ui&&ui.route(task).far?"带我过去":jobAction()):item===3&&v.bites?"吃一颗 · "+v.bites:near===6?snowLabel():outingSpots[near][3];
     // Keep the foreground layer exclusively for player-triggered duets.
     if((duet===2||duet===3)&&t<showUntil&&t-burstAt>.82){
       burstAt=t;
@@ -1198,7 +1282,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
       return true;
     },angry(name){return ui&&v.upset[ui.names.indexOf(name)]>=2;},
     inPot:()=>!!pot,handle,tick,drawGrip,purchase,record,fire,trouble,hideHands:()=>riding||!!pot||canAt!==null||item>=0&&item<5||!!match||task>=0||duet===1&&t<showUntil,
-    dawn(){if(w)w.newSnow();task=-1;v.steps=[0,0,0];v.upset={};v.scattered=false;v.morning=true;v.pending=null;v.greeting=null;},snow(){interact(0,true);},
+    dawn(){v.sculpt=0;if(w)w.newSnow();task=-1;v.steps=[0,0,0];v.upset={};v.scattered=false;v.morning=true;v.pending=null;v.greeting=null;},snow(){interact(0,true);},
     shot(){v.lit++;save();}};
 }
 
