@@ -260,3 +260,9 @@ world.woodpiles 从五处木柴模型生成，命中、落点与救火共用同�
 ## V82 除夕题字烟花
 
 村口跨年后约 38 秒依次炸出毛笔字「新年快乐」，约 42 秒开始飘散。字形取自已有 brush.woff，通过 python scripts/sky_letters.py 离线生成火星坐标，需要 Pillow 和 fontTools。只修改 skylineShow 的压轴表演，玩家自定义文字烟花独立。用 python tests/midnight.py 验证连续两次跨年，峰值须低于 4800。
+
+## V83 近景鞭炮特效
+
+- 修改 dist/fx.js 后同步更新 dist/index.html 与 scripts/fireworks.html 的脚本版本。图鉴使用简化投影，需另在村口夜景看实机视角。
+- 摔炮检查贴地短闪、雪粉和纸屑。一千响按轻重拍逐渐加速。小蜜蜂双向旋喷，地老鼠向后甩星，末响后停止喷射。加特林曳光按弹道重投影。喷泉和孔雀开屏的部分火星在最高点分叉一次。
+- 保持粒子池上限，回收时重置分叉标志。tests/world_fx.py 覆盖十二种燃放与三个画质档从慢帧恢复到 60 Hz 的预算回升。tests/effects.py 检查降级显示与手写回放。tests/gatling.py 可传本地试玩地址。

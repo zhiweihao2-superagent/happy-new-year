@@ -30,4 +30,15 @@ with sync_playwright() as p:
             page.evaluate('''hz=>{for(let j=0;j<12*hz&&!window.done;j++)fx.tick(1/hz,false)}''',hz)
             assert i==9 or page.evaluate('window.done'),(i,hz)
         print('PASS',hz,'fps')
+    # A short frame drop must not permanently thin out later shows.
+    for quality, ceiling in enumerate((.45,.84,1)):
+        low, recovered = page.evaluate('''q=>{
+          fx.stop();fx.quality(q);
+          for(let i=0;i<12;i++)fx.tick(.05,false);
+          const low=fx.stats().budget;
+          for(let i=0;i<100;i++)fx.tick(1/60,false);
+          return [low,fx.stats().budget];
+        }''',quality)
+        assert low < recovered == ceiling,(quality,low,recovered)
+    print('PASS budget recovery')
     browser.close()
