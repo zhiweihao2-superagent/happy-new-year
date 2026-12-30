@@ -32,6 +32,7 @@ with sync_playwright() as p:
         a.wait_for_function('()=>w.village.people.every((n,j)=>j===1||Math.hypot(n.x-pile.x,n.z-pile.z)<2.1)',timeout=5000)
         ev('__ny.skip(3.3)')
         a.wait_for_function('()=>!veil.hidden&&sheet.textContent.includes("火已扑灭")',timeout=6000)
+        assert ev('!veil.classList.contains("inside")')
         ev('__ny.cmd("close");__ny.skip(4.2)')
         a.wait_for_function('()=>w.village.people[4].z===-30.7',timeout=4000)
         print(i,ev('s.money'),flush=True)

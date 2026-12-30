@@ -2794,9 +2794,9 @@
     )
       world.animateRoom(now);
     if (gear) gear.reset(innerWidth, innerHeight,dt);
-    if(started&&outing.hideHands()&&!motion&&!burning){
+    if(started&&(warning||outing.hideHands())&&!motion&&!burning){
       pen.clearRect(0,0,hands.width,hands.height);
-      if(gear)outing.drawGrip(gear);
+      if(gear&&!warning)outing.drawGrip(gear);
     }
     else drawHands();
     if (gear) gear.draw();
@@ -2826,7 +2826,6 @@
             ) +
             make("sky", "我知道了，去村口", "red") +
             make("close", "先收起来", "mini"),
-          0,
         );
       }
     }
