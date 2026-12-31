@@ -721,6 +721,7 @@
         "自家屋里",
         note("灶台上温着饺子，炕头叠着新棉袄，窗花是昨晚刚贴的。") +
           make("bill", "看看今日收获") +
+          make("ny:pantry","看看家里办的年货") +
           make("ny:bank","保管压岁钱") +
           make("visit", "出门拜年", "red") +
           make("close", "出门回小院", "mini"),
@@ -1082,7 +1083,7 @@
         (!shop ? make("shop","去鞭炮摊买鞭炮","red")
           : s.money<prices[0] ? make("visit","去拜年领压岁钱","red") : "")+
         (list ? '<div class="grid">' + list + "</div>" : note("背包空了，去鞭炮摊看看吧。")) +
-        make("ny:goods","零食和玩具","mini")+
+        (!shop?make("ny:basket","年货篮","mini"):"")+make("ny:goods","零食和玩具","mini")+
         (shop
           ? make("bag", "打开背包", "mini") +
             make("close", "离开摊子", "mini")
@@ -1266,6 +1267,7 @@
         (_, j) => targets[Math.floor((j * targets.length) / 3200)],
       );
   }
+  if(document.fonts)document.fonts.load("64px FairBrush").catch(()=>{});
   const wrappers = new Image();
   wrappers.src = "assets/items.webp";
   const hands = $("hands"),
@@ -1298,8 +1300,8 @@
     const r=world.river;
     const fair=world.fair;
     if(fair.inside(world.pos.x,world.pos.z)||x<fair.gateX&&Math.abs(z-fair.gateZ)<2){
-      x=clip(x,fair.point(0,14.6).x,5.25);
-      const side=x<fair.gateX-.5?2.14:x<fair.gateX+.55?1.6:4.35;
+      x=clip(x,fair.point(0,-4.25).x,5.25);
+      const side=x< -16?8.45:x< -9?5.75:x<fair.gateX-.5?3.83:x<fair.gateX+.55?1.6:4.35;
       z=clip(z,fair.gateZ-side,fair.gateZ+side);
     }
     else if(world.pos.z<=r.south){
@@ -2961,8 +2963,9 @@
   fx.onIce=(x,z)=>world&&world.onIce(x,z);
   fx.floor=(x,z)=>world?world.groundY(x,z):0;
   fx.block=(x,z)=>world&&world.obstacle(x,z);
-  fx.blast=(origin,force)=>{
+  fx.blast=(origin,force,item)=>{
     if(!world)return;
+    outing?.marketBlast(origin,force,item);
     const hit=world.blast(origin,force);
     if(!hit)return;
     fx.cue("crack",.28,fx.pan(origin[0],origin[2]),0,hit==="陶缸"?1.6:.7);

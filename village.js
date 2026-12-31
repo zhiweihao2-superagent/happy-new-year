@@ -303,6 +303,18 @@ function outingScene(w,fx){
     m.rotation.y=Math.PI/2;m.position.set(0,j===2?2.76:1.4,j===2?0:j===0?-1.04:1.04);
     strips.add(m);
   });
+  // Red paper bought at the fair replaces the old print on the courtyard gate.
+  const homeStrips=group(root,0,0,-5.597),homeFu=group(root,0,0,-5.76);
+  for(const side of [-1,1]){
+    const m=strips.children[side===1?0:1].clone();
+    m.rotation.y=0;m.position.set(1.54*side,1.55,0);homeStrips.add(m);
+    const pad=document.createElement("canvas");pad.width=pad.height=192;
+    const ctx=pad.getContext("2d");ctx.translate(96,96);ctx.rotate(Math.PI/4);
+    ctx.fillStyle="#bf1a0f";ctx.fillRect(-65,-65,130,130);ctx.rotate(-Math.PI/4);
+    ctx.font="bold 91px serif";ctx.textAlign="center";ctx.fillStyle="#ffe686";ctx.fillText("福",0,31);
+    const paper=new T.Mesh(new T.PlaneGeometry(.86,.86),new T.MeshBasicMaterial({transparent:true,map:new T.CanvasTexture(pad)}));
+    paper.position.set(side*2.99,1.18,0);homeFu.add(paper);
+  }
   const dog=group(root,-1.12,0,-14.9),legs=[];
   const head=group(dog,0,.66,.3),tail=group(dog,0,.47,-.285);
   dog.add(MODELS.sculpt("dog"));
@@ -401,6 +413,7 @@ function outingScene(w,fx){
         broom.position.set(drifts[progress].position.x+.14*Math.sin(t*6),.096,.58);
         broom.rotation.set(.98,-.21,-.42+.1*Math.cos(t*6));
       }
+      homeStrips.visible=!!state.pantry[20];homeFu.visible=!!state.pantry[21];
       strips.children.forEach((m,j)=>m.visible=task===1?j<progress:!!state.jobs[1]||state.pending===1||j<state.steps[1]);
       birds[0].visible=state.pending!==2;
       routine(t,dt,state,rescue.active());
@@ -531,7 +544,7 @@ function outingScene(w,fx){
 
 function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,advance,wish,use}){
   const $=id=>document.getElementById(id),art=$("outingArt"),c=art.getContext("2d");
-  const defaults={steps:[0,0,0],upset:{},tips:[],owned:[],found:[],scolds:[],jobs:[0,0,0],loot:[0,0,0,0,0,0,0],
+  const defaults={basket:{},pantry:{},steps:[0,0,0],upset:{},tips:[],owned:[],found:[],scolds:[],jobs:[0,0,0],loot:[0,0,0,0,0,0,0],
     hidden:0,mom:0,received:s.earned||0,spent:0,lit:0,hats:0,trouble:0,record:0};
   const v=s.outing=Object.assign(defaults,s.outing||{});
   const village=w&&w.village?outingScene(w,fx):null;
@@ -663,18 +676,27 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
       const local=w.fair.local(p);
       const stall=w.fair.stalls.find(b=>Math.abs(local.z-b.z)<2.45&&
         (Math.abs(local.x-b.x)<2.04||Math.abs(local.x)<.5&&-Math.sign(b.x)*Math.sin(local.yaw)>.46));
+      const mess=w.fair.stalls.find(b=>b.mess&&Math.hypot(local.x-b.x,local.z-b.mess.z)<3.02);
+      if(mess)return tell(mess.name+" · 年货掉地上啦！\n点这里帮摊主收拾，再接着逛","tidy:"+mess.id);
+      if(local.z<.25){
+        if(v.openedDay===s.day)return tell("开市大吉 · 今天的彩头已领\n点这里回村街","go:street");
+        return tell("开市炮 · 在红福垫上放响炮\n摔炮、二踢脚或一千响 · 点此看玩法","opening");
+      }
       if(stall){
-        tell(stall.name+" · 点这里挑一挑\n"+["糖葫芦、汽水、辣条和泡泡糖","竹蜻蜓和手电筒","十二种鞭炮烟花","买个福袋，拆出小惊喜"][stall.id],"booth:"+stall.id);
+        tell(stall.name+" · 点这里挑一挑\n"+(stall.call||["糖葫芦、汽水、辣条和泡泡糖","竹蜻蜓和手电筒","十二种鞭炮烟花","买个福袋，拆出小惊喜"][stall.id]),"booth:"+stall.id);
         if(stall.id===2)guide.dataset.cmd="shop";
-      }else if(local.z<16.5||Math.cos(local.yaw)<-.45){
+      }else if(Math.cos(local.yaw)<-.45){
         tell("穿过东侧牌楼就回到村口\n点这里直接回村街 ›","back");guide.dataset.cmd="street";
       }else{
-        tell(local.z>23?"太平大集 · 靠近摊位买年货\n左边糖葫芦，右边玩具":"太平大集 · 左边花炮，右边福袋");
+        if(local.z<6&&v.openedDay!==s.day)return tell("前面空地放开市炮 · 领彩头\n点这里看玩法","opening");
+        const row=Math.min(4,Math.max(0,Math.floor((29.3-local.z)/6)));
+        const first=[4,0,6,2,8][row];
+        tell("太平大集 · 靠近摊位买年货\n"+w.fair.stalls[first].name+"　"+w.fair.stalls[first+1].name+" · 查看年货篮","basket");
       }
       return;
     }
     if(task<0&&facingFair()){
-      return tell("太平大集 · 从牌楼下走进去\n沿街有糖葫芦、玩具、花炮和福袋");
+      return tell("太平大集 · 从牌楼下走进去\n十个摊位 · 集尾空地放开市炮领彩头");
     }
     if(canAt!==null||match){tell("光点进入金色区域时，点下方按钮");return;}
     // Keep the task action on nyTouch and its progress intact while visiting.
@@ -901,6 +923,46 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
   function unlock(){
     v.duet=true;showUntil=t+4;toast("和小虎一起点亮仙女棒");save();
   }
+  // A separate basket keeps older snack and firework inventory indices stable.
+  function basket(){
+    let rows="";
+    fairGoods.forEach((entry,j)=>entry[2].forEach(([name],k)=>{
+      const key=j*10+k,n=v.basket[key];
+      if(n)rows+='<div class="nyRow"><b>'+name+' × '+n+'</b>'+
+        button("takeGood:"+key,j===2?"贴起来":j===4||j===5?"带回家":"尝一口","mini")+"</div>";
+    }));
+    open("我的年货篮",hint("压岁钱 "+fmt(s.money))+
+      (w?.fair?.inside(w.pos.x,w.pos.z)?button("opening","集尾放开市炮 · 看玩法","mini"):"")+
+      (rows||hint("还没置办年货，去村口左边的露天大集逛逛。"))+
+      (w?.fair?.inside(w.pos.x,w.pos.z)?"":make("fair","去赶集","red"))+make("close","收好","mini"));
+  }
+  function counter(j){
+    const [name,call,stock]=fairGoods[j];
+    open(name,hint("「"+call+"」")+hint("压岁钱 "+fmt(s.money))+
+      stock.map(([goods,price],k)=>{
+        const key=j*10+k;
+        return '<div class="nyRow"><b>'+goods+' × '+(v.basket[key]||0)+'</b>'+
+          button("trade:"+key,"买一份 · "+fmt(price),"mini")+"</div>";
+      }).join("")+button("basket","查看年货篮")+make("close","接着逛","red"));
+  }
+  function marketAction(key,buy){
+    const j=Math.floor(key/10),product=fairGoods[j]?.[2][key%10];
+    if(!Number.isInteger(key)||!product)return;
+    const [name,price]=product;
+    if(buy){
+      if(!w?.fair?.inside(w.pos.x,w.pos.z))return;
+      const b=w.fair.stalls[j+4],p=w.fair.local(w.pos);
+      if(Math.hypot(b.x-p.x,b.z-p.z)>3.98)return;
+      if(s.money<price)return toast("压岁钱不够，先去帮忙领红包吧");
+      pay(-price);s.spent=round(s.spent+price);v.spent=round(v.spent+price);
+      v.basket[key]=(v.basket[key]||0)+1;fx.cue("coin",.18);commit();return counter(j);
+    }
+    if(!v.basket[key])return;
+    if(j===2||j>=4)v.pantry[key]=(v.pantry[key]||0)+1;
+    v.basket[key]--;commit();close();
+    toast([name+"又甜又脆！",name+"越嚼越香！",name+"贴好啦，过年喽！",
+      name+"还冒着热气呢！","把"+name+"送到家里做年夜饭","把"+name+"送到家里做年夜饭"][j]);
+  }
   let booth=-1;
   function shop(id=-1){
     booth=id;
@@ -1058,7 +1120,32 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
         }
         if(near>=0)return interact(near);
         return;
-      case "booth":if(w?.fair?.inside(w.pos.x,w.pos.z)&&[0,1,3].includes(i))return shop(i);return;
+      case "tidy":{
+        const b=w?.fair?.stalls[i];
+        if(!b?.mess)return;
+        const p=w.fair.local(w.pos);
+        if(Math.hypot(p.x-b.x,p.z-b.mess.z)>3.1)return;
+        w.fair.tidy(b);fx.cue("coin",.09);
+        return toast(b.name+"：谢谢你！去集尾空地放吧。");
+      }
+      case "opening":return open("开市大吉",hint("集尾两盏红灯笼之间有一块红福垫。让摔炮落在垫上，或把二踢脚、一千响摆上去再点火。")+
+        hint("每天头一回放响，摊主送一盒仙女棒和一串糖葫芦。")+
+        make("bag","挑鞭炮","red")+make("close","继续逛"));
+      case "pantry":{
+        let list="";
+        for(const key of Object.keys(v.pantry)){
+          const goods=fairGoods[Math.floor(key/10)]?.[2][key%10];
+          if(goods)list+=hint(goods[0]+" × "+v.pantry[key]);
+        }
+        return open("家里的年货",(list||hint("菜和腊味可以从年货篮送到家里，春联和福字可以贴到院门上。"))+make("close","回到小院"));
+      }
+      case "basket":return basket();
+      case "trade":return marketAction(i,true);
+      case "takeGood":return marketAction(i,false);
+      case "booth":
+        if(!w?.fair?.inside(w.pos.x,w.pos.z))return;
+        if(fairGoods[i-4])return counter(i-4);
+        if([0,1,3].includes(i))return shop(i);return;
       case "goods":return shop();
       case "buy":
         if(s.money<prices[i])return toast("压岁钱不够，先去帮忙领红包吧");
@@ -1353,6 +1440,19 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
       open(ui.names[context.id],hint(line.split("\n")[0])+button(key,line.split("\n")[1]||"好，我知道了","red")+make("close","再逛逛"));
       return true;
     },angry(name){return ui&&v.upset[ui.names.indexOf(name)]>=2;},
+    marketBlast([x,y,z],force,item){
+      const fair=w?.fair;
+      if(!fair?.bang||!fair.inside(x,z)||y>2.4)return;
+      const p=fair.local({x,z,yaw:0});
+      const b=fair.bang(p,y,force,t);
+      if(b)toast(b.name+"的年货被震落了，靠近帮忙收拾吧");
+      if(v.openedDay!==s.day&&y<.7&&Math.abs(p.x)<1.31&&Math.abs(p.z-fair.padZ)<1.31&&
+        [0,5,6].includes(item)){
+        v.openedDay=s.day;s.bag[1]++;v.loot[3]++;
+        effect("paper",x,z,"#ffb631",30);fx.cue("coin",.29);commit();
+        toast("开市大吉！收到仙女棒一盒、糖葫芦一串");
+      }
+    },
     inPot:()=>!!pot,potPitch,handle,tick,drawGrip,purchase,record,fire,trouble,hideHands:()=>riding||!!pot||canAt!==null||item>=0&&item<5||!!match||task>=0||duet===1&&t<showUntil,
     dawn(){v.sculpt=0;if(w)w.newSnow();task=-1;v.steps=[0,0,0];v.upset={};v.scattered=false;v.morning=true;v.pending=null;v.greeting=null;},snow(){interact(0,true);},
     shot(index){

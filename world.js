@@ -2047,11 +2047,11 @@ function buildVillage(host) {
   const gateX=-5.94,gateZ=-31.95,offsetX=gateX-31.7;
   const fair={
     stalls:[],gateX,gateZ,
-    inside:(x,z)=>x<gateX&&Math.abs(z-gateZ)<5.1,
+    inside:(x,z)=>x<gateX&&x>offsetX-5&&Math.abs(z-gateZ)<9,
     local:p=>({x:gateZ-p.z,z:p.x-offsetX,yaw:p.yaw-Math.PI/2}),
     point:(x,z)=>({x:offsetX+z,z:gateZ-x}),
-    walkable:(x,z)=>x>offsetX+14.4&&x< -5.36&&
-      Math.abs(z-gateZ)<(x>gateX-.51?1.58:4.55)
+    walkable:(x,z)=>x>offsetX-4.5&&x< -5.36&&
+      Math.abs(z-gateZ)<(x>gateX-.51?1.58:x> -9?4:x> -16?5.98:8.65)
   };
   function enterFair(){
     const firstLamp=halos.length;
@@ -2111,8 +2111,12 @@ function buildVillage(host) {
   // 冬树立牌：与 NPC 同样夜晚调色、朝向玩家、带地面影
   const treeBillboards = [];
   const treeTex = {};
+  for(let j=0;j<9;j++){
+    for(const side of [-1,1])treeSpots.push([-17-j*3.68,gateZ+side*(11.6+2.8*Math.sin(j*7)**2),5+j%4,j%3]);
+    if(j%2===0)treeSpots.push([-47-Math.sin(j)*1.45,gateZ+(j-4)*2.45,6+j%3,j%3]);
+  }
   for (const [tx, tz, th, kind] of treeSpots) {
-    if(tx< -5&&tz< -25.1&&tz> -39)continue;
+    if(tx< -5&&tx> -44&&tz< -24.4&&tz> -41.8)continue;
     const name = "tree-" + kind;
     if (!treeTex[name])
       treeTex[name] = new T.TextureLoader().load(window.REAL_ASSETS[name], () => {
@@ -2449,10 +2453,10 @@ function buildVillage(host) {
   }
   resize();
   function groundY(x, z) {
-    if (z >= -36.8) return 0;
+    if (z >= -36.8 || x<=-9) return 0;
     const u=Math.max(0,Math.min(1,(x-3.6)/3));
     const t=Math.min(1,(-36.8-z)/4.2);
-    return (1.2-.88*u*u*(3-2*u))*t*t*(3-2*t);
+    return (1.2-.88*u*u*(3-2*u))*t*t*(3-2*t)*Math.min(1,(x+9)/2.4);
   }
   function onIce(x, z) {
     return x > river.west && x < river.east && z <= river.south && z > river.north;
@@ -3282,6 +3286,12 @@ function buildVillage(host) {
       const dir=shotRay.ray.direction,at=(-6-cam.position.z)/dir.z;
       if(at>0&&at<r&&Math.abs(cam.position.x+dir.x*at)>1.22&&cam.position.y+dir.y*at<2.1)return;
       distance=r;kind=type;index=id;
+    }
+    if(fair.crowd?.visible){
+      for(const b of fair.stalls){
+        const p=fair.point(b.x+.54*Math.sign(b.x),b.z);
+        test("stall",b.id,p.x,0,p.z,1.87,b.id===5||b.id===8?.57:1.39,.61);
+      }
     }
     targets.forEach((b,i)=>{if(!b.broken)test("fragile",i,b.x,0,b.z,b.r,b.h,b.r);});
     for(const p of woodpiles)test("wood",p.id,p.x,p.y,p.z,p.rx,p.h,p.rz);

@@ -1,4 +1,9 @@
 @font-face {
+  font-family: FairBrush;
+  src: url(assets/fair-brush.woff) format("woff");
+  font-display: swap;
+}
+@font-face {
   font-family: Brush;
   src: url(assets/brush.woff) format("woff");
   font-display: swap;
