@@ -32,7 +32,15 @@ with sync_playwright() as p:
         walk(-1,170);
         return w.fair.inside(w.pos.x,w.pos.z);
     }""")
-    for j in range(4):
+    # Cross the lane past the former side walls, on both sides.
+    assert ev("""()=>[-1,1].every(dir=>{
+        Object.assign(w.pos,w.fair.point(0,16.82),{yaw:Math.PI/2});
+        w.brake();
+        for(let n=0;n<121;n++)w.step(dir,0,1/60);
+        w.brake();
+        return dir*w.fair.local(w.pos).x>6;
+    })""")
+    for j in range(10):
         print("stall",j,flush=True)
         ev("j=>{const b=w.fair.stalls[j];Object.assign(w.pos,w.fair.point(Math.sign(b.x),b.z))}",j)
         key="shop" if j==2 else f"ny:booth:{j}"
@@ -40,13 +48,24 @@ with sync_playwright() as p:
         a.tap("#nyGuide")
         if j==2:
             assert a.locator('[data-cmd="item:0"]:visible').count()
+        elif j>=4:
+            key=(j-4)*10
+            before=ev("s.money")
+            price=ev("j=>w.fair.stalls[j].stock[0][1]",j)
+            a.tap(f'[data-cmd="ny:trade:{key}"]:visible')
+            assert ev("s.money")==before-price
+            assert ev(f"JSON.parse(previewStore.read()).outing.basket[{key}]")==1
         else:
             k=[3,4,None,6][j]
             before=ev("s.money")
             a.tap(f'[data-cmd="ny:buy:{k}"]:visible')
             assert ev("s.money")==before-[3,2,None,5][j] and ev(f"s.outing.loot[{k}]")==1
         ev('__ny.cmd("close")')
-    ev("()=>{Object.assign(w.pos,w.fair.point(0,15))}")
+    ev('__ny.cmd("ny:basket")')
+    assert a.locator('[data-cmd^="ny:takeGood:"]:visible').count()==6
+    a.tap('[data-cmd="ny:takeGood:0"]')
+    assert ev("s.outing.basket[0]===0")
+    ev("()=>{Object.assign(w.pos,w.fair.point(0,16),{yaw:-Math.PI/2})}")
     a.wait_for_function('()=>nyGuide.dataset.cmd==="street"')
     a.tap("#nyGuide")
     a.wait_for_function("()=>w.pos.z===-8&&!w.fair.crowd.visible")
@@ -66,5 +85,5 @@ with sync_playwright() as p:
     assert ev('w.blast([4.75,1.1,-5.2],1.2)')=="陶缸"
     assert ev('w.targets.some(b=>b.kind==="jar"&&b.broken)')
     assert not errors,errors
-    print("PASS four stalls, stock, prices, Gatling damage, traces, repair delay and jar")
+    print("PASS open sides, ten stalls, basket, stock, prices, Gatling damage, traces, repair delay and jar")
     b.close()

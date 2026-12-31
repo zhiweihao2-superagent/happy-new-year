@@ -1,4 +1,13 @@
 "use strict";
+// Stall stock is shared by the 3D displays, callouts, checkout and basket.
+const fairGoods=[
+  ["新鲜水果","苹果脆，橘子甜，来挑一袋！",[["红苹果",3],["砂糖橘",2],["大鸭梨",2]],"#953314","npc-b1"],
+  ["干果炒货","红枣、花生、核桃，尝尝新货！",[["红枣",3],["花生",2],["核桃",4]],"#6b3c1b","npc-a0"],
+  ["春联福字","带副春联，把福带回家！",[["红春联",3],["福字",1]],"#94170d","npc-b2"],
+  ["包子馒头","刚出锅的豆包，趁热吃！",[["豆沙包",2],["玉米馒头",1]],"#78431d","npc-b0"],
+  ["新鲜蔬菜","自家菜园的，水灵着呢！",[["大白菜",2],["白萝卜",1],["胡萝卜",1]],"#335737","npc-a1"],
+  ["腊肉香肠","自家灌的香肠，肥瘦正好！",[["腊肠",5],["腊肉",6]],"#7d2919","npc-b1"]
+];
 // Local metres, facing west down the lane from the village gate.
 function springFair({T,scene,box,cyl,ball,put,plane,canvas,cap,woodMat,brick,lit,shade,lantern,lightPool,block}){
   const vendors=[],stalls=[],crowd=new T.Group(),gold=0xffcb64,oak=0x9a6340;
@@ -9,45 +18,32 @@ function springFair({T,scene,box,cyl,ball,put,plane,canvas,cap,woodMat,brick,lit
   const slate=0x3a4147,vermilion=0x9c3021,brass=0xc6924b;
   const timber=new T.MeshLambertMaterial({map:new T.TextureLoader().load("assets/gate-grain.webp"),vertexColors:true,emissive:0x1f0a03});
   function plaque(text,x,y,z,width,height,yaw,color){
-    const map=canvas(512,(c,n)=>{
-      c.fillStyle=color;c.fillRect(0,0,n,n);
-      for(let j=0;j<350;j++){
-        c.fillStyle=j%2?"#f1bd7110":"#1f0f1315";
-        c.fillRect(Math.random()*n,Math.random()*n,24+Math.random()*320,1+Math.random()*3);
-      }
-      c.strokeStyle="#e7b865";c.lineWidth=3;c.strokeRect(8,20,496,472);
-      for(const x of [18,494])for(const y of [47,465]){
-        c.beginPath();c.ellipse(x,y,5,14,0,0,Math.PI*2);c.fillStyle="#ecbd73";c.fill();
-      }
-      c.scale(1,width/height);c.font="106px Brush,serif";
-      c.textAlign="center";c.textBaseline="middle";
-      c.shadowColor="#290f03";c.shadowBlur=5;c.shadowOffsetY=5;
-      c.fillStyle="#ffda89";c.fillText(text,256,264*height/width,425);
-    });
+    // Draw glyphs at the actual board aspect ratio. Keep narrow prices and 福 legible.
+    const tag=height<.3;
+    const pad=document.createElement("canvas");
+    const W=pad.width=tag?384:512,H=pad.height=Math.round(W*height/width);
+    const c=pad.getContext("2d");
+    c.fillStyle=color;c.fillRect(0,0,W,H);
+    for(let j=0;j<140;j++){
+      c.fillStyle=j%2?"#f1bd7110":"#1f0f1315";
+      c.fillRect(Math.random()*W,Math.random()*H,24+Math.random()*320,1);
+    }
+    c.strokeStyle="#e7b865";c.lineWidth=3;c.strokeRect(7,7,W-14,H-14);
+    const size=Math.floor(Math.min(H*.76,W*.89/text.length));
+    c.font=(tag?"bold ":"")+size+"px "+(tag?"sans-serif":"FairBrush,serif");
+    c.textAlign="center";c.textBaseline="middle";
+    c.shadowColor="#290f03";c.shadowBlur=3;c.shadowOffsetY=3;
+    c.fillStyle=tag?"#fff4cf":"#ffe29e";c.fillText(text,W/2,H*.53,W*.9);
+    const map=new T.CanvasTexture(pad);
+    map.minFilter=T.LinearFilter;map.generateMipmaps=false;
     const dx=Math.sin(yaw),dz=Math.cos(yaw);
     box(x-dx*.065,y,z-dz*.065,width+.083,height+.072,.116,0x72351d,0,yaw,0,timber);
     for(const k of [-1,1])box(x,y+k*height/2,z,width+.03,.024,.039,brass,0,yaw);
     put(plane,x,y,z,width,height,1,0xffffff,0,yaw,0,new T.MeshBasicMaterial({map,vertexColors:true}));
   }
-  // Recessed end wall with a closed double door and raised copper knockers.
-  box(0,1.32,14,10.14,2.64,.34,0xffffff,0,0,0,brick);
-  cap(0,2.75,14,10.3,.23,.78);
-  for(let k=-7;k<7;k++)beam((k+.5)*.18,1.13,14.23,.173,2.26,.14);
-  for(const side of [-1,1]){
-    beam(side*1.35,1.22,14.25,.18,2.44,.32);
-    lantern(side*1.81,1.88,14.42,.23,2.57);
-    for(const h of [.29,1.91])beam(side*.63,h,14.33,1.23,.13,.064);
-    put(new T.TorusGeometry(.105,.019,7,20),side*.17,1.06,14.37,1,1,1,brass);
-    ball(side*.17,1.17,14.35,.054,.052,.056,gold);
-  }
-  plaque("五谷丰登",0,2.33,14.5,1.94,.54,0,"#612619");
-  // The entry is open on both sides. The wing walls meet the original fence line.
   const end=31.7;
   for(const side of [-1,1]){
     const x=side*2.04;
-    box(side*3.54,1.05,end,2.98,2.1,.32,0xffffff,0,0,0,brick);
-    box(side*3.54,2.1,end,3.04,.1,.45,slate);
-    cap(side*3.54,2.17,end,3.08,.14,.46);
     for(const [y,width,h] of [[.1,.69,.2],[.34,.53,.31],[.55,.61,.13]]){
       box(x,y,end,width,h,width,0x80756b);
       box(x,y+h*.37,end,width+.044,.036,width+.044,0xafa08f);
@@ -82,24 +78,29 @@ function springFair({T,scene,box,cyl,ball,put,plane,canvas,cap,woodMat,brick,lit
   cap(0,4.11,end,6.2,.14,.31);
   plaque("太平大集",0,3.12,end+.51,2.26,.81,0,"#651d15");
   plaque("回太平村",0,3.12,end-.51,2.26,.81,Math.PI,"#651d15");
-  for(const side of [-1,1]){
-    box(side*4.99,1.24,22.8,.26,2.48,17.6,0xffffff,0,0,0,brick);
-    cap(side*4.99,2.51,22.8,.42,.18,17.7);
-    for(let k=0;k<9;k++)beam(side*4.82,1.22,14.7+k*2,.2,2.44,.16);
-  }
-  for(const z of [17,22.6,28.3]){
-    for(const side of [-1,1])beam(side*4.7,2,z,.1,4,.1);
+  // Open sight lines between the carts. Only the bunting spans the street.
+  for(const z of [2,8,14,20,26,30]){
+    for(const side of [-1,1]){
+      beam(side*4.7,2.1,z,.103,4.2,.103);
+      block(side*4.7,z,.13,.13);
+      ball(side*4.7,4.21,z,.107,.127,.107,gold);
+    }
     const line=x=>3.36+.033*x*x;
     for(let k=-10;k<10;k++){
       const x=(k+.5)*.47;
       box(x,line(x),z,.493,.026,.028,0x513529,0,0,Math.atan(.066*x));
-      if(k%2===0)lantern(x,line(x)-.36,z,.15,line(x));
+      if(k%4===0)lantern(x,line(x)-.387,z,.187,line(x));
+      else{
+        const tilt=Math.atan(.066*x);
+        const flag=new T.CylinderGeometry(.179,.005,.356,3,1,false,Math.PI/2);
+        put(flag,x+.17*Math.sin(tilt),line(x)-.17,z,1,1,.08,[0xf04719,0xe79619,0xbd2110,0x428482][(k+12)%4],0,0,tilt);
+      }
     }
   }
-  const names=["冰糖葫芦","年货玩具","老周花炮","新春福袋"];
+  const names=["冰糖葫芦","童年玩具","老周花炮","新春福袋"];
   const inks=["#99281a","#185958","#8a1e16","#814120"];
   for(let id=0;id<4;id++){
-    const side=id%2?1:-1,z=id<2?26:19.6,x=side*3.5,yaw=-side*Math.PI/2;
+    const side=id%2?1:-1,z=(id<2?20.2:8.1)-(id%2)*.65,x=side*3.5,yaw=-side*Math.PI/2;
     const front=side*2.48;
     stalls.push({id,name:names[id],x:front,z});
     block(x,z,2.08,4.42);shade(x,z,3.6,5.6);lightPool(side*2.14,z,2.72,4.1);
@@ -188,23 +189,317 @@ function springFair({T,scene,box,cyl,ball,put,plane,canvas,cap,woodMat,brick,lit
       }
     }
   }
-  // Two shoppers walk a loop, with foot placement driven by actual displacement.
-  const walkers=["npc-a2","npc-b1"].map((skin,j)=>{
+  // Small lots have open backs, unlike the four permanent canvas booths.
+  const produce=new T.SphereGeometry(1,8,5),rim=new T.TorusGeometry(1,.048,5,20);
+  const speck=(x,y,z,w,h,d,c,rx=0,ry=0,rz=0)=>put(produce,x,y,z,w,h,d,c,rx,ry,rz);
+  const steam=[];
+  function basket(x,y,z,r,h){
+    cyl(x,y+h*.48,z,r*.92,h,r*.92,0xb87537);
+    for(let i=0;i<4;i++)put(rim,x,y+i*h/3,z,r*(.89+.035*i),r*(.89+.035*i),r,i%2?0xebbb6d:0x875126,Math.PI/2);
+    for(let i=0;i<12;i++){
+      const a=i*Math.PI/6;
+      cyl(x+r*.925*Math.cos(a),y+h*.5,z+r*.925*Math.sin(a),.013,h,.013,0xe4ae65);
+    }
+  }
+  function cart(id,side,z){
+    const [name,call,stock,ink,skin]=fairGoods[id-4];
+    const yaw=-side*Math.PI/2,x=side*3.19;
+    stalls.push({id,name,call,stock,x:side*2.55,z});
+    block(side*3.51,z,2.08,3.96);
+    shade(x,z,3.38,5.04);lightPool(side*2.17,z,2.64,3.79);
+    const npc=MODELS.villager(1.67+.045*(id%3),skin);
+    npc.position.set(side*4.2,0,z);npc.rotation.y=yaw;crowd.add(npc);vendors.push(npc);
+    const low=id===5||id===8,rolling=id===4||id===7;
+    const deck=low?.067:.875;
+    if(low){
+      // Fringed ground cloth held down at the corners.
+      const cloth=id===5?0x8f241b:0x36595d;
+      box(x,.034,z,1.92,.036,4.2,cloth);
+      for(const d of [-1,1]){
+        for(let n=0;n<3;n++){
+          box(x+d*(.8+n*.052),.055,z,.022,.005,4.19,0xeca957);
+          box(x,.055,z+d*(1.93+n*.052),1.88,.005,.023,0xeca957);
+        }
+        for(let j=0;j<28;j++)box(x-.92+j*.068,.031,z+d*2.14,.02,.015,.14,j%2?cloth:0xd39446);
+        for(const side of [-1,1])speck(x+d*.84,.1,z+side*1.98,.093,.063,.116,0x746753);
+      }
+      // A low, handwritten board on two stakes, to one side of the seller.
+      const end=z+.82;
+      for(const d of [-1,1])beam(side*3.91,.54,end+d*.58,.05,1.08,.055);
+      plaque(name,side*3.84,.89,end,1.33,.42,yaw,ink);
+      const pole=side*3.82;
+      beam(pole,1.13,z-1.81,.086,2.26,.084);
+      beam(side*3.58,2.17,z-1.81,.65,.07,.072);
+      lantern(side*3.4,1.77,z-1.81,.19,2.17);
+    }else if(rolling){
+      // Wood handcart and enamel steamer trolley, both with an axle and stands.
+      const metal=id===7,paint=metal?0x216461:0x995020;
+      const tyre=new T.TorusGeometry(.36,.041,7,32);
+      const hoop=new T.TorusGeometry(.323,.016,6,32);
+      for(const d of [-1,1]){
+        const zz=z+d*1.19;
+        cyl(x,.402,zz,.041,1.53,.041,0x433d39,0,0,Math.PI/2);
+        for(const dir of [-1,1]){
+          const u=x+dir*.714;
+          put(tyre,u,.402,zz,1,1,1,0x272120,0,Math.PI/2);
+          put(hoop,u,.402,zz,1,1,1,metal?0xadb3ad:0xc89458,0,Math.PI/2);
+          for(let k=0;k<9;k++)cyl(u,.402,zz,.009,.66,.009,metal?0xccc4ac:0xbc8a51,k*Math.PI/9);
+          cyl(u,.402,zz,.071,.121,.071,paint,0,0,Math.PI/2);
+          cyl(u,.402,zz,.033,.134,.033,brass,0,0,Math.PI/2);
+        }
+      }
+      for(const d of [-1,1]){
+        beam(x+d*.476,.71,z,.092,.17,4.12);
+        cyl(x+d*.476,.751,z+2.235,.039,.59,.039,0x563521,Math.PI/2-.21);
+        if(metal){
+          box(x+d*.568,.566,z,.04,.44,3.88,paint);
+          for(const y of [.36,.772])box(x+d*.591,y,z,.035,.047,3.95,0xd3c9b0);
+        }
+      }
+      if(metal){
+        box(x,.58,z,1.1,.43,3.89,paint);
+        cyl(x,.563,z+1.956,.14,.053,.14,0x392d25,Math.PI/2);
+        for(let j=-2;j<=2;j++)box(x+j*.042,.56,z+1.99,.015,.217,.02,0xa99b86);
+      }
+      beam(x,.811,z,1.21,.127,4.02);
+      for(const d of [-1,1]){
+        beam(side*3.71,1.53,z+d*1.855,.071,1.57,.075);
+        beam(side*3.22,2.286,z+d*1.855,1.13,.074,.079);
+        lantern(side*2.78,1.89,z+d*1.855,.17,2.29);
+      }
+      beam(side*2.72,2.29,z,.067,.079,3.88);
+      if(metal){
+        for(let j=-6;j<=6;j++)box(x,2.39,z+j*.309,1.57,.089,.309,j%2?0x246462:0xffe4a3,0,0,side*.075);
+      }
+      plaque(name,side*2.65,2.108,z,1.56,.408,yaw,ink);
+      if(!metal){
+        for(const k of [-1,1]){
+          beam(x,.975,z+k*1.93,1.25,.206,.058);
+          for(const dir of [-1,1])beam(x+dir*.556,.996,z+k*1.93,.084,.34,.075);
+        }
+      }
+    }else{
+      for(const d of [-1,1]){
+        const v=z+d*1.86;
+        for(const u of [2.72,3.62])beam(side*u,.4,v,.1,.8,.1);
+        beam(side*3.17,.3,v,1.04,.095,.09);
+        beam(side*3.72,1.36,v,.082,2.72,.082);
+        beam(side*3.12,2.47,v,1.36,.08,.08);
+        lantern(side*2.72,2.06,v,.192,2.46);
+        for(const h of [.25,.3,2.31,2.37])cyl(side*3.72,h,v,.066,.039,.066,brass);
+      }
+      beam(x,.81,z,1.17,.13,4.02);
+      beam(side*3.72,2.61,z,.09,.11,4.19);
+      beam(side*2.54,2.46,z,.086,.081,3.92);
+      for(const d of [-1,1])cyl(side*2.52,2.32,z+d*.64,.014,.31,.014,brass);
+      plaque(name,side*2.51,2.04,z,1.69,.47,yaw,ink);
+      // Gathered red aprons, edging and gold paper diamonds.
+      for(let k=0;k<13;k++){
+        const v=z+(k-6)*.298,h=.38+.068*Math.cos(k*Math.PI/3);
+        box(side*2.633,.8-h/2,v,.058,h,.3,k%2?0xad2215:0xc32d1b);
+        box(side*2.597,.83-h,v,.016,.022,.3,gold);
+        if(k%3===0)box(side*2.59,.652,v,.015,.113,.113,gold,.785);
+      }
+    }
+    function tag(k,v,y){
+      const [goods,price]=stock[k];
+      const u=side*(low?2.42:2.49);
+      if(low)beam(u,.163,v,.047,.326,.042);
+      plaque(goods+" "+price+"元",u-side*.066,y,v,.824,.232,yaw,"#782315");
+    }
+    if(id===4||id===5||id===8){
+      const dry=id===5,veg=id===8;
+      const palette=veg?[0x92b94b,0xe9dfbc,0xe77225]:dry?[0xa9321f,0xe1b374,0x985d30]:[0xce2616,0xff9021,0xf2cf67];
+      for(let k=0;k<3;k++){
+        const v=z+(k-1)*1.24,r=.525;
+        if(dry)basket(x,deck,v,r,.23);
+        else{
+          for(const d of [-1,1]){
+            for(const y of [deck+.049,deck+.167])beam(x+d*.521,y,v,.047,.093,1.15);
+            beam(x,deck+.105,v+d*.56,1.09,.209,.045);
+          }
+        }
+        const n=dry?144:veg?27:60;
+        for(let j=0;j<n;j++){
+          const a=j*2.39996,t=Math.sqrt(j/n),rho=t*(dry?.481:.433);
+          const u=x+rho*Math.cos(a),w=v+rho*Math.sin(a);
+          const size=(dry?.052:veg?.116:.09)*(1+.12*Math.sin(j*13+k));
+          const y=deck+(dry?.242:.205)+.24*(1-t*t)+.025*Math.cos(j*21);
+          const color=palette[k]-(j%3)*0x050400;
+          if(veg){
+            speck(u,y,w,size*.77,size*1.66,size*.77,color,.31*Math.cos(a),a,.41);
+            for(const d of [-1,1])speck(u+d*.042,y+.13,w,.043,.118,.059,d>0?0x74a83e:0x548137,.24,a,d*.51);
+          }else if(dry){
+            speck(u,y,w,size*.77,size*.74,size*(k===2?1.01:1.22),color,.14,a,.3);
+          }else{
+            speck(u,y,w,size,size*(k===2?1.11:.91),size,color);
+            if(j%2===0)speck(u+.021,y+size*.91,w,.044,.009,.02,0x477b2c,.23,a);
+            if(j%3===0)speck(u-side*size*.73,y+size*.5,w+.012,.011,.014,.012,0xffdf98);
+          }
+        }
+        tag(k,v,low?.325:1.056);
+      }
+    }else if(id===6){
+      const lines=["一帆风顺年年好","万事如意步步高","春风送暖千家喜","瑞雪迎新万户欢","福星高照全家福","春色满园处处春"];
+      tag(0,z-.61,.823);tag(1,z+.61,.823);
+      for(let j=-3;j<=3;j++){
+        const v=z+j*.48;
+        if(j===0)continue;
+        beam(side*3.725,2.54,v,.04,.19,.041);
+        box(side*3.71,1.833,v,.021,1.35,.37,j%2?0xd61f0b:0xac1610);
+        const msg=lines[j<0?j+3:j+2],pad=document.createElement("canvas");
+        pad.width=128;pad.height=896;
+        const ctx=pad.getContext("2d");ctx.fillStyle="#b6130a";ctx.fillRect(0,0,128,896);
+        ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="104px FairBrush,serif";
+        ctx.fillStyle="#ffda73";[...msg].forEach((ch,k)=>ctx.fillText(ch,64,68+128*k));
+        put(plane,side*3.693,1.833,v,.195,1.35,1,0xffffff,0,yaw,0,
+          new T.MeshBasicMaterial({map:new T.CanvasTexture(pad),vertexColors:true}));
+      }
+      for(let j=-6;j<=6;j++){
+        const v=z+j*.263;
+        for(let k=0;k<3;k++){
+          const y=.943+k*.124;
+          cyl(x,y,v,.065,.95,.065,k%2?0xa61912:0xd2391c,0,0,Math.PI/2);
+          cyl(x,y,v,.068,.058,.068,gold,0,0,Math.PI/2);
+        }
+      }
+      for(const d of [-1,1])plaque("福",side*2.86,1.458,z+d*.94,.46,.48,yaw,"#c3190c");
+    }else if(id===7){
+      tag(0,z-1.21,.858);tag(1,z,.858);tag(0,z+1.21,.858);
+      for(let j=-1;j<=1;j++){
+        const v=z+j*1.21;
+        for(let k=0;k<=Math.abs(j);k++)basket(x,.878+.2*k,v,.51,.205);
+        const top=1.11+.2*Math.abs(j);
+        for(let k=0;k<10;k++){
+          const a=k*2.4,r=.13*Math.sqrt(k);
+          const u=x+r*Math.sin(a),w=v+r*Math.cos(a);
+          speck(u,top,w,.122,.106,.122,j===0?0xffd678:0xffedcc);
+          speck(u,top+.088,w,.046,.035,.046,0xf9ddb0);
+        }
+        for(let k=0;k<4;k++){
+          const puff=new T.Sprite(mist);
+          crowd.add(puff);steam.push({puff,x,z:v,y:top+.1,phase:k*.25+j*.12});
+        }
+      }
+    }else{
+      tag(0,z-.76,.825);tag(1,z+.76,.825);
+      for(let k=-6;k<=6;k++){
+        if(Math.abs(k)<2)continue;
+        const v=z+k*.27;
+        cyl(side*3.72,2.47,v,.011,.27,.011,0xf1be6b);
+        for(let j=0;j<4;j++){
+          const y=2.25-j*.288;
+          speck(side*3.72,y,v,.076,.148,.076,0x9b2e16,.13*Math.sin(k+j));
+          cyl(side*3.72,y-.14,v,.026,.05,.026,0xe3a454);
+        }
+      }
+      for(let j=-7;j<=7;j++){
+        const v=z+j*.236;
+        for(let k=0;k<2;k++){
+          box(x,.948+k*.134,v,.83,.126,.184,0x9a321e);
+          box(x,.954+k*.134,v,.84,.041,.185,0xf4c99c);
+        }
+      }
+    }
+  }
+  const mist=new T.SpriteMaterial({transparent:true,depthWrite:false,opacity:.32,
+    map:canvas(64,c=>{
+      const g=c.createRadialGradient(32,32,0,32,32,32);
+      g.addColorStop(0,"#fff9ed");g.addColorStop(1,"#fff9ed00");c.fillStyle=g;c.fillRect(0,0,64,64);
+    })});
+  for(const [i,z] of [[4,26.2],[5,25.4],[6,14.3],[7,13.5],[8,2.1],[9,1.4]])cart(i,i%2?1:-1,z);
+  stalls.sort((a,b)=>a.id-b.id);
+  const walkers=["npc-a2","npc-b1","npc-b0","npc-b2"].map((skin,j)=>{
     const g=new T.Group(),model=MODELS.villager(j?1.69:1.25,skin);
     g.add(model);crowd.add(g);return {g,model};
   });
+  // A marked spot beyond the last carts. The bonus only follows a real impact.
+  const padZ=-2.86;
+  box(0,.005,padZ,2.62,.01,2.62,0xa8291b);
+  for(const d of [-1,1]){
+    box(d*1.22,.012,padZ,.034,.002,2.48,gold);
+    box(0,.012,padZ+d*1.22,2.48,.002,.034,gold);
+    beam(d*1.59,1.31,padZ-1.45,.106,2.62,.107);
+    beam(d*1.59,2.52,padZ-1.22,.09,.094,.61);
+    lantern(d*1.59,2.04,padZ-1.03,.243,2.51);
+    block(d*1.59,padZ-1.45,.12,.12);
+  }
+  beam(0,2.49,padZ-1.45,3.53,.146,.17);
+  plaque("开市大吉",0,2.27,padZ-1.31,1.87,.59,0,"#911819");
+  put(plane,0,.014,padZ,1.68,1.68,1,0xffffff,-Math.PI/2,0,0,
+    new T.MeshBasicMaterial({vertexColors:true,map:canvas(256,c=>{
+      c.fillStyle="#b72913";c.fillRect(0,0,256,256);c.fillStyle="#ffd688";
+      c.textAlign="center";c.textBaseline="middle";c.font="206px FairBrush,serif";
+      c.fillText("福",128,134);
+    })}));
+  const spillColors=[0xc22a17,0x369783,0xe74121,0xcf1918,0xe43313,0xc38b47,0xc42218,0xffdda0,0x81a64a,0x953421];
+  const spillMats=spillColors.map(color=>new T.MeshLambertMaterial({color}));
+  const packet=new T.BoxGeometry(1,1,1);
+  function bang(p,y,force,time){
+    let nearest=null,best=Infinity;
+    for(const n of [...vendors,...walkers.map(a=>a.g)]){
+      if(Math.hypot(n.position.x-p.x,n.position.z-p.z)<4.3+force*1.85)
+        n.userData.alarmUntil=time+1.52;
+    }
+    for(const b of stalls){
+      const d=Math.hypot(Math.max(0,Math.abs(p.x-b.x-.56*Math.sign(b.x))-.61),
+        Math.max(0,Math.abs(p.z-b.z)-1.84),Math.max(0,y-1.38));
+      if(d<best){best=d;nearest=b;}
+    }
+    if(!nearest||best>.36+force*.79||nearest.mess)return;
+    const b=nearest;
+    const low=b.id===5||b.id===8,paper=[1,2,3,6].includes(b.id);
+    if(!b.drops){
+      b.drops=Array.from({length:9},(_,j)=>{
+        const m=new T.Mesh(paper?packet:produce,spillMats[b.id]);
+        const size=b.id===5?.046:.083;
+        m.scale.set(paper?.127:size,paper?.025:size,paper?.176:size*1.12);
+        crowd.add(m);return m;
+      });
+    }
+    b.mess={at:time,z:Math.max(b.z-1.4,Math.min(b.z+1.4,p.z)),low};
+    return b;
+  }
+  function tidy(b){
+    if(!b?.mess)return;
+    b.drops.forEach(m=>m.visible=false);b.mess=null;
+  }
+  function spillFrame(time){
+    for(const b of stalls){
+      if(!b.mess)continue;
+      const age=time-b.mess.at;
+      if(age>=24){tidy(b);continue;}
+      b.drops.forEach((m,j)=>{
+        const t=Math.min(1,age/(.72+.047*j)),f=t*(2-t);
+        const lift=(b.mess.low?.31:1.04)*(1-t)+t*(1-t)*(2.1+j*.26);
+        m.visible=true;
+        m.position.set(b.x-Math.sign(b.x)*f*(.43+(j*7%11)*.133),m.scale.y+lift,b.mess.z+Math.sin(j*15)*f*1.2);
+        m.rotation.set((1-t)*j,j+t*3,Math.sin(t*Math.PI)*3);
+      });
+    }
+  }
   function step(time,pos){
+    spillFrame(time);
+    for(const {puff,x,y,z,phase} of steam){
+      const f=(time*.68+phase+1)%1;
+      puff.position.set(x+.24*Math.sin(time+phase*19)+f*.16,y+f*.69,z+.25*Math.cos(time+phase*16));
+      puff.scale.setScalar((.24+.28*f)*Math.sin(Math.PI*f));
+    }
     vendors.forEach((npc,j)=>{
+      npc.visible=Math.abs(npc.position.z-pos.z)<14;
+      if(!npc.visible)return;
       const p=npc.position,angle=Math.atan2(pos.x-p.x,pos.z-p.z)-npc.rotation.y;
-      npc.userData.sweep(time+j,Math.atan2(Math.sin(angle),Math.cos(angle)),Math.abs(pos.z-p.z)<1.9,false);
+      npc.userData.sweep(time+j,Math.atan2(Math.sin(angle),Math.cos(angle)),Math.abs(pos.z-p.z)<1.9,time<npc.userData.alarmUntil);
     });
     walkers.forEach((n,j)=>{
-      const a=time*.215+Math.PI*j+.7;
-      n.g.position.set(1.32*Math.cos(a),0,22.6+5.35*Math.sin(a));
-      n.g.rotation.y=Math.atan2(-1.32*Math.sin(a),5.35*Math.cos(a));
-      n.model.userData.sweep(time,0,false,false);
+      const a=time*.156+Math.PI*j+.7;
+      n.g.position.set(1.32*Math.cos(a),0,(j<2?22:7.6)+6.67*Math.sin(a));
+      n.g.rotation.y=Math.atan2(-1.32*Math.sin(a),6.67*Math.cos(a));
+      n.g.visible=Math.abs(n.g.position.z-pos.z)<17;
+      if(!n.g.visible){n.gait=null;return;}
+      n.model.userData.sweep(time,0,false,time<n.g.userData.alarmUntil);
       villageFootsteps(n,time);
     });
   }
-  return {crowd,stalls,step};
+  return {crowd,stalls,step,bang,tidy,padZ};
 }

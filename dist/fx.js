@@ -168,7 +168,7 @@ function festivalFX(canvas) {
   }
   function burstW(o, col, n, shape, opts) {
     opts = opts || {};
-    if(opts.force)api.blast?.(o,opts.force);
+    if(opts.force)api.blast?.(o,opts.force,opts.item);
     let big = n >= 60;
     n = emit(n);
     if (opts.boom !== false) boom(big,api.pan(o[0],o[2]));
@@ -322,7 +322,7 @@ function festivalFX(canvas) {
     const at = (dx, dy, dz) => [o[0] + dx, o[1] + dy, o[2] + dz];
     if (i === 0 && ready) {
       const impact=at(0,-.24,0);
-      burstW(impact,"#ffd890",33,"",{ring:false,scale:.52,speed:3.6,force:.69});
+      burstW(impact,"#ffd890",33,"",{ring:false,scale:.52,speed:3.6,force:.69,item:0});
       for(let j=0;j<emit(22);j++){
         const a=j*2.4, v=2+R()*2;
         sparkW(impact,v*Math.cos(a),.4+R(),v*Math.sin(a),"#fff7d2",.16+R()*.2,7,.014);
@@ -380,7 +380,7 @@ function festivalFX(canvas) {
     }
     if (i === 4 && ready) { launchW(o, at(0, 7.5, 0), ice, "ring", 1); once(4); }
     if (i === 5 && ready) {
-      burstW(o,gold,46,"",{speed:5.4,scale:1.32,force:1.52});
+      burstW(o,gold,46,"",{speed:5.4,scale:1.32,force:1.52,item:5});
       launchW(o, at(0, 6.8, 0), "#ff5637", "peony", 0.81);
       once(4);
     }
@@ -389,7 +389,7 @@ function festivalFX(canvas) {
       if(ready)api.settle(a[0]+R()*.45-.225,a[2]+R()*.45-.225,t*7,"#d62516");
       const sparse = s.beat % 4 === 0;
       burstW(a, sparse?gold:colors[0], sparse?26:13, "", { boom: false, ring: false,
-        paper:sparse,haze:sparse,force:sparse?1.08:.34,speed:sparse?4.3:3,scale:.75 });
+        paper:sparse,haze:sparse,item:6,force:sparse?1.08:.34,speed:sparse?4.3:3,scale:.75 });
       if(sparse){
         for(let j=0;j<emit(9);j++)
           sparkW(a,(R()-.5)*3,1+R()*2,R()-.5,"#ffba49",.49,6,.012);
