@@ -451,9 +451,161 @@ function springFair({flushBatch,T,scene,box,cyl,ball,put,plane,canvas,cap,woodMa
       c.textAlign="center";c.textBaseline="middle";c.font="206px FairBrush,serif";
       c.fillText("福",128,134);
     })}));
-  const spillColors=[0xc22a17,0x369783,0xe74121,0xcf1918,0xe43313,0xc38b47,0xc42218,0xffdda0,0x81a64a,0x953421];
-  const spillMats=spillColors.map(color=>new T.MeshLambertMaterial({color}));
-  const packet=new T.BoxGeometry(1,1,1);
+  // Move the actual merchant around the short end of the counter. Local X is
+  // across the lane, Z runs down it. Walking, flinching and bending share a rig.
+  for(const b of stalls){
+    const npc=vendors[b.id];
+    b.owner={model:npc,g:npc,home:npc.position.clone(),phase:"shop"};
+  }
+  function phase(b,name,time){
+    b.owner.phase=name;b.owner.since=time;
+  }
+  function walkTo(a,x,z,speed,dt){
+    const p=a.g.position,dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz);
+    if(d<.025)return true;
+    a.g.rotation.y=Math.atan2(dx,dz);
+    const f=Math.min(1,speed*dt/d);
+    p.x+=dx*f;p.z+=dz*f;
+    return f===1;
+  }
+  function ownerTick(b,time,dt,pos,event){
+    const a=b.owner,m=b.mess,n=a.g,p=n.position,side=Math.sign(b.x);
+    if(a.phase==="shop")return;
+    const age=time-a.since,front=side*1.72;
+    const dx=pos.x-p.x,dz=pos.z-p.z,dist=Math.hypot(dx,dz);
+    const go=(x,z,next,speed=2.8)=>{if(walkTo(a,x,z,speed,dt))phase(b,next,time);};
+    switch(a.phase){
+      case "alarm":
+        if(age>.86)phase(b,"out",time);
+        break;
+      case "out":go(a.home.x,a.edge,"round");break;
+      case "round":
+        go(front,a.edge,!m?"back":b.id===2?"report":[4,5,9].includes(b.id)?"chase":"gather");
+        break;
+      case "chase":
+        if(age>4.6||Math.abs(pos.z-b.z)>5.5){phase(b,"gather",time);break;}
+        if(dist<1.06){
+          n.rotation.y=Math.atan2(dx,dz);phase(b,"warn",time);break;
+        }
+        walkTo(a,Math.max(-1.78,Math.min(1.78,pos.x)),pos.z,b.id===5?3.45:2.85,dt);
+        break;
+      case "warn":
+        if(age>.28&&!m.warned){
+          m.warned=true;
+          if(dist<1.35)event(b,"caught");
+        }
+        if(age>.97)phase(b,"gather",time);
+        break;
+      case "report":
+        go(front,b.z+3.31,"call",2.4);break;
+      case "call":
+        if(age>2.3)phase(b,"gather",time);
+        break;
+      case "gather":
+        go(side*1.46,m.z,"pick");break;
+      case "pick":{
+        const f=Math.min(1,age/(b.id===5?5:3.5));
+        m.collected=Math.floor(f*b.drops.length);
+        n.rotation.y=-side*Math.PI/2;
+        if(f===1)tidy(b);
+        break;
+      }
+      case "back":go(front,a.edge,"around");break;
+      case "around":go(a.home.x,a.edge,"home");break;
+      case "home":
+        if(walkTo(a,a.home.x,a.home.z,2.5,dt)){
+          n.rotation.y=-side*Math.PI/2;phase(b,"shop",time);
+        }
+    }
+  }
+  function incidents(time,dt,pos,event){
+    for(const b of stalls){
+      const m=b.mess;
+      if(m){
+        const age=time-m.start;
+        if(b.id===2){
+          // 11 groups of three. Remove each spent group from the display.
+          while(m.fired<33&&age>=.22+.115*m.fired){
+            event(b,"rocket",m.fired++);
+          }
+          for(const part of b.rack.children){
+            const n=part.geometry.index.count;
+            part.geometry.setDrawRange(0,Math.round(n*(11-Math.floor(m.fired/3))/11));
+          }
+          if(age>=5.1&&!m.billed){m.billed=true;event(b,"bill");}
+        }
+        if(age>=24)tidy(b);
+      }
+      ownerTick(b,time,Math.min(.12,dt),pos,event);
+    }
+  }
+  const colors=[0xc22a17,0x369783,0xe74121,0xcf1918,0xe43313,0xc38b47,0xc42218,0xffdda0,0x81a64a,0x953421];
+  const paints=new Map(),packet=new T.BoxGeometry(1,1,1),disc=new T.CylinderGeometry(1,1,1,12);
+  // One removable sale unit per drop. Cosmetic debris never contributes to a bill.
+  function stockSlot(b,j,count){
+    const id=b.id,k=j%3;
+    let z=b.z+3.4*(j/(count-1)-.5),y=1.19,x=b.x+Math.sign(b.x)*.31;
+    let sku=0;
+    if([4,5,8].includes(id)){
+      sku=k;z=b.z+(k-1)*1.24+.36*Math.sin(j*2.1+j*.31);
+      x+=Math.sign(b.x)*(.16+.23*Math.cos(j*2.4));
+      y=(id===4?1.19:.39)+.09*Math.cos(j*3);
+    }
+    if(id===0)sku=3;
+    if(id===1)sku=4;
+    if(id===3)sku=6;
+    if(id===6){sku=j%2?0:1;y=sku?1.46:1.05;}
+    if(id===7){sku=k===1?1:0;z=b.z+(k-1)*1.21+.26*Math.cos(j*4);}
+    if(id===9){sku=j%2;y=sku?1.04:1.58;}
+    return {x,y,z,sku};
+  }
+  function damage(b,p,y,force,time){
+    const m=b.mess;
+    if(b.id===2)return;
+    const radius=.32+.55*force;
+    for(let j=m.collected;j<b.drops.length;j++){
+      const item=b.drops[j],unit=item.userData;
+      if(unit.broken)continue;
+      const at=m.start===time?unit.slot:item.position;
+      if(Math.hypot(at.x-p.x,at.y-y,at.z-p.z)>radius)continue;
+      unit.broken=true;
+      const k=unit.slot.sku;
+      m.lost[k]=(m.lost[k]||0)+1;
+      m.destroyed++;
+      item.material=charred;
+      item.scale.copy(unit.size).multiplyScalar(.54);
+      item.scale.y*=.26;
+      for(const child of item.children)child.visible=false;
+    }
+  }
+  const charred=new T.MeshLambertMaterial({color:0x492619});
+  function drop(id,j){
+    const k=j%3;
+    let g=produce,c=colors[id],x=.08,y=.08,z=.08;
+    switch(id){
+      case 0:x=y=z=.047;c=k?0xc42113:0xeb5717;break;
+      case 1:g=packet;x=.39;y=.034;z=.073;c=[0x2c998d,0xffb522,0xce3727][k];break;
+      case 2:g=packet;x=.084;y=.008;z=.14;c=k?0xb42311:0xe2a838;break;
+      case 3:x=z=.095;y=.116;c=j%2?0xc52316:0xee8118;break;
+      case 4:g=fruit[k];c=[0xc01d10,0xf58009,0xe4c656][k];y=k===2?.098:.075;break;
+      case 5:g=nuts[k];c=[0x9a2317,0xe3b36b,0x814324][k];x=z=.04;y=k===2?.046:.057;break;
+      case 6:g=packet;x=.158;y=.008;z=j%2?.51:.165;c=j%2?0xb9150b:0xf23315;break;
+      case 7:g=k===1?produce:bun;x=z=.11;y=.093;c=k===1?0xffcc69:0xffedcc;break;
+      case 8:g=k?root:produce;x=z=.095;y=.21;c=[0x83ac46,0xe4e1bd,0xe6731d][k];break;
+      case 9:if(j%2){g=packet;x=.33;y=.1;z=.133;}else{x=z=.069;y=.162;}c=k?0x952313:0x6a2417;break;
+    }
+    if(!paints.has(c))paints.set(c,new T.MeshLambertMaterial({color:c}));
+    const item=new T.Mesh(g,paints.get(c));item.scale.set(x,y,z);
+    if(id===1||id===3){
+      if(!paints.has(gold))paints.set(gold,new T.MeshLambertMaterial({color:gold}));
+      const stem=new T.Mesh(disc,paints.get(gold));
+      stem.position.y=id===1?-2:.86;
+      stem.scale.set(...(id===1?[.024,4,.115]:[.59,.19,.59]));
+      item.add(stem);
+    }
+    item.userData={size:item.scale.clone(),original:item.material};
+    item.visible=false;crowd.add(item);return item;
+  }
   function bang(p,y,force,time){
     let nearest=null,best=Infinity;
     for(const n of [...vendors,...walkers.map(a=>a.g)]){
@@ -465,41 +617,71 @@ function springFair({flushBatch,T,scene,box,cyl,ball,put,plane,canvas,cap,woodMa
         Math.max(0,Math.abs(p.z-b.z)-1.84),Math.max(0,y-1.38));
       if(d<best){best=d;nearest=b;}
     }
+    // A second shot can hit a fallen item out in the lane.
+    for(const b of stalls){
+      if(!b.mess||b.id===2)continue;
+      const before=b.mess.destroyed;
+      damage(b,p,y,force,time);
+      if(before!==b.mess.destroyed){b.mess.at=time;return b;}
+    }
     if(!nearest||best>.68+force*.97)return;
     const b=nearest,repeat=!!b.mess;
-    if(repeat&&time-b.mess.at<.32)return;
-    const low=b.id===5||b.id===8,paper=[1,2,3,6].includes(b.id);
-    if(!b.drops){
-      b.drops=Array.from({length:14},(_,j)=>{
-        const g=b.id===4?fruit[0]:b.id===5?nuts[2]:b.id===7?bun:b.id===8?root:paper?packet:produce;
-        const m=new T.Mesh(g,spillMats[b.id]);
-        const size=b.id===5?.046:.083;
-        m.scale.set(paper?.127:size,paper?.025:size,paper?.176:size*1.12);
-        crowd.add(m);return m;
+    if(repeat&&(b.id===2||time-b.mess.at<.32))return;
+    const a=b.owner;
+    if(!repeat){
+      const count=[23,6,22,11,18,48,12,12,11,14][b.id];
+      b.drops??=Array.from({length:count},(_,j)=>drop(b.id,j));
+      b.mess={start:time,fired:0,collected:0,destroyed:0,lost:[],charged:[]};
+      b.drops.forEach((item,j)=>{
+        const unit=item.userData;
+        unit.slot=stockSlot(b,j,count);unit.broken=false;
+        item.material=unit.original;item.scale.copy(unit.size);
+        for(const child of item.children)child.visible=true;
+        item.position.set(unit.slot.x,unit.slot.y,unit.slot.z);
       });
+      damage(b,p,y,force,time);
+      if(a.phase==="shop"||a.phase==="home"){
+        a.edge=b.z+(p.z<b.z?-1:1)*2.56;
+        phase(b,"alarm",time);
+      }else if(a.phase==="around")phase(b,"round",time);
+      else if(a.phase==="back")phase(b,b.id===2?"report":"gather",time);
     }
-    b.mess={at:time,force:Math.min(1.45,force+.22),z:Math.max(b.z-1.4,Math.min(b.z+1.4,p.z)),low};
+    Object.assign(b.mess,{at:time,flightAt:time,force:Math.min(1.45,force+.22),z:Math.max(b.z-1.4,Math.min(b.z+1.4,p.z))});
     if(!repeat)return b;
   }
   function tidy(b){
-    if(!b?.mess)return;
-    b.drops.forEach(m=>m.visible=false);b.mess=null;b.rack.rotation.set(0,0,0);b.rack.position.y=0;
+    if(!b?.mess||b.id===2&&!b.mess.billed)return;
+    const a=b.owner;
+    if(a.phase==="alarm")phase(b,"shop",0);
+    else if(a.phase==="out")phase(b,"home",0);
+    else if(a.phase==="round")phase(b,"around",0);
+    else phase(b,"back",0);
+    b.drops.forEach(m=>m.visible=false);b.mess=null;
+    b.rack.rotation.set(0,0,0);b.rack.position.y=0;
+    for(const part of b.rack.children)part.geometry.setDrawRange(0,Infinity);
   }
   function spillFrame(time){
     for(const b of stalls){
       if(!b.mess)continue;
-      const age=time-b.mess.at;
-      if(age>=24){tidy(b);continue;}
-      const shock=b.mess.force*Math.exp(-age*4),side=Math.sign(b.x);
-      const tilt=(b.mess.low?.045:.155)*Math.min(1,age*5);
+      const age=Math.max(0,time-b.mess.flightAt),id=b.id,low=id===5||id===8;
+      const shock=b.mess.force*Math.exp(-Math.max(0,time-b.mess.at)*4),side=Math.sign(b.x);
+      const tilt=(low?.045:id===2?0:.155)*Math.min(1,age*5);
       b.rack.rotation.z=side*(tilt+shock*.29*Math.sin(age*17));
       b.rack.position.y=shock*.41*Math.abs(Math.sin(age*10));
       b.drops.forEach((m,j)=>{
-        const t=Math.min(1,age/(.72+.047*j)),f=t*(2-t);
-        const lift=(b.mess.low?.31:1.04)*(1-t)+t*(1-t)*(3+j*.22)*b.mess.force+Math.abs(Math.sin(Math.PI*3*Math.max(0,age-.72-.047*j)))*.27*Math.exp(-6*Math.max(0,age-.72-.047*j));
-        m.visible=true;
-        m.position.set(b.x-Math.sign(b.x)*f*(.43+(j*7%11)*.133),m.scale.y+lift,b.mess.z+Math.sin(j*15)*f*1.2);
-        m.rotation.set((1-t)*j,j+t*3,Math.sin(t*Math.PI)*3);
+        m.visible=j>=b.mess.collected;
+        if(!m.visible)return;
+        const broken=m.userData.broken,fly=!broken&&(id===1||id===6),roll=!broken&&[0,4,5,8,9].includes(id);
+        const t=Math.min(1,age/((fly?2.25:.71)+.041*(j%14))),f=t*(2-t);
+        const lift=(low?.31:1.04)*(1-t)+t*(1-t)*((fly?7:3)+(j%11)*.23)*b.mess.force;
+        const slide=roll?1-Math.exp(-age*1.35):f;
+        const hop=roll||id===3?Math.abs(Math.sin(10*age))*Math.max(0,1-age/2.8)*.21:0;
+        const sideways=!broken&&(id===5||id===8||id===9&&j%2===0);
+        const floor=sideways?m.scale.x:id===1&&!broken?.135:m.scale.y;
+        const drift=fly?Math.sin(7*t+j)*t*(1-t)*1.6:0;
+        m.position.set(m.userData.slot.x*(1-slide)+b.x*slide-side*slide*(.42+(j*7%17)*.166)+drift,floor+lift+hop,
+          m.userData.slot.z+Math.sin(j*15)*slide*(low?1.18:1.04));
+        m.rotation.set((1-t)*j,(id===1?35:9)*slide+j,(sideways?Math.PI/2:0)+Math.sin(t*Math.PI)*3);
       });
     }
   }
@@ -508,13 +690,27 @@ function springFair({flushBatch,T,scene,box,cyl,ball,put,plane,canvas,cap,woodMa
     for(const {puff,x,y,z,phase} of steam){
       const f=(time*.68+phase+1)%1;
       puff.position.set(x+.24*Math.sin(time+phase*19)+f*.16,y+f*.69,z+.25*Math.cos(time+phase*16));
-      puff.scale.setScalar((.24+.28*f)*Math.sin(Math.PI*f));
+      const steamBurst=stalls[7].mess?Math.exp(-Math.max(0,time-stalls[7].mess.at)*1.8):0;
+      puff.scale.setScalar((.24+.28*f+1.55*steamBurst)*Math.sin(Math.PI*f));
     }
     vendors.forEach((npc,j)=>{
       npc.visible=Math.abs(npc.position.z-pos.z)<14;
       if(!npc.visible)return;
       const p=npc.position,angle=Math.atan2(pos.x-p.x,pos.z-p.z)-npc.rotation.y;
-      npc.userData.sweep(time+j,Math.atan2(Math.sin(angle),Math.cos(angle)),Math.abs(pos.z-p.z)<1.9,time<npc.userData.alarmUntil);
+      const a=stalls[j].owner,shop=a.phase==="shop",rig=npc.userData;
+      rig.torso.rotation.x=0;rig.head.position.z=.055;
+      rig.sweep(time+j,Math.atan2(Math.sin(angle),Math.cos(angle)),shop&&Math.abs(pos.z-p.z)<1.9,time<npc.userData.alarmUntil);
+      villageFootsteps(a,time);
+      if(a.phase==="pick"){
+        const bend=.5-.5*Math.cos((time-a.since)*6.1);
+        rig.torso.rotation.x+=.11*bend;rig.head.position.y-=.26*bend;
+        rig.head.position.z+=.21*bend;rig.head.rotation.x+=.58*bend;
+        rig.arms[1].rotation.x-=.85*bend;
+      }
+      if(a.phase==="warn"||a.phase==="call"){
+        const swing=a.phase==="call"?1.95:1.34+.89*Math.sin((time-a.since)*8);
+        rig.arms[1].rotation.x=-swing;
+      }
     });
     walkers.forEach((n,j)=>{
       const a=time*.156+Math.PI*j+.7;
@@ -526,7 +722,7 @@ function springFair({flushBatch,T,scene,box,cyl,ball,put,plane,canvas,cap,woodMa
       villageFootsteps(n,time);
     });
   }
-  return {crowd,stalls,step,bang,tidy,padZ};
+  return {crowd,stalls,step,bang,tidy,incidents,padZ};
 }
 
 function marketShapes(T,detail=1){

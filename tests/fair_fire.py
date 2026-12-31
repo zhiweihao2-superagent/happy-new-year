@@ -44,5 +44,54 @@ with sync_playwright() as p:
     a.wait_for_timeout(1000)
     assert ev("s.bag[1]===before[0]+1&&s.outing.loot[3]===before[1]+1")
     assert ev("JSON.parse(previewStore.read()).outing.openedDay===s.day")
+    # Exercise each owner's route and return without waiting for real-time cleanup.
+    ev("""()=>{fx.stop();
+      for(const b of f.stalls){
+        const p={x:b.x,z:b.z},eye={x:Math.sign(b.x),z:b.z,yaw:0};
+        let caught=0,bills=0,rockets=0;
+        const event=(stall,kind)=>{
+          if(kind==="rocket")rockets++;
+          if(kind==="bill"){bills++;stall.mess.billed=true;}
+          if(kind==="caught")caught++;
+        };
+        f.bang(p,.4,1,0);
+        const phases=new Set();
+        for(let i=0;i<260;i++){
+          f.incidents(i*.1,.1,eye,event);
+          phases.add(b.owner.phase);
+        }
+        if(!phases.has("pick")||b.owner.phase!=="shop"||b.mess||
+          b.owner.g.position.distanceTo(b.owner.home)>.03)throw Error(b.name+" "+[...phases]);
+        if(b.id===5&&(caught!==1||b.drops.length<40))throw Error("dry goods pursuit");
+        if(b.id===2&&(rockets!==33||bills!==1))throw Error("chain reaction");
+      }
+      const b=f.stalls[2];Object.assign(w.pos,f.point(-.8,b.z));
+      const p=f.point(b.x,b.z);s.money=20;s.outing.marketMomPaid=0;
+      // A near miss only scatters goods. Charge a direct hit once at shelf price.
+      for(const stall of f.stalls){
+        if(stall.id===2)continue;
+        const q=f.point(stall.x,stall.z);
+        fx.blast([q.x,2.3,q.z],.45,0);
+        if(!stall.mess||stall.mess.destroyed||s.money!==20)throw Error("recoverable "+stall.id);
+        const at=stall.drops[0].userData.slot,r=f.point(at.x,at.z);
+        fx.blast([r.x,at.y,r.z],.1,0);
+        const bill=s.outing.lastDamage;
+        if(!stall.mess.destroyed||bill.name!==stall.name||s.money!==20-bill.total)throw Error("price "+stall.id);
+        fx.blast([r.x,at.y,r.z],.1,0);
+        if(s.money!==20-bill.total)throw Error("double bill "+stall.id);
+        f.tidy(stall);s.money=20;
+      }
+      const rocket=fx.marketRocket;window.launched=0;
+      fx.marketRocket=(o,i)=>{launched++;rocket(o,i)};
+      fx.blast([p.x,1,p.z],1,0);fx.blast([p.x,1,p.z],1,0);
+      f.tidy(b);if(!b.mess)throw Error("early cleanup");
+    }""")
+    a.wait_for_function('()=>f.stalls[2].mess?.billed',timeout=30000)
+    assert ev('launched===33&&s.money===0&&s.outing.marketMomPaid===439&&!s.outing.marketClaim')
+    assert ev('JSON.parse(previewStore.read()).outing.marketMomPaid===439')
+    assert ev("s.outing.lastDamage.total===459&&s.outing.lastDamage.rows.reduce((sum,r)=>sum+r.count,0)===33")
+    assert ev("!s.outing.marketDebt&&!document.querySelector('[data-cmd=\"ny:repay\"]')")
+    a.wait_for_function('()=>!veil.hidden&&veil.innerText.includes("459元")')
+    assert ev('veil.innerText.includes("439元")&&!veil.innerText.includes("还款")')
     assert not errors,errors
-    print("PASS market impact, tidy, opening gifts, duplicate protection")
+    print("PASS ten owners, recoverable goods, itemized damage, 33 launches, full family settlement, daily gifts")

@@ -2711,7 +2711,7 @@
     } catch (e) {
       fallbackWorld();
     }
-    outing=winterOuting({s,w:world,open,close,make,save,refresh,toast,fx,fmt,cmd,
+    outing=winterOuting({s,w:world,fireNames:names,firePrices:prices,open,close,make,save,refresh,toast,fx,fmt,cmd,
       use,busy:()=>blocked||!!motion||!!charge||gun,advance:advanceClock,
       wish:()=>quantity(11)&&!locked(11)?(s.sel=11,placed="",write()):item(11,true)});
     if(s.options)Object.keys(options).forEach(k=>{
@@ -2751,7 +2751,7 @@
       if(world)world.timeOfDay(s.clockT);
       fx.ambience(s.clockT,scene,!$("veil").hidden,!!(burning||charge||motion||gun),options.ambience);
       const idle=(now-lastInput)*1000;
-      const fade=!lesson&&options.quiet&&$("veil").hidden&&!motion&&!charge&&!gun&&!warning&&
+      const fade=!lesson&&!world?.fair?.stalls.some(b=>b.mess)&&options.quiet&&$("veil").hidden&&!motion&&!charge&&!gun&&!warning&&
         !outing.hideHands()&&!holding&&!stick&&!look&&!Object.keys(buttons).some(k=>buttons[k])&&
         idle>(burning&&world&&world.pos.pitch>.15?1400:6500);
       if(quiet!==!!fade){quiet=!!fade;$("game").classList.toggle("quietView",quiet);}
