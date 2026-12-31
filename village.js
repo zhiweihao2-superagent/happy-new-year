@@ -542,7 +542,7 @@ function outingScene(w,fx){
   };
 }
 
-function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,advance,wish,use}){
+function winterOuting({s,w,fireNames,firePrices,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,advance,wish,use}){
   const $=id=>document.getElementById(id),art=$("outingArt"),c=art.getContext("2d");
   const defaults={basket:{},pantry:{},steps:[0,0,0],upset:{},tips:[],owned:[],found:[],scolds:[],jobs:[0,0,0],loot:[0,0,0,0,0,0,0],
     hidden:0,mom:0,received:s.earned||0,spent:0,lit:0,hats:0,trouble:0,record:0};
@@ -674,17 +674,27 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
     if(w.fair?.inside(p.x,p.z)){
       delete guide.dataset.track;
       const local=w.fair.local(p);
+      const facing=-Math.sin(local.yaw);
       const stall=w.fair.stalls.find(b=>Math.abs(local.z-b.z)<2.45&&
-        (Math.abs(local.x-b.x)<2.04||Math.abs(local.x)<.5&&-Math.sign(b.x)*Math.sin(local.yaw)>.46));
+        (Math.abs(facing)>.46?Math.sign(b.x)===Math.sign(facing):Math.abs(local.x-b.x)<2.04));
       const mess=w.fair.stalls.find(b=>b.mess&&Math.hypot(local.x-b.x,local.z-b.mess.z)<3.02);
-      if(mess)return tell(mess.name+" · 年货掉地上啦！\n点这里帮摊主收拾，再接着逛","tidy:"+mess.id);
+      if(mess||stall?.mess){
+        const b=mess||stall;
+        if(b.id===2&&!b.mess.billed)return tell("老周花炮 · 快退开！\n整摊连爆，照价赔 "+fmt(fullPrice));
+        const action=b.owner.phase==="pick"?"摊主正在收拾":b.id===2?"炮响完了":b.owner.phase==="warn"?"摊主追上来了！":cries[b.id];
+        const loss=invoice(billRows(b,b.mess.lost));
+        const status=b.id===2?"":loss?"炸坏 "+b.mess.destroyed+" 件 · 赔 "+fmt(loss):"捡回不赔";
+        return tell((status||b.name)+" · "+action+"\n"+(mess?"点这里帮忙":"再靠近一点")+chores[b.id],mess?"tidy:"+b.id:null);
+      }
       if(local.z<.25){
         if(v.openedDay===s.day)return tell("开市大吉 · 今天的彩头已领\n点这里回村街","go:street");
         return tell("开市炮 · 在红福垫上放响炮\n摔炮、二踢脚或一千响 · 点此看玩法","opening");
       }
       if(stall){
-        tell(stall.name+" · 点这里挑一挑\n"+(stall.call||["糖葫芦、汽水、辣条和泡泡糖","竹蜻蜓和手电筒","十二种鞭炮烟花","买个福袋，拆出小惊喜"][stall.id]),"booth:"+stall.id);
-        if(stall.id===2)guide.dataset.cmd="shop";
+        if(stall.id!==2)tell(stall.name+" · 点这里挑一挑\n"+(stall.call||["糖葫芦、汽水、辣条和泡泡糖","竹蜻蜓和手电筒","十二种鞭炮烟花","买个福袋，拆出小惊喜"][stall.id]),"booth:"+stall.id);
+        if(stall.id===2){
+          tell("老周花炮 · 点这里挑一挑\n别在摊边点火，整摊值 "+fmt(fullPrice),"shop");guide.dataset.cmd="shop";
+        }
       }else if(Math.cos(local.yaw)<-.45){
         tell("穿过东侧牌楼就回到村口\n点这里直接回村街 ›","back");guide.dataset.cmd="street";
       }else{
@@ -1029,6 +1039,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
   function bank(){
     menu("妈妈和私房钱盒",hint("妈妈：「压岁钱给我保管好不好？」")+
       hint("身上 "+fmt(s.money)+"　妈妈 "+fmt(v.mom)+"　盒里 "+fmt(v.hidden))+
+      (v.lastDamage?button("receipt","查看最近一笔大集赔偿"):"")+
       button("mom","给妈妈保管一半")+button("hide","藏进盒里 · 最多 10 元")+
       button("take","取回盒里的钱")+button("back","向妈妈取回")+button("home","我自己保管"));
   }
@@ -1123,10 +1134,12 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
         return;
       case "tidy":{
         const b=w?.fair?.stalls[i];
-        if(!b?.mess)return;
+        if(!b?.mess||i===2&&!b.mess.billed)return;
         const p=w.fair.local(w.pos);
         if(Math.hypot(p.x-b.x,p.z-b.mess.z)>3.1)return;
+        const loss=invoice(billRows(b,b.mess.lost)),saved=b.drops.length-b.mess.destroyed;
         w.fair.tidy(b);fx.cue("coin",.09);
+        if(i!==2)return toast("捡回 "+saved+" 件不收费"+(loss?"，损毁照价赔 "+fmt(loss):"，没炸坏东西！"));
         return toast(b.name+"：谢谢你！去集尾空地放吧。");
       }
       case "opening":return open("开市大吉",hint("集尾两盏红灯笼之间有一块红福垫。让摔炮落在垫上，或把二踢脚、一千响摆上去再点火。")+
@@ -1178,6 +1191,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
           make("chatHost:"+["刘奶奶","孙爷爷","二婶"][i],"留下聊聊 · 涨好感")+hint("小虎：走，去老周那儿买炮！")+make("stall","去鞭炮摊","red")+make("close","我再逛逛","mini")+hint("妈妈：「压岁钱先给妈妈保管？」")+button("bank","看看怎么保管")+button("jobs","再看赚钱任务"));
       }
       case "bank":return bank();
+      case "receipt":if(v.lastDamage)return open("大集赔偿明细",receiptText(v.lastDamage)+button("bank","返回"));return;
       case "hide":case "mom":{
         if(s.money<=0)return toast("兜里没有零钱啦");
         const n=action==="hide"?Math.min(s.money,10):Math.ceil(s.money*5)/10;
@@ -1250,9 +1264,73 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
     if(match.round===3)match.end=t+1.25;
   }
   let duet=0,lastPhase="",lastHint=-60;
+  const cries=[
+    "糖葫芦全滚了！帮我捡回来！","竹蜻蜓都飞走啦！快接住！","整摊花炮着了！我得去找你妈！",
+    "福袋滚了一地！快捡起来！","苹果梨都滚远了，站住！","一地花生红枣！你给我站住！",
+    "春联都吹跑了！帮我压住纸！","包子掉雪里了，快来帮忙！","萝卜滚了一地，搭把手！","我的腊肠！别跑！"
+  ];
+  const chores=["捡山楂","收竹蜻蜓","扫炮纸","捡福袋","捡水果","收干果","拾春联","收拾蒸笼","捡萝卜","收腊肠"];
+  // The eleven three-pack display rows share prices with the village shop.
+  const stockCounts=[6,5,4,4,3,3,2,2,1,1,1,1];
+  const fireStock=stockCounts.flatMap((qty,i)=>Array(qty).fill(i));
+  const fullPrice=fireStock.reduce((sum,i)=>sum+firePrices[i],0);
+  function billRows(b,counts){
+    return counts.flatMap((count,i)=>{
+      if(!count)return [];
+      const [name,unit]=b.id===2?[fireNames[i],firePrices[i]]:b.stock?.[i]||[goods[i],prices[i]];
+      return [{name,count,unit}];
+    });
+  }
+  function invoice(rows){
+    return rows.reduce((sum,r)=>sum+r.unit*r.count,0);
+  }
+  function chargeDamage(name,rows){
+    const total=invoice(rows),paid=Math.min(total,Math.max(0,Math.floor(s.money)));
+    pay(-paid);v.marketPaid=(v.marketPaid||0)+paid;
+    v.marketMomPaid=(v.marketMomPaid||0)+total-paid;
+    const receipt={name,rows,total,paid};
+    v.lastDamage=receipt;
+    return receipt;
+  }
+  function settleMarket(){
+    if(!v.marketClaim)return;
+    v.marketReceipt=chargeDamage("老周花炮",v.marketClaim);
+    delete v.marketClaim;v.trouble++;add("scolds","老周");commit();
+  }
+  function receiptText(bill){
+    return hint(bill.name+" · 损毁合计 "+fmt(bill.total))+
+      hint("随身扣款 "+fmt(bill.paid)+" · 妈妈付清 "+fmt(bill.total-bill.paid))+
+      bill.rows.map(r=>'<div class="nyRow"><span>'+r.name+"　"+r.count+" × "+fmt(r.unit)+"</span><b>"+fmt(r.unit*r.count)+"</b></div>").join("");
+  }
+  function marketEvent(b,kind,i){
+    if(kind==="bill")return settleMarket();
+    if(kind==="caught"){
+      w.recoil();fx.cue("crack",.23);
+      if(b.id===5){
+        toast("哎哟！摊主拍了你一下：「下回别在摊边放炮！」");
+        if(navigator.vibrate)navigator.vibrate(38);
+      }else toast(b.name+"摊主拦住你：「快回来帮忙！」");
+      trouble(b.name+"摊主");
+    }
+    if(kind==="rocket"&&w.fair.crowd.visible){
+      const j=10-Math.floor(i/3),k=i%3;
+      const p=w.fair.point(-2.83-(k-1)*.19,b.z+(j-5)*.34);
+      fx.marketRocket([p.x,1.25+.11*((j+k)%3),p.z],i);
+    }
+  }
   function tick(now,dt){
     t=now;clock=s.clockT%600;
     const field=$("veil").hidden;
+    if(w?.fair?.incidents)w.fair.incidents(t,dt,w.fair.local(w.pos),marketEvent);
+    // A reload can remove the transient market meshes, but not the outstanding claim.
+    if(v.marketClaim&&!w?.fair?.stalls[2]?.mess)settleMarket();
+    if(v.marketReceipt&&field&&!busy()&&task<0&&!match&&!pot){
+      const bill=v.marketReceipt;
+      delete v.marketReceipt;save();
+      open("老周找到了妈妈",hint("老周：「整摊 33 件花炮都烧了，得照价赔。」")+
+        receiptText(bill)+(bill.total>bill.paid?hint("妈妈：「剩下的我已经付清了，下回可别再闯祸了。」"):"")+
+        make("close","知道了，下次去空地放","red"));
+    }
     if(skyline)skyline(t,clock,!field);
     if(pot)potTick();
     if(riding&&!w.onIce(w.pos.x,w.pos.z))riding=false;
@@ -1439,7 +1517,18 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
       if(!fair?.bang||!fair.inside(x,z)||y>2.4)return;
       const p=fair.local({x,z,yaw:0});
       const b=fair.bang(p,y,force,t);
-      if(b)toast(b.name+"的年货被震落了，靠近帮忙收拾吧");
+      if(b){
+        const m=b.mess;
+        if(b.id===2){v.marketClaim=billRows(b,stockCounts);commit();}
+        const delta=m.lost.map((n,i)=>n-(m.charged[i]||0));
+        const rows=billRows(b,delta);
+        if(rows.length){
+          const bill=chargeDamage(b.name,rows);m.charged=m.lost.slice();
+          commit();if(!fair.inside(w.pos.x,w.pos.z))toast(rows.map(r=>r.name+"×"+r.count).join("、")+" 炸坏了，照价赔 "+fmt(bill.total)+
+            (bill.total>bill.paid?" · 妈妈付清 "+fmt(bill.total-bill.paid):""));
+        }else if(!fair.inside(w.pos.x,w.pos.z))toast(b.name+"："+cries[b.id]);
+        if(b.id===7)fx.cue("crack",.2);
+      }
       if(v.openedDay!==s.day&&y<.7&&Math.abs(p.x)<1.31&&Math.abs(p.z-fair.padZ)<1.31&&
         [0,5,6].includes(item)){
         v.openedDay=s.day;s.bag[1]++;v.loot[3]++;

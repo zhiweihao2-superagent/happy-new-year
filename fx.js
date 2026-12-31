@@ -1040,6 +1040,15 @@ function festivalFX(canvas) {
     finger = null;
   }
   const api = {
+    marketRocket(o,i){
+      const col=["#ff5145","#ffcb44","#51efcb","#ff83cd","#97afff"][i%5];
+      const a=i*2.4;
+      flashW(o,col,.72);
+      for(let j=0;j<5;j++)sprayW(o,R()*3-1,1+R()*2,R()*4-2,gold,.32);
+      // Secondary fireworks use the visual burst path without another blast callback.
+      launchW(o,[o[0]+Math.sin(a)*4.6,1.2+(i*7%11)*.47,o[2]-1.8-2.1*(1+Math.cos(a))],
+        col,i%5?"":"ring",.29+.055*(i%6),true);
+    },
     tick,
     resize,
     unlock,
