@@ -482,20 +482,40 @@ function springFair({flushBatch,T,scene,box,cyl,ball,put,plane,canvas,cap,woodMa
       case "round":
         go(front,a.edge,!m?"back":b.id===2?"report":[4,5,9].includes(b.id)?"chase":"gather");
         break;
-      case "chase":
+      case "chase":{
         if(age>4.6||Math.abs(pos.z-b.z)>5.5){phase(b,"gather",time);break;}
-        if(dist<1.06){
-          n.rotation.y=Math.atan2(dx,dz);phase(b,"warn",time);break;
+        // Intercept in front of the player without steering the camera or crossing a counter.
+        const yaw=Number.isFinite(pos.yaw)?pos.yaw:Math.atan2(-dx,-dz);
+        const x=Math.max(-1.86,Math.min(1.86,pos.x-.74*Math.sin(yaw)));
+        const dzAim=-Math.cos(yaw);
+        const z=pos.z+(Math.abs(dzAim)>.08?Math.sign(dzAim):Math.sign(p.z-pos.z)||1)*
+          Math.sqrt(Math.max(0,.74**2-(x-pos.x)**2));
+        if(dist>.62&&dist<.88&&(Math.hypot(x-p.x,z-p.z)<.13||age>2.8)){
+          n.rotation.y=Math.atan2(dx,dz);phase(b,"warn",time);
+          a.contact=null;a.wind=false;break;
         }
-        walkTo(a,Math.max(-1.78,Math.min(1.78,pos.x)),pos.z,b.id===5?3.45:2.85,dt);
+        const speed=b.id===5?3.45:2.85;
+        // Walk around the eye when approaching from behind.
+        const turn=Math.atan2(dx*(z-pos.z)-dz*(x-pos.x),-dx*(x-pos.x)-dz*(z-pos.z));
+        if(dist<1.18&&Math.abs(turn)>1.2){
+          const angle=Math.atan2(-dz,-dx)-Math.sign(turn)*.68;
+          walkTo(a,Math.max(-1.86,Math.min(1.86,pos.x+.83*Math.cos(angle))),pos.z+.83*Math.sin(angle),speed,dt);
+        }else walkTo(a,x,z,speed,dt);
         break;
-      case "warn":
-        if(age>.28&&!m.warned){
-          m.warned=true;
-          if(dist<1.35)event(b,"caught");
+      }
+      case "warn":{
+        const elapsed=time-a.since;
+        if(elapsed<.3)n.rotation.y=Math.atan2(dx,dz);
+        if(elapsed>=.27&&!a.wind){a.wind=true;event(b,"swish");}
+        if(elapsed>=.44&&a.contact===null){
+          a.contact=time;
+          const along=dx*Math.sin(n.rotation.y)+dz*Math.cos(n.rotation.y);
+          const across=dx*Math.cos(n.rotation.y)-dz*Math.sin(n.rotation.y);
+          if(dist<.96&&along>.16&&Math.abs(across)<.4)event(b,"caught");
         }
-        if(age>.97)phase(b,"gather",time);
+        if(a.contact!==null&&time-a.contact>.62)phase(b,"gather",time);
         break;
+      }
       case "report":
         go(front,b.z+3.31,"call",2.4);break;
       case "call":
@@ -698,7 +718,7 @@ function springFair({flushBatch,T,scene,box,cyl,ball,put,plane,canvas,cap,woodMa
       if(!npc.visible)return;
       const p=npc.position,angle=Math.atan2(pos.x-p.x,pos.z-p.z)-npc.rotation.y;
       const a=stalls[j].owner,shop=a.phase==="shop",rig=npc.userData;
-      rig.torso.rotation.x=0;rig.head.position.z=.055;
+      rig.torso.rotation.set(0,0,0);rig.head.position.z=.055;
       rig.sweep(time+j,Math.atan2(Math.sin(angle),Math.cos(angle)),shop&&Math.abs(pos.z-p.z)<1.9,time<npc.userData.alarmUntil);
       villageFootsteps(a,time);
       if(a.phase==="pick"){
@@ -707,10 +727,8 @@ function springFair({flushBatch,T,scene,box,cyl,ball,put,plane,canvas,cap,woodMa
         rig.head.position.z+=.21*bend;rig.head.rotation.x+=.58*bend;
         rig.arms[1].rotation.x-=.85*bend;
       }
-      if(a.phase==="warn"||a.phase==="call"){
-        const swing=a.phase==="call"?1.95:1.34+.89*Math.sin((time-a.since)*8);
-        rig.arms[1].rotation.x=-swing;
-      }
+      if(a.phase==="warn")rig.swat?.(time-a.since,a.contact===null?0:time-a.contact,1.51/npc.scale.y);
+      if(a.phase==="call")rig.arms[1].rotation.x=-1.95;
     });
     walkers.forEach((n,j)=>{
       const a=time*.156+Math.PI*j+.7;

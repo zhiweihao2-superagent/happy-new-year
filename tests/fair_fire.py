@@ -65,6 +65,17 @@ with sync_playwright() as p:
         if(b.id===5&&(caught!==1||b.drops.length<40))throw Error("dry goods pursuit");
         if(b.id===2&&(rockets!==33||bills!==1))throw Error("chain reaction");
       }
+      // Sidestep after the wind-up. The swing should miss without a second attempt.
+      const dry=f.stalls[5],eye={x:0,z:dry.z,yaw:-Math.PI/2};
+      let swung=0,hit=0;
+      f.bang({x:dry.x,z:dry.z},.4,1,0);
+      for(let i=0;i<220;i++){
+        f.incidents(i*.1,.1,eye,(_,kind)=>{
+          if(kind==="swish"){swung++;eye.z+=1.6;}
+          if(kind==="caught")hit++;
+        });
+      }
+      if(swung!==1||hit!==0||dry.mess)throw Error("sidestep");
       const b=f.stalls[2];Object.assign(w.pos,f.point(-.8,b.z));
       const p=f.point(b.x,b.z);s.money=20;s.outing.marketMomPaid=0;
       // A near miss only scatters goods. Charge a direct hit once at shelf price.

@@ -3149,7 +3149,7 @@ function buildVillage(host) {
     prev.kick = kick; prev.flash = flash.intensity; prev.time = time;
     return true;
   }
-  let mealTime=false;
+  let mealTime=false,swatTime=-10,swatSide=1;
   function render(time, bounce, seconds) {
     worldTime = time;
     const byFair=pos.z< -14&&pos.z> -48&&pos.x<12;
@@ -3211,6 +3211,16 @@ function buildVillage(host) {
     }
     cam.position.set(pos.x, groundY(pos.x, pos.z) + 1.55 + (steady||onIce(pos.x,pos.z)?0:Math.sin(bob)*.024), pos.z);
     cam.rotation.set(pos.pitch + (steady?0:kick), pos.yaw, steady?0:lean, "YXZ");
+    const hitAge=time-swatTime;
+    if(!steady&&hitAge>=0&&hitAge<.57){
+      const pulse=Math.exp(-8*hitAge)*Math.cos(17*hitAge);
+      cam.rotation.y+=swatSide*.097*pulse;
+      cam.rotation.z+=swatSide*.061*pulse;
+      cam.rotation.x-=.076*pulse;
+      cam.position.y-=.052*pulse;
+      cam.position.x+=Math.sin(pos.yaw)*.094*pulse;
+      cam.position.z+=Math.cos(pos.yaw)*.094*pulse;
+    }
     kick *= 0.72;
     // Keep the distant painted horizon beyond the whole skating area.
     for(const seg of panorama){
@@ -3476,6 +3486,10 @@ function buildVillage(host) {
       flash.color.set(color);
       flash.distance=at&&at[1]>4?26:13;flash.intensity=power;
       prev = null;
+    },
+    swat(time,side){
+      swatTime=time;swatSide=side;prev=null;
+      return !steady;
     },
     recoil() {
       kick = 0.018;

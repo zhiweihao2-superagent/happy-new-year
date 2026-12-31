@@ -1304,12 +1304,29 @@ function winterOuting({s,w,fireNames,firePrices,open,close,make,save,refresh,toa
   }
   function marketEvent(b,kind,i){
     if(kind==="bill")return settleMarket();
-    if(kind==="caught"){
-      w.recoil();fx.cue("crack",.23);
+    if(kind==="swish"||kind==="caught"){
+      if(!$("veil").hidden)return;
+      const p=b.owner.g.position,eye=w.fair.local(w.pos);
+      const lateral=(p.x-eye.x)*Math.cos(eye.yaw)-(p.z-eye.z)*Math.sin(eye.yaw);
+      const side=lateral>.15?1:-1;
+      if(kind==="swish")return fx.play("cloth",.165,.19,0,0,.6*side);
+      const shake=w.swat(t,side);
+      fx.play("crack",.078,.44,0,0,.42*side);
+      fx.play("cloth",.18,.33,0,0,.3*side);
+      fx.play("thud",.14,.22,158,49,.24*side);
+      const edge=$("vignette");
+      edge.animate?.([{boxShadow:"inset "+(-side*52)+"px 0 92px 20px #a43d1ad9"},
+        {boxShadow:"inset 0 0 65px 5px #57270d70",offset:.33},
+        {boxShadow:"inset 0 0 0 transparent"}],365);
+      if(shake)for(const id of ["gear","hands"])$(id).animate?.([
+        {transform:"translate("+side*18+"px,34px) rotate("+side*5+"deg)"},
+        {transform:"translate("+(-side*6)+"px,-6px)",offset:.36},
+        {transform:"none"}],350);
+      if(navigator.vibrate)navigator.vibrate([35,24,14]);
       if(b.id===5){
         toast("哎哟！摊主拍了你一下：「下回别在摊边放炮！」");
-        if(navigator.vibrate)navigator.vibrate(38);
-      }else toast(b.name+"摊主拦住你：「快回来帮忙！」");
+
+      }else toast("哎哟！"+b.name+"摊主拍了你一下：「快回来帮忙！」");
       trouble(b.name+"摊主");
     }
     if(kind==="rocket"&&w.fair.crowd.visible){
