@@ -16,10 +16,25 @@ with sync_playwright() as p:
     ev("()=>{window.w=__ny.world();window.s=__ny.state();s.money=100}")
     a.tap("#pause")
     a.tap('[data-cmd="fair"]:visible')
-    a.wait_for_function("()=>w.pos.z>28&&w.fair.crowd?.visible")
+    a.wait_for_function("()=>w.pos.x>w.fair.gateX&&w.fair.crowd?.visible")
+    # Move in both directions through the same opening with actual collisions.
+    assert ev("""()=>{
+        const start=w.pos.x,z=w.pos.z;
+        function walk(dir,n){
+            w.brake();
+            for(let i=0;i<n;i++) w.step(0,dir,1/60);
+            w.brake();
+        }
+        walk(-1,360);
+        if(w.pos.x>-22||Math.abs(w.pos.z-z)>.01)return false;
+        walk(1,360);
+        if(Math.abs(w.pos.x-start)>.06)return false;
+        walk(-1,170);
+        return w.fair.inside(w.pos.x,w.pos.z);
+    }""")
     for j in range(4):
         print("stall",j,flush=True)
-        ev("j=>{const b=w.fair.stalls[j];Object.assign(w.pos,{x:Math.sign(b.x),z:b.z})}",j)
+        ev("j=>{const b=w.fair.stalls[j];Object.assign(w.pos,w.fair.point(Math.sign(b.x),b.z))}",j)
         key="shop" if j==2 else f"ny:booth:{j}"
         a.wait_for_function("k=>!nyGuide.hidden&&nyGuide.dataset.cmd===k",arg=key)
         a.tap("#nyGuide")
@@ -31,10 +46,10 @@ with sync_playwright() as p:
             a.tap(f'[data-cmd="ny:buy:{k}"]:visible')
             assert ev("s.money")==before-[3,2,None,5][j] and ev(f"s.outing.loot[{k}]")==1
         ev('__ny.cmd("close")')
-    ev("()=>{Object.assign(w.pos,{x:0,z:15})}")
+    ev("()=>{Object.assign(w.pos,w.fair.point(0,15))}")
     a.wait_for_function('()=>nyGuide.dataset.cmd==="street"')
     a.tap("#nyGuide")
-    a.wait_for_function("()=>w.pos.z<0&&!w.fair.crowd.visible")
+    a.wait_for_function("()=>w.pos.z===-8&&!w.fair.crowd.visible")
     ev('()=>{__ny.cmd("home");s.commentUnlocked[9]=true;s.bag[9]=2;__ny.cmd("use:9");Object.assign(w.pos,{x:-3.25,z:5.9,yaw:0,pitch:-.43})}')
     a.wait_for_selector("#aim:visible",timeout=15000)
     a.wait_for_function("()=>w.hit(.5,.5)==='fragile'",timeout=9000)

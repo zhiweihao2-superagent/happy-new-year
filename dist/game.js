@@ -685,7 +685,7 @@
   function go(place) {
     if (blocked) return;
     gun = false;
-    scene = place;
+    scene = place==="fair"?"night":place;
     placed = "";
     floorItem = null;
     floorItems = []; burnQueue = []; burnActive = false; targetedId = null;
@@ -695,10 +695,10 @@
     if (world)
       Object.assign(world.pos, {
         x: 0,
-        z: place==="fair"?29.85:place === "home" ? 5.8 : place === "street" ? -8
+        z: place==="fair"?world.fair.gateZ:place === "home" ? 5.8 : place === "street" ? -8
           : place === "river" ? -35.6 : -23.4,
-        yaw: 0,
-        pitch: place === "night" ? 0.26 : -0.042,
+        yaw: place==="fair"?Math.PI/2:0,
+        pitch: place==="fair"?.12:place === "night" ? 0.26 : -0.042,
       });
     $("illustration").className = place === "night" ? "dark" : "";
     close();
@@ -1296,7 +1296,12 @@
   }
   function landing(x,z){
     const r=world.river;
-    if(world.pos.z>10){x=clip(x,-2.18,2.18);z=clip(z,14.6,30.9);}
+    const fair=world.fair;
+    if(fair.inside(world.pos.x,world.pos.z)||x<fair.gateX&&Math.abs(z-fair.gateZ)<2){
+      x=clip(x,fair.point(0,14.6).x,5.25);
+      const side=x<fair.gateX-.5?2.14:x<fair.gateX+.55?1.6:4.35;
+      z=clip(z,fair.gateZ-side,fair.gateZ+side);
+    }
     else if(world.pos.z<=r.south){
       z=clip(z,r.north+.25,r.south);
       x=clip(x,z<=-52.2?r.west+.25:-6,r.east-.25);
@@ -2187,7 +2192,7 @@
     if(name==="fair"){
       if(!world)return outing.handle("goods");
       if(motion||charge)return;
-      go("fair");return toast("沿街逛逛，走近摊位就能买年货");
+      go("fair");return toast("穿过牌楼，走近摊位就能买年货");
     }
     if (name === "stallGo") {
       go("street");
@@ -2774,7 +2779,7 @@
           1.15,
         );
         let zone =
-          world.pos.z>10?"fair":world.pos.z < -36.8 ? "river"
+          world.fair.inside(world.pos.x,world.pos.z)?"fair":world.pos.z < -36.8 ? "river"
           : world.pos.z < -22 ? "night" : world.pos.z < -6 ? "street" : "home";
         if (zone !== scene) {
           scene = zone;
