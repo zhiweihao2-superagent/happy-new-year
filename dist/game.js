@@ -68,7 +68,7 @@
   const labels = {
     snow: "雪人",
     wood: "柴火垛",
-    bench: "长椅", jar: "缸口",
+    bench: "长椅", jar: "缸口", crate:"木箱",
     brick: "砖台",
     street: "出门拜年",
     home: "回小院",
@@ -343,7 +343,7 @@
       icon("map") +
       day() +
       " · " +
-      { home: "小院", street: "村街", night: "村口", river: "河边" }[scene];
+      { home: "小院", street: "村街", night: "村口", river: "河边", fair:"大集" }[scene];
     $("arm").hidden =
       !started || (!gun && !sparkler && (!quantity(s.sel) || blocked));
     $("handItem").innerHTML = sprite(s.sel);
@@ -625,10 +625,13 @@
     const left=outing.remaining();
     return make("ny:jobs","赚钱任务　"+(left?"还可赚 "+left+" 元":"固定奖励已领完")+" ›","red");
   }
+  function fairLink(){
+    return scene==="fair"?make("street","离开大集 · 回村街"):make("fair","赶大集 · 年货街");
+  }
   function pauseMenu() {
     open(
       "村里菜单",
-      earningLink()+'<div class="quickMenu">'+
+      fairLink()+earningLink()+'<div class="quickMenu">'+
         make("ny:home",icon("book")+"年味手册")+
         make("stamps",icon("sky")+"年味簿 "+stampCount()+"/"+stampDefs.length)+
         make("bag",icon("bag")+"我的背包")+
@@ -692,7 +695,7 @@
     if (world)
       Object.assign(world.pos, {
         x: 0,
-        z: place === "home" ? 5.8 : place === "street" ? -8
+        z: place==="fair"?29.85:place === "home" ? 5.8 : place === "street" ? -8
           : place === "river" ? -35.6 : -23.4,
         yaw: 0,
         pitch: place === "night" ? 0.26 : -0.042,
@@ -954,7 +957,7 @@
         (door ? make("enter", "推门进屋", "red") : "") +
         make("ny:home","年味手册 · 一起过年") +
         make("visit", "串门拜年") +
-        make("stallGo", "去鞭炮摊挑炮") +
+        fairLink()+make("stallGo", "去鞭炮摊挑炮") +
         make("bag", "翻翻背包") +
         make("home", "回自家院子") +
         make("street", "逛村街") +
@@ -967,7 +970,7 @@
   function map() {
     open(
       "村里地图",
-      earningLink()+
+      fairLink()+earningLink()+
       make("home", "自家院子") +
         make("street", "老街 · 出门逛逛") +
         make("ny:home","年味手册 · 一起过年") +
@@ -1293,7 +1296,8 @@
   }
   function landing(x,z){
     const r=world.river;
-    if(world.pos.z<=r.south){
+    if(world.pos.z>10){x=clip(x,-2.18,2.18);z=clip(z,14.6,30.9);}
+    else if(world.pos.z<=r.south){
       z=clip(z,r.north+.25,r.south);
       x=clip(x,z<=-52.2?r.west+.25:-6,r.east-.25);
     }else{
@@ -2180,6 +2184,11 @@
         : "「哎哟，我这红包都快见底了。」";
       return hostSheet(arg, mood + "</p><p>收到压岁钱 " + fmt(amount)+"（第 " + (count + 1) + " 次，越拜越少）");
     }
+    if(name==="fair"){
+      if(!world)return outing.handle("goods");
+      if(motion||charge)return;
+      go("fair");return toast("沿街逛逛，走近摊位就能买年货");
+    }
     if (name === "stallGo") {
       go("street");
       if (world) Object.assign(world.pos, { x: 0.2, z: -19.3, yaw: -Math.PI / 2, pitch: -0.08 });
@@ -2765,14 +2774,14 @@
           1.15,
         );
         let zone =
-          world.pos.z < -36.8 ? "river"
+          world.pos.z>10?"fair":world.pos.z < -36.8 ? "river"
           : world.pos.z < -22 ? "night" : world.pos.z < -6 ? "street" : "home";
         if (zone !== scene) {
           scene = zone;
           refresh();
           if(!outing.hideHands())toast(
             {
-              home: "回到小院",
+              fair:"到了太平大集",home: "回到小院",
               night: "到了村口",
               street: "沿街走走，去拜个年",
               river: "到了河边，冰上能滑",
@@ -2947,6 +2956,21 @@
   fx.onIce=(x,z)=>world&&world.onIce(x,z);
   fx.floor=(x,z)=>world?world.groundY(x,z):0;
   fx.block=(x,z)=>world&&world.obstacle(x,z);
+  fx.blast=(origin,force)=>{
+    if(!world)return;
+    const hit=world.blast(origin,force);
+    if(!hit)return;
+    fx.cue("crack",.28,fx.pan(origin[0],origin[2]),0,hit==="陶缸"?1.6:.7);
+    for(const obj of floorItems){
+      const a=obj.anchor;
+      if(!["jar","crate"].includes(a.surface))continue;
+      if(world.targets.some(b=>b.broken&&Math.hypot(b.x-a.x,b.z-a.z)<.54)){
+        a.y=world.groundY(a.x,a.z);a.surface=null;
+        if(obj.state==="placed"||obj.state==="lit")world.placeItem(obj.i,a.x,a.y,a.z,obj.id);
+      }
+    }
+    toast(hit+"炸碎了 · 离开原位，约 30 秒后复原");
+  };
   fx.settle=(x,z,a,c)=>{if(world)world.traces.paper(x,z,a,c);};
   fx.pan=(x,z)=>{
     if(!world)return 0;
