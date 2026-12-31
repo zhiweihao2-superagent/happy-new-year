@@ -8,12 +8,12 @@ function winterTracks(scene,ground,onIce){
   const material=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,depthWrite:false,
     transparent:true,opacity:.83,polygonOffset:true,polygonOffsetFactor:-1});
   const layer=new T.Mesh(g,material);
-  layer.frustumCulled=false;layer.renderOrder=1;scene.add(layer);
+  layer.frustumCulled=false;layer.renderOrder=2;scene.add(layer);
   let cursor=0,total=0,last=null,skid=0;
   const corners=[-1,-1,1,-1,1,1,-1,-1,1,1,-1,1];
   function mark(x,z,angle,width,length,tint){
     const c=Math.cos(angle),s=Math.sin(angle),base=cursor*6;
-    rgb.setHex(tint);
+    rgb.set(tint);
     for(let i=0;i<6;i++){
       const a=corners[i*2]*width*.5,b=corners[i*2+1]*length*.5;
       const X=x+a*c+b*s,Z=z+b*c-a*s;
@@ -28,9 +28,46 @@ function winterTracks(scene,ground,onIce){
     mark((x+X)/2,(z+Z)/2,angle,w,Math.hypot(x-X,z-Z)+.025,0xd1ebff);
   }
   g.setDrawRange(0,0);
+  // A small pool of soot decals follows the underlying snow slope.
+  const marks=[],tex=document.createElement("canvas");
+  tex.width=tex.height=128;
+  const ink=tex.getContext("2d"),soot=ink.createRadialGradient(64,64,1,64,64,60);
+  soot.addColorStop(0,"#281e1bed");soot.addColorStop(.36,"#48332799");
+  soot.addColorStop(1,"#493c3300");ink.fillStyle=soot;ink.fillRect(0,0,128,128);
+  for(let i=0;i<760;i++){
+    const a=i*2.4,r=Math.random()*57*(.84+.16*Math.sin(7*a));
+    ink.fillStyle=i%4?"#20181c62":"#ba784a7a";
+    ink.fillRect(64+Math.sin(a)*r,64+Math.cos(a)*r,1+Math.random()*2,1.6);
+  }
+  const ash=new T.MeshBasicMaterial({map:new T.CanvasTexture(tex),transparent:true,depthWrite:false});
+  let next=0;
+  function blast(x,z,force){
+    if(!onIce(x,z)){
+      let m=marks[next];
+      if(!m){
+        m=new T.Mesh(new T.PlaneGeometry(1,1,6,6),ash);
+        m.geometry.rotateX(-Math.PI/2);m.renderOrder=1;scene.add(m);marks.push(m);
+      }
+      next=(next+1)%36;
+      m.visible=true;m.position.set(x,0,z);m.scale.set(force*1.05,1,force*.83);
+      m.rotation.y=Math.random()*6;
+      const v=m.geometry.attributes.position,c=Math.cos(m.rotation.y),s=Math.sin(m.rotation.y);
+      for(let k=0;k<v.count;k++){
+        const u=v.getX(k)*m.scale.x,w=v.getZ(k)*m.scale.z;
+        v.setY(k,ground(x+c*u+s*w,z-s*u+c*w)+.012);
+      }
+      v.needsUpdate=true;m.geometry.computeBoundingSphere();
+    }
+    for(let j=0;j<14*force;j++){
+      const a=Math.random()*6.28,r=force*(.08+Math.random()**1.6*.98);
+      mark(x+Math.cos(a)*r,z+Math.sin(a)*r,a*4,.018+Math.random()*.025,
+        .028+Math.random()*.056,[0xc41d0b,0xe53721,0x92140c,0xffb637,0xff3620][j%5]);
+    }
+  }
   return {
+    blast,
     count:()=>total,
-    reset(){total=cursor=0;last=null;g.setDrawRange(0,0);},
+    reset(){marks.forEach(m=>m.visible=false);next=0;total=cursor=0;last=null;g.setDrawRange(0,0);},
     paper(x,z,a,c){mark(x,z,a,.034,.065,c);},
     paw(x,z,a){
       mark(x,z,a,.05,.042,0x8292af);

@@ -168,6 +168,7 @@ function festivalFX(canvas) {
   }
   function burstW(o, col, n, shape, opts) {
     opts = opts || {};
+    if(opts.force)api.blast?.(o,opts.force);
     let big = n >= 60;
     n = emit(n);
     if (opts.boom !== false) boom(big,api.pan(o[0],o[2]));
@@ -321,7 +322,7 @@ function festivalFX(canvas) {
     const at = (dx, dy, dz) => [o[0] + dx, o[1] + dy, o[2] + dz];
     if (i === 0 && ready) {
       const impact=at(0,-.24,0);
-      burstW(impact,"#ffd890",33,"",{ring:false,scale:.52,speed:3.6});
+      burstW(impact,"#ffd890",33,"",{ring:false,scale:.52,speed:3.6,force:.69});
       for(let j=0;j<emit(22);j++){
         const a=j*2.4, v=2+R()*2;
         sparkW(impact,v*Math.cos(a),.4+R(),v*Math.sin(a),"#fff7d2",.16+R()*.2,7,.014);
@@ -375,11 +376,11 @@ function festivalFX(canvas) {
       s.prev=a;
       if (ready) { cue("spin",.15,api.pan(a[0],a[2]),0,i===2?1+t*.18:.64+R()*.12); once(.32); }
       if (t > 2.8) { s.end = true;
-        burstW(a, i === 2 ? gold : colors[3], 49); }
+        burstW(a, i === 2 ? gold : colors[3],49,"",{force:.9}); }
     }
     if (i === 4 && ready) { launchW(o, at(0, 7.5, 0), ice, "ring", 1); once(4); }
     if (i === 5 && ready) {
-      burstW(o,gold,46,"",{speed:5.4,scale:1.32});
+      burstW(o,gold,46,"",{speed:5.4,scale:1.32,force:1.52});
       launchW(o, at(0, 6.8, 0), "#ff5637", "peony", 0.81);
       once(4);
     }
@@ -388,7 +389,7 @@ function festivalFX(canvas) {
       if(ready)api.settle(a[0]+R()*.45-.225,a[2]+R()*.45-.225,t*7,"#d62516");
       const sparse = s.beat % 4 === 0;
       burstW(a, sparse?gold:colors[0], sparse?26:13, "", { boom: false, ring: false,
-        paper:sparse,haze:sparse,speed:sparse?4.3:3,scale:.75 });
+        paper:sparse,haze:sparse,force:sparse?1.08:.34,speed:sparse?4.3:3,scale:.75 });
       if(sparse){
         for(let j=0;j<emit(9);j++)
           sparkW(a,(R()-.5)*3,1+R()*2,R()-.5,"#ffba49",.49,6,.012);
@@ -924,7 +925,7 @@ function festivalFX(canvas) {
           R() * 0.3 - 0.15, gold, 0.4, 0.6, 0.012);
       if (a === 1) {
         wrockets.splice(i, 1);
-        if(r.shape==="tracer")burstW([x,y,z],r.col,24,"",{ring:false,speed:4.8,scale:.46,paper:false});
+        if(r.shape==="tracer")burstW([x,y,z],r.col,24,"",{ring:false,speed:4.8,force:.92,scale:.46,paper:false});
         else burstW([x,y,z],r.col,r.small?16:70,r.shape);
       }
     }
@@ -1068,7 +1069,7 @@ function festivalFX(canvas) {
       finger = p;
     },
     potBurst(origin){
-      burstW(origin,"#ffaf42",44,"",{ring:false});
+      burstW(origin,"#ffaf42",44,"",{ring:false,force:1.28});
       hazeW(origin,3);
     },
     festival(heart,x,y) {

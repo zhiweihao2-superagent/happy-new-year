@@ -630,6 +630,104 @@ function buildVillage(host) {
     return woodpiles.find(p=>Math.abs(x-p.x)<=p.rx+.12&&Math.abs(z-p.z)<=p.rz+.12&&
       y>=p.y-.1&&y<=p.y+p.h+.38);
   }
+  // Only designated props break. Use the same state for placement, shots and walking.
+  const targets=[];
+  function fragile(kind,g,r,h,top){
+    const {x,z}=g.position;
+    block(x,z,2*r,2*r);
+    const collider=colliders[colliders.length-1];
+    const target={kind,g,x,z,r,h,collider,broken:false,parts:[]};
+    if(top)top.target=target;
+    collider.target=target;
+    targets.push(target);
+  }
+  function crate(x,z){
+    const g=new T.Group();
+    g.position.set(x,0,z);scene.add(g);
+    const wood=new T.MeshLambertMaterial({map:woodMat.map,emissive:0x371c0c});
+    const boards=new T.InstancedMesh(cube,wood,32);
+    boards.count=0;g.add(boards);
+    function plank(u,y,v,w,h,d,turn=0){
+      const p=new T.Object3D();p.position.set(u,y,v);p.scale.set(w,h,d);
+      p.rotation.y=turn;p.updateMatrix();boards.setMatrixAt(boards.count++,p.matrix);
+    }
+    for(const k of [-1,1]){
+      for(let j=0;j<4;j++){
+        plank(0,.095+j*.17,k*.406,.86,.145,.045);
+        plank(k*.404,.095+j*.17,0,.76,.145,.045,Math.PI/2);
+      }
+      for(const l of [-1,1]){
+        plank(l*.335,.36,k*.334,.093,.72,.092);
+        plank(l*.364,.35,k*.444,.095,.69,.048);
+      }
+      const brace=new T.Object3D();
+      brace.position.set(0,.36,k*.449);brace.rotation.z=k*.64;
+      brace.scale.set(.83,.089,.052);brace.updateMatrix();
+      boards.setMatrixAt(boards.count++,brace.matrix);
+    }
+    for(let j=0;j<4;j++)plank(0,.71,(j-1.5)*.211,.86,.065,.2);
+    const frost=new T.Mesh(new T.BoxGeometry(.87,.04,.85,9,1,8),new T.MeshLambertMaterial({color:0xe2eafa}));
+    const v=frost.geometry.attributes.position;
+    for(let i=0;i<v.count;i++){
+      const u=v.getX(i),w=v.getZ(i);
+      if(v.getY(i)>0)v.setY(i,.017+.015*Math.sin(u*16+w*3)+.011*Math.cos(w*12-u*4));
+    }
+    frost.geometry.computeVertexNormals();frost.position.y=.757;g.add(frost);
+    shade(x,z,1.32,1.3);
+    support("crate",x,z,.4,.4,()=>.778);
+    fragile("crate",g,.43,.78,supports[supports.length-1]);
+  }
+  function fracture(b){
+    if(!b.parts.length){
+      // Curved terracotta fragments use the jar's own glaze; splinters use its crate's timber.
+      const jar=b.kind==="jar",mat=jar?b.g.children[0].children[0].material.clone():b.g.children[0].material;
+      mat.side=T.DoubleSide;
+      for(let k=0;k<12;k++){
+        const geo=jar?new T.LatheGeometry([new T.Vector2(.36,-.11),new T.Vector2(.41,.035),new T.Vector2(.4,.105)],4,0,.37+.26*Math.random()):cube;
+        if(jar)geo.center();
+        const p=new T.Mesh(geo,mat);
+        if(!jar)p.scale.set(.24+.42*Math.random(),.04,.11);
+        scene.add(p);b.parts.push(p);
+      }
+    }
+    b.broken=true;b.landed=false;b.at=worldTime;b.g.visible=false;
+    b.parts.forEach((p,j)=>{
+      const a=j*2.4+Math.random()*.3,d=.38+Math.random()*1.07;
+      p.visible=true;p.userData={dx:d*Math.cos(a),dz:d*Math.sin(a),duration:.56+Math.random()*.44,a};
+    });
+  }
+  function repair(b){
+    b.parts.forEach(p=>p.visible=false);b.g.visible=true;b.broken=false;
+  }
+  function debrisTick(){
+    for(const b of targets)if(b.broken){
+      const age=worldTime-b.at;
+      if(age>=30&&Math.hypot(pos.x-b.x,pos.z-b.z)>1.1&&
+        !Object.values(placedMeshes).some(g=>Math.hypot(g.position.x-b.x,g.position.z-b.z)<.85)){
+        repair(b);continue;
+      }
+      if(age>1.1&&b.landed)continue;
+      for(const p of b.parts){
+        const {dx,dz,duration,a}=p.userData,t=Math.min(1,age/duration),f=t*(2-t);
+        const x=b.x+dx*f,z=b.z+dz*f;
+        p.position.set(x,groundY(x,z)+(b.kind==="jar"?.1:.028)+b.h*.48*(1-t)+3.4*t*(1-t),z);
+        p.rotation.set((1-t)*7,a,(1-t)*a+.03*Math.sin(a));
+      }
+      b.landed=age>=1;
+    }
+  }
+  function blast([x,y,z],force){
+    const h=y-groundY(x,z);
+    if(h>1.85||h<-.3)return;
+    let name="";
+    for(const b of targets){
+      if(b.broken||Math.hypot(x-b.x,z-b.z,Math.max(0,h-b.h))>b.r+force*.78)continue;
+      if((z+6)*(b.z+6)<0&&Math.abs(x)>1.22)continue;
+      fracture(b);name=b.kind==="jar"?"陶缸":"木箱";
+    }
+    if(h<.69||name)traces.blast(x,z,force);
+    prev=null;return name;
+  }
   function support(kind,x,z,rx,rz,height){
     supports.push({kind,x,z,rx,rz,height});
   }
@@ -638,6 +736,7 @@ function buildVillage(host) {
     const eye=groundY(pos.x,pos.z)+1.55;
     let best=null,limit=3.4;
     for(const a of supports){
+      if(a.target?.broken)continue;
       const u=a.x-pos.x,v=a.z-pos.z,d=u*dx+v*dz;
       if(d<.25||d>limit)continue;
       const x=pos.x+dx*d,z=pos.z+dz*d;
@@ -701,7 +800,10 @@ function buildVillage(host) {
           p.setZ(i,p.getZ(i)*k+.018*(k-.7));
         }
         ring.computeVertexNormals();
-        put(ring,x,baseY+sc,z,sc,sc,sc,white,-Math.PI/2,0,0,capMat);
+        const rimSnow=new T.Mesh(ring,new T.MeshLambertMaterial({color:0xe3edfa}));
+        rimSnow.rotation.x=-Math.PI/2;
+        m3.add(rimSnow);rimSnow.position.y=1;
+        fragile("jar",g3,.42*sc,sc,supports[supports.length-1]);
       }
       m3.scale.setScalar(sc);
       if (yaw != null) m3.rotation.y = yaw;
@@ -1723,7 +1825,6 @@ function buildVillage(host) {
     prop("wood", x, z, 1.15, null);
   }
   for (let [x, z] of jars) {
-    block(x, z, 0.8, 0.8);
     prop("jar", x, z, 0.98, null);
   }
   for (let [x, z] of benches)
@@ -1919,23 +2020,34 @@ function buildVillage(host) {
       panorama.push(seg);scene.add(seg);
     }
   })();
-  for (let entry of groups) {
-    let g = new T.BufferGeometry(),
-      d = entry[1];
-    for (let k of ["position", "normal", "color", "uv"])
-      g.setAttribute(
-        k,
-        new T.Float32BufferAttribute(
-          d[{ position: "pos", normal: "normal", color: "cols", uv: "uv" }[k]],
-          k === "uv" ? 2 : 3,
-        ),
-      );
-    if(d.pivot)g.setAttribute("suspension",new T.Float32BufferAttribute(d.pivot,3));
-    g.setIndex(d.index);
-    scene.add(new T.Mesh(g, entry[0]));
+  crate(-3.25,3.36);crate(-3.75,-21.8);crate(3.45,-32.2);
+  function flushBatch(parent){
+    for (let entry of groups) {
+      let g = new T.BufferGeometry(),
+        d = entry[1];
+      for (let k of ["position", "normal", "color", "uv"])
+        g.setAttribute(
+          k,
+          new T.Float32BufferAttribute(
+            d[{ position: "pos", normal: "normal", color: "cols", uv: "uv" }[k]],
+            k === "uv" ? 2 : 3,
+          ),
+        );
+      if(d.pivot)g.setAttribute("suspension",new T.Float32BufferAttribute(d.pivot,3));
+      g.setIndex(d.index);
+      parent.add(new T.Mesh(g, entry[0]));
+    }
+    groups.clear();
   }
-  groups.clear();
-
+  flushBatch(scene);
+  // Build the separate market only on its first visit.
+  const fair={stalls:[]};
+  function enterFair(){
+    const firstLamp=halos.length;
+    Object.assign(fair,springFair({T,scene,box,cyl,ball,put,plane,canvas,cap,woodMat,brick,lit,shade,lantern,lightPool,block}));
+    flushBatch(fair.crowd);
+    for(const lamp of halos.slice(firstLamp))fair.crowd.add(lamp);
+  }
   // ---- NPC：守摊、扫雪、玩仙女棒的孩子、村口邻居 ----
   const people = [];
   function person(x,z,tex,height,name,lines){
@@ -2329,11 +2441,12 @@ function buildVillage(host) {
   }
   function can(x, z) {
     const zone =
+      (Math.abs(x)<4.85&&z>14.45&&z<31.2) ||
       (Math.abs(x) < 5.45 && z < 7 && z > -36.9) || // 村街
       (Math.abs(x) < 2.15 && z <= -36.9 && z > -41.2) || // 上坡
       (x > -6.3 && x <= river.west && z <= river.south && z > -52.2) || onIce(x,z); // 坡顶路+空地+冰面
     return zone &&
-      !colliders.some((b) => x > b[0] && x < b[1] && z > b[2] && z < b[3]);
+      !colliders.some((b) => !b.target?.broken && x > b[0] && x < b[1] && z > b[2] && z < b[3]);
   }
   const vel = { x: 0, z: 0 };
   function step(dx, dz, dt) {
@@ -3016,7 +3129,11 @@ function buildVillage(host) {
   let mealTime=false;
   function render(time, bounce, seconds) {
     worldTime = time;
+    if(pos.z>10&&!fair.crowd)enterFair();
+    if(fair.crowd)fair.crowd.visible=pos.z>10;
+    debrisTick();
     if (!shouldRender(time, bounce)) return false;
+    if(fair.crowd?.visible)fair.step(time,pos);
     let nightFactor = nightOverride; // 第九轮昼夜轮动由 game.js 驱动
     winterNight.value=nightFactor;
     dark = nightFactor > 0.5;
@@ -3073,7 +3190,7 @@ function buildVillage(host) {
     // Keep the distant painted horizon beyond the whole skating area.
     for(const seg of panorama){
       seg.position.x=Math.max(0,pos.x-10);
-      seg.position.z=-16+Math.min(0,pos.z+47);
+      seg.position.z=pos.z>10?20:-16+Math.min(0,pos.z+47);
     }
     sky.position.copy(cam.position);
     const flight=hat.userData.flight||0;
@@ -3146,12 +3263,21 @@ function buildVillage(host) {
       if(at>0&&at<r&&Math.abs(cam.position.x+dir.x*at)>1.22&&cam.position.y+dir.y*at<2.1)return;
       distance=r;kind=type;index=id;
     }
+    targets.forEach((b,i)=>{if(!b.broken)test("fragile",i,b.x,0,b.z,b.r,b.h,b.r);});
     for(const p of woodpiles)test("wood",p.id,p.x,p.y,p.z,p.rx,p.h,p.rz);
     test("snow",-1,-1.65,0,-.375,.65,2.3,.625);
     people.forEach((n,j)=>{
       const p=n.g.position;
       test("person",j,p.x,p.y,p.z,n.height*.19,n.height,.26);
     });
+    // An unobstructed downward shot ends on the snow, even on the river slope.
+    const ray=shotRay.ray;
+    for(let d=.15;d<distance;d+=.09){
+      ray.at(d,impact);
+      if(impact.y<=groundY(impact.x,impact.z)){
+        distance=d;kind="ground";index=-1;break;
+      }
+    }
     return {kind,index,distance};
   }
   function hit(x,y){return shotHit(x,y).kind;}
@@ -3169,7 +3295,7 @@ function buildVillage(host) {
     project,
     step,
     resize,
-    hit,shotHit,woodpiles,woodAt,
+    hit,shotHit,woodpiles,woodAt,blast,targets,fair,
     doors,
     spot(name) {
       return spots[name] || null;
@@ -3193,11 +3319,13 @@ function buildVillage(host) {
       while(cracks.length)clearCrack();
       footPool.forEach(f=>f.visible=false);
       traces.reset();
+      for(const b of targets)if(b.broken)b.at=worldTime-30;
+      debrisTick();
     },
     traces,night:()=>nightOverride,braking:()=>worldTime<brakeTime,
     timeOfDay(value){clock=value%600;},
     settings(q,still){steady=still;quality=q;low=q===0;resize();snowGeo.setDrawRange(0,[650,1250,1800][q]);},
-    obstacle(x,z){return colliders.some(b=>x>b[0]&&x<b[1]&&z>b[2]&&z<b[3]);},
+    obstacle(x,z){return colliders.some(b=>!b.target?.broken&&x>b[0]&&x<b[1]&&z>b[2]&&z<b[3]);},
     meal(on){mealTime=on;},river,groundY, onIce, brake(){vel.x=vel.z=0;},
     crackIce(x, z) {
       if (!onIce(x, z)) return false;

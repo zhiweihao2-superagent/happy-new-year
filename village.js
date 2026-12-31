@@ -654,6 +654,19 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
     }
     if(!ui)return;
     const p=w.pos;
+    if(p.z>10&&w.fair){
+      delete guide.dataset.track;
+      const stall=w.fair.stalls.find(b=>Math.abs(p.z-b.z)<2.45&&(Math.abs(p.x-b.x)<2.04||Math.abs(p.x)<.5&&-Math.sign(b.x)*Math.sin(p.yaw)>.46));
+      if(stall){
+        tell(stall.name+" · 点这里挑一挑\n"+["糖葫芦、汽水、辣条和泡泡糖","竹蜻蜓和手电筒","十二种鞭炮烟花","买个福袋，拆出小惊喜"][stall.id],"booth:"+stall.id);
+        if(stall.id===2)guide.dataset.cmd="shop";
+      }else if(p.z<16.5||p.z>30.25){
+        tell("逛完了？点这里回村街 ›","back");guide.dataset.cmd="street";
+      }else{
+        tell(p.z>23?"太平大集 · 靠近摊位买年货\n左边糖葫芦，右边玩具":"太平大集 · 左边花炮，右边福袋\n走到街尾可回村");
+      }
+      return;
+    }
     if(canAt!==null||match){tell("光点进入金色区域时，点下方按钮");return;}
     // Keep the task action on nyTouch and its progress intact while visiting.
     const entrance=task>=0?w.nearDoor():context?.kind==="door"?context.id:null;
@@ -705,6 +718,16 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
     if(near<0&&Object.keys(v.upset).length){
       const j=+Object.keys(v.upset)[0];
       return tell("刚才吓到"+ui.names[j]+"了，点这里去道歉 ›","find:"+j);
+    }
+    if(near<0&&w.targets){
+      const b=w.targets.find(b=>{
+        const dx=p.x-b.x,dz=p.z-b.z,d=Math.hypot(dx,dz);
+        return d<3.6&&(dx*Math.sin(p.yaw)+dz*Math.cos(p.yaw))>.95*d;
+      });
+      if(b){
+        const name=b.kind==="jar"?"陶缸":"木箱";
+        return tell(b.broken?name+"碎了 · 离开原位后会复原":name+" · 试试把摔炮扔到旁边\n也可以对准顶部摆炮，点火后退开");
+      }
     }
     if(near<0&&!s.stamps[6]&&t<24){
       tell("去鞭炮摊买鞭炮  ›\n"+(s.money<1?"先给长辈拜年领压岁钱":"有 "+fmt(s.money)+"压岁钱，去挑一盒吧"),"go:shop");
@@ -869,11 +892,16 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
   function unlock(){
     v.duet=true;showUntil=t+4;toast("和小虎一起点亮仙女棒");save();
   }
-  function shop(){
-    menu("零食和玩具",hint("兜里 "+fmt(s.money)+" · 购买后可随时使用")+
-      goods.map((n,j)=>'<div class="nyRow"><b>'+n+'</b>'+
+  let booth=-1;
+  function shop(id=-1){
+    booth=id;
+    const stock=[[0,1,2,3],[4,5],[],[6]][id];
+    const title=stock?w.fair.stalls[id].name:"零食和玩具";
+    open(title,hint("兜里 "+fmt(s.money)+" · 购买后可随时使用")+
+      goods.map((n,j)=>stock&&!stock.includes(j)?'':'<div class="nyRow"><b>'+n+'</b>'+
       button("buy:"+j,fmt(prices[j]),"mini")+
-      (v.loot[j]||j===3&&v.bites?button("use:"+j,j===5?(v.torch?"关灯":"开灯"):j===4?"放飞":j===3&&v.bites?"接着吃":"用 ×"+v.loot[j],"mini"):"")+"</div>").join(""));
+      (v.loot[j]||j===3&&v.bites?button("use:"+j,j===5?(v.torch?"关灯":"开灯"):j===4?"放飞":j===3&&v.bites?"接着吃":"用 ×"+v.loot[j],"mini"):"")+"</div>").join("")+
+      (stock?make("close","接着逛","red"):button("home","返回年味手册","mini")));
   }
   function useGood(i){
     if(!v.loot[i]&&!(i===3&&v.bites))return;
@@ -1021,12 +1049,13 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
         }
         if(near>=0)return interact(near);
         return;
+      case "booth":if(w?.pos.z>10&&[0,1,3].includes(i))return shop(i);return;
       case "goods":return shop();
       case "buy":
         if(s.money<prices[i])return toast("压岁钱不够，先去帮忙领红包吧");
         if((i===4||i===5)&&v.loot[i])return toast("已经买过了，可以反复使用");
         pay(-prices[i]);s.spent=round(s.spent+prices[i]);v.spent=round(v.spent+prices[i]);v.loot[i]++;
-        commit();return shop();
+        commit();return shop(w?.pos.z>10?booth:-1);
       case "use":return useGood(i);
       case "jobs":return jobs();
       case "job":
