@@ -513,7 +513,8 @@ function buildVillage(host) {
         .applyMatrix3(normal)
         .normalize();
       bucket.normal.push(v.x, v.y, v.z);
-      bucket.cols.push(col.r, col.g, col.b);
+      const ao=g.userData.bakedShade?.[i]??1;
+      bucket.cols.push(col.r*ao, col.g*ao, col.b*ao);
       bucket.uv.push(g.attributes.uv.getX(i), g.attributes.uv.getY(i));
     }
     for (let i = 0; i < g.index.count; i++)
@@ -2056,7 +2057,7 @@ function buildVillage(host) {
   function enterFair(){
     const firstLamp=halos.length;
     const barrier=(x,z,w,d)=>block(offsetX+z,gateZ-x,d,w);
-    Object.assign(fair,springFair({T,scene,box,cyl,ball,put,plane,canvas,cap,woodMat,brick,lit,shade,lantern,lightPool,block:barrier}));
+    Object.assign(fair,springFair({flushBatch,T,scene,box,cyl,ball,put,plane,canvas,cap,woodMat,brick,lit,shade,lantern,lightPool,block:barrier}));
     flushBatch(fair.crowd);
     for(const lamp of halos.slice(firstLamp)){
       lamp.userData.fair=true;
@@ -3290,7 +3291,7 @@ function buildVillage(host) {
     if(fair.crowd?.visible){
       for(const b of fair.stalls){
         const p=fair.point(b.x+.54*Math.sign(b.x),b.z);
-        test("stall",b.id,p.x,0,p.z,1.87,b.id===5||b.id===8?.57:1.39,.61);
+        test("stall",b.id,p.x,0,p.z,2.01,b.id===5||b.id===8?.68:2.32,.68);
       }
     }
     targets.forEach((b,i)=>{if(!b.broken)test("fragile",i,b.x,0,b.z,b.r,b.h,b.r);});

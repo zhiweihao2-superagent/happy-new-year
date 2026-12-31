@@ -8,7 +8,7 @@ with sync_playwright() as p:
     a.on("pageerror",lambda e:(errors.append(str(e)),print(e,flush=True)))
     def hooks(route):
         res=route.fetch()
-        src=res.text().replace('window.__ny = {','window.__ny = { fx,')
+        src=res.text().replace('window.__ny = {','window.__ny = { fx,flightParams,')
         route.fulfill(response=res,body=src)
     a.route('**/game.js*',hooks)
     a.goto(sys.argv[1] if len(sys.argv)>1 else 'http://127.0.0.1:3335/')
@@ -25,8 +25,16 @@ with sync_playwright() as p:
     ev("""()=>{const hit=w.shotHit(.5,.5);fx.shot(.5,.5,w.rayPoint(.7,.7,.91),w.rayPoint(.5,.5,hit.distance))}""")
     a.wait_for_function('()=>f.stalls[4].mess&&nyGuide.dataset.cmd==="ny:tidy:4"',timeout=8000)
     assert ev("f.stalls[4].drops.some(m=>m.visible)")
+    ev("""()=>{window.first=f.stalls[4].mess.at;
+        const land=__ny.flightParams(1).land;
+        if(Math.abs(f.local(land).x+2.41)>.08||land.y!==1.04)throw Error(JSON.stringify(land));
+        window.hitAt=[land.x,land.y+.3,land.z]}""")
+    a.wait_for_function('()=>Math.abs(f.stalls[4].rack.rotation.z)>.08')
+    a.wait_for_timeout(450)
+    ev("()=>fx.fire(0,.5,.5,[],()=>{},null,hitAt,0)")
+    a.wait_for_function('()=>f.stalls[4].mess.at>first')
     a.tap("#nyGuide")
-    assert ev("!f.stalls[4].mess&&f.stalls[4].drops.every(m=>!m.visible)")
+    assert ev("!f.stalls[4].mess&&!f.stalls[4].rack.rotation.z&&f.stalls[4].drops.every(m=>!m.visible)")
     ev("""()=>{Object.assign(w.pos,f.point(0,-.1),{yaw:Math.PI/2,pitch:-.39});
       const p=f.point(0,f.padZ);
       window.testPad=[p.x,.3,p.z];window.before=[s.bag[1],s.outing.loot[3]];
