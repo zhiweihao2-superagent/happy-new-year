@@ -1681,8 +1681,96 @@ scarfTailMat());
     }};
     return root;
   }
-  function sweeper(height,role="npc-a0") {
-    const granny=role==="npc-a0", palette=neighbors[role];
+  // Stable outfits in stall order, then the four shoppers. Never mutate neighbors.
+  const marketWear=[
+    // quilt, piping, scarf, cap, cut, face width, build, height
+    ["#bd3431","#731a25",0xefe2bb,0x8b1730,"pom",.95,.97,1.61],
+    ["#326f91","#153155",0xe2932b,0x222d48,"visor",1.08,1.1,1.77],
+    ["#245950","#132e35",0x9f2822,0x55392b,"original",1,1,1.72],
+    ["#693075","#3c244f",0xeca753,0xb63e54,"muffs",1.07,1.05,1.68],
+    ["#b4762a","#6b391f",0x304c46,0x52402b,"flat",1.05,1.14,1.72],
+    ["#246a64","#123f42",0xbf4437,0xe4b958,"wrap",.94,.97,1.65],
+    ["#6e2736","#401928",0xcbb390,0x24202b,"brim",.93,.94,1.79],
+    ["#447499","#294762",0xe8dbc4,0xffedcd,"cook",1.1,1.15,1.6],
+    ["#78803a","#424d24",0x812d23,0x9f4027,"rib",1.08,1.09,1.69],
+    ["#474054","#302435",0xc59961,0x863634,"fur",.94,1.03,1.81],
+    ["#cc5428","#903229",0x366782,0xdca22b,"original",1,1,1.25],
+    ["#354977","#202f47",0xbe5335,0x5c6875,"rib",.98,.93,1.64],
+    ["#c15779","#752949",0xefe6c2,0xe6c990,"pom",1,.94,1.7],
+    ["#864329","#572723",0x216152,0x37574b,"fur",1.04,1.02,1.74]
+  ];
+  function marketDress(rig,style,id){
+    const [,,scarf,cap,cut,width]=style,head=rig.head;
+    head.scale.x*=width;
+    if(!rig.tailored)return;
+    // Taper the jaw below the eyes. Apply the same change to both expression targets.
+    const face=head.userData.face.geometry;
+    const jaw=[-.09,.07,0,.09,.06,-.13,-.09,.08,-.16,-.1,0,.03,-.05,.04][id];
+    for(const p of [face.attributes.position,...(face.morphAttributes.position||[])]){
+      for(let j=0;j<p.count;j++){
+        const weight=Math.max(0,Math.min(1,-p.getY(j)/.082));
+        p.setX(j,p.getX(j)*(1+jaw*weight));
+      }
+    }
+    face.computeVertexNormals();
+    // Each sculpt has baked vertex colors. Preserve its seams and folds.
+    function dye(part,tint){
+      const c=part.geometry.attributes.color.array;
+      for(let i=0;i<c.length;i+=3){
+        const f=.49+.51*Math.min(1,(c[i]+c[i+1]+c[i+2])/325);
+        c[i]=(tint>>16)*f;c[i+1]=((tint>>8)&255)*f;c[i+2]=(tint&255)*f;
+      }
+    }
+    dye(rig.torso.children[2],scarf);
+    if(rig.bag&&id<10){rig.bag.parent.remove(rig.bag);rig.bag=null;}
+    if(cut==="original")return;
+    const cloth=mat(cap),edge=mat(scarf);
+    const oval=(m,x,y,z,w,h,d,rz=0)=>mesh(head,SPH,m,x,y,z,w,h,d,0,0,rz);
+    const band=(m,y,r,h)=>mesh(head,CYL,m,0,y,-.009,r,h,r*1.07);
+    if(id===8){
+      const whiskers=mat(0x53403a);
+      oval(whiskers,0,-.084,.091,.032,.021,.016);
+    }
+    if(cut==="muffs"){
+      mesh(head,new T.TorusGeometry(.129,.012,6,30,Math.PI),cloth,0,.02,0,1,1.2,1);
+      for(const d of [-1,1])oval(cloth,d*.119,.006,0,.029,.059,.057);
+    }else{
+      head.userData.cap.visible=false;
+      oval(cloth,0,.103,-.012,.13,.084,.143);
+      band(cloth,.087,.129,.047);
+      if(cut==="visor"||cut==="flat"){
+        oval(cloth,0,.072,.103,.119,.012,.078);
+        oval(cloth,0,.132,cut==="flat"?.02:-.01,.14,.061,.149);
+        if(cut==="visor")band(edge,.089,.138,.009);
+      }else if(cut==="brim"){
+        band(cloth,.067,.166,.012);band(edge,.089,.138,.018);
+      }else if(cut==="cook"){
+        band(cloth,.113,.131,.09);
+        for(let j=-2;j<=2;j++)oval(cloth,j*.048,.175-.007*j*j,0,.06,.053,.136);
+      }else if(cut==="fur"||cut==="wrap"){
+        const trim=cut==="fur"?mat(0x99785c):cloth;
+        oval(trim,0,.104,.1,.124,.046,.041);
+        for(const d of [-1,1])oval(trim,d*.112,.018,-.025,.032,.095,.086,d*.13);
+        if(cut==="wrap")oval(cloth,0,.158,-.094,.086,.057,.071);
+      }else{
+        band(edge,.086,.14,.039);
+        band(cloth,.08,.142,.008);
+        if(cut==="pom")oval(edge,.023,.197,-.025,.044,.042,.043);
+      }
+    }
+    if(id===5||id===6||id===8){
+      const frame=mat(0x392a25);
+      for(const d of [-1,1])mesh(head,new T.TorusGeometry(.032,.0028,6,24),frame,d*.041,.018,.115,1,.86,1,0,d*.25,0);
+      mesh(head,BOX,frame,0,.019,.122,.02,.005,.005);
+    }
+  }
+  function sweeper(height,role="npc-a0",marketId=null) {
+    const style=marketWear[marketId];
+    const granny=role==="npc-a0", palette=neighbors[role].slice();
+    if(style){
+      height=style[7];palette[1]=style[0];palette[2]=style[1];
+      palette[3]=[0,5,12].includes(marketId)?"#f2b994":null;
+    }
     const asset=granny?window.LIU_BODY&&window.LIU_MESH&&{body:window.LIU_BODY,head:window.LIU_MESH,size:1.13}:window.NEIGHBORS&&window.NEIGHBORS[role];
     var g = asset ? tailoredBody(height,asset,palette) : buildNPC4({h:height, faceMode:"code", village:true,role,palette});
     var rig = g.userData, head = rig.head, arm = rig.arms[1];
@@ -1704,6 +1792,10 @@ scarfTailMat());
     }
     mesh(head,CYL,frame,0,.024,.113,.0025,.018,.0025,0,0,1.57);
     mesh(head,SPH,mat(0xd19c78),0,-.014,.104,.012,.013,.011);
+    }
+    if(style){
+      marketDress(rig,style,marketId);
+      g.scale.x*=style[6];g.scale.z*=style[6];
     }
     var broom = new T.Group();
     if(granny){
