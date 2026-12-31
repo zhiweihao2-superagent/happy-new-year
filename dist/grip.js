@@ -122,6 +122,53 @@ function winterGear(canvas) {
       specular:foil?0xffd37c:0x34221a,bumpMap:relief,bumpScale:foil?.12:.42});
     finishes.set(m,f);return f;
   }
+  // Local longitude and latitude keep pores and ridges attached to the mesh.
+  const snackFinishes=new Map();
+  function snackFinish(mesh,id){
+    if(snackFinishes.has(id)){mesh.material=snackFinishes.get(id);return;}
+    const W=256,H=128,pixels=new Uint8Array(W*H*4);
+    let seed=7139+id;
+    const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+    for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+      const a=x*Math.PI*2/W,v=y/H,t=v*Math.PI,s=Math.sin;
+      const n=rand(),grain=n-.5,wave=s(13*a+s(t*8))+s(35*a+3*s(t*6));
+      let f=.94+grain*.08,r=1,g=1,b=1;
+      if(id===10||id===3){
+        f=.84+.055*wave+.045*s(61*a+s(15*t))+.07*s(3*a+2*t)+grain*.12;
+        g=1.15+.74*wave+2*Math.pow(v,6);
+        if(n>.987){f=1;g=4;b=3;}
+      }else if(id===11||id===12){
+        f=.93+grain*.14+.028*wave;
+        if(n>(id===11?.84:.94))f*=id===11?.68:.46;
+        g=.92+.08*s(4*a+3*t);
+      }else if(id===21){
+        const net=Math.max(Math.cos(17*a+2*s(7*t)),Math.cos(22*t+2*s(12*a)));
+        f=.66+.29*net+grain*.13;
+      }else if(id===22||id===20){
+        const fold=s(12*a+3*s(t*7+2*s(a*6)))+.45*s(27*a+6*s(t*4));
+        f=.83+.14*fold+grain*.17;
+        if(id===22)f*=Math.abs(s(a-.2))<.09?.36:1;
+      }else if(id===0){
+        f=.8+.16*s(23*a+2*s(t*8))+grain*.24;
+        g=.82+.38*s(a*12)+grain*.43;
+      }else{
+        f=.95+grain*.09;
+        if(id===40)f-=.19*Math.pow(.5+.5*s(12*a+2*Math.cos(t)*2+Math.PI/2),5)*v;
+        if(n>.985)f*=.76;
+      }
+      const i=(y*W+x)*4;
+      pixels[i]=Math.min(255,255*r*f);pixels[i+1]=Math.max(0,Math.min(255,255*g*f));
+      pixels[i+2]=Math.min(255,255*b*f);pixels[i+3]=255;
+    }
+    const map=new T.DataTexture(pixels,W,H);
+    map.wrapS=T.RepeatWrapping;map.magFilter=T.LinearFilter;
+    map.generateMipmaps=true;map.minFilter=T.LinearMipmapLinearFilter;map.needsUpdate=true;
+    const m=mesh.material=mesh.material.clone();
+    m.map=map;m.bumpMap=map;m.bumpScale=id===3?.32:id>=20?1.55:.85;
+    m.shininess=id===3?88:id===10?46:id===11?23:9;
+    m.specular.setHex(id===3?0xffda91:id===10?0x653733:id===11?0x57310d:0x151008);
+    snackFinishes.set(id,m);
+  }
   let fresh;
   function snack(id){
     const g=group(scene),o=group(g,0,0,-13);
@@ -132,7 +179,11 @@ function winterGear(canvas) {
       for(let j=0;j<5;j++){
         const berry=group(o,Math.sin(j*4),j*27);
         const red=piece(berry,sphere,j%2?0xd91c0c:0xb50906,0,0,0,14,14.6,14);
-        red.material.shininess=64;red.material.specular.setHex(0xffce90);
+        snackFinish(red,3);red.rotation.y=j*1.7;
+        const syrup=piece(berry,sphere,0xff9c26,0,0,0,14.6,15.2,14.6);
+        Object.assign(syrup.material,{transparent:true,opacity:.17,depthWrite:false,shininess:98});
+        syrup.material.specular.setHex(0xffe7b0);
+        piece(berry,sphere,0xff9c26,9, -10,4,1.8,4+j%3,1.8);
         piece(berry,sphere,0x631607,0,13,0,4,2,4);
         for(let k=0;k<8;k++){
           const x=10*Math.sin(k*41+j),y=9*Math.cos(k*13+j);
@@ -150,16 +201,44 @@ function winterGear(canvas) {
       ring(-104,25.6,43,0xb9140b);
       for(const y of [-125,-83])ring(y,26,3,gold);
       for(const y of [-156,-148,-76,-7])ring(y,y===-7?11:25.7,2,0x91b99b);
-      const label=document.createElement("canvas");label.width=256;label.height=160;
-      const c=label.getContext("2d");c.fillStyle="#ffe9a4";c.font="bold 98px serif";c.textAlign="center";c.fillText("汽水",128,119);
-      const face=new T.Mesh(new T.CylinderGeometry(26,26,33,24,1,true,-.98,1.96),
-        new T.MeshBasicMaterial({map:new T.CanvasTexture(label),transparent:true}));
+      // Reflections along the rolled lip, shoulder and thick base.
+      glass.material.opacity=.23;glass.material.side=T.DoubleSide;
+      glass.material.onBeforeCompile=shader=>{
+        shader.fragmentShader=shader.fragmentShader.replace("gl_FragColor = vec4( outgoingLight, diffuseColor.a );",`
+          float edge=pow(1.0-abs(dot(normal,normalize(vViewPosition))),1.65);
+          float strip=smoothstep(.945,1.,cos(13.*normal.x+1.2));
+          outgoingLight+=vec3(.65,.96,1.)*(edge+strip*.56);
+          diffuseColor.a+=.58*edge+.29*strip;
+          gl_FragColor = vec4( outgoingLight, diffuseColor.a );`);
+      };
+      for(const y of [-2,-5,-11,-164]){
+        const lip=piece(o,new T.TorusGeometry(y===-164?23:11,1.26,8,40),0xb6d5bf,0,y,0,1,1,1);
+        lip.rotation.x=Math.PI/2;
+      }
+      for(let j=0;j<22;j++){
+        const a=j*2.4,y=-47-j*1.32,r=Math.min(23,11+(-y-47)*.53);
+        const drop=ball(0xffe5a9,r*Math.sin(a),y,r*Math.cos(a),.48+j%4*.19);
+        drop.material.transparent=true;drop.material.opacity=.69;
+      }
+      const label=document.createElement("canvas");label.width=384;label.height=240;
+      const c=label.getContext("2d");
+      c.fillStyle="#a6160d";c.fillRect(0,0,384,240);
+      for(let i=0;i<24;i++){
+        c.save();c.translate(192,120);c.rotate(i*Math.PI/12);
+        c.fillStyle="#d53812";c.beginPath();c.moveTo(0,0);c.lineTo(-17,250);c.lineTo(17,250);c.fill();c.restore();
+      }
+      c.strokeStyle="#ffc85a";c.lineWidth=6;c.strokeRect(8,9,368,222);
+      c.fillStyle="#ffe9a4";c.textAlign="center";c.font="bold 47px serif";c.fillText("★ 橘 子 ★",192,59);
+      c.font="bold 132px FairBrush,serif";c.fillText("汽水",192,178);
+      c.font="bold 34px serif";c.fillText("净含量  250 mL",192,220);
+      const face=new T.Mesh(new T.CylinderGeometry(26,26,40,36,1,true,-1.16,2.32),
+        new T.MeshBasicMaterial({map:new T.CanvasTexture(label)}));
       face.position.y=-104;o.add(face);
     }else if(id===0){
       o.scale.set(.86,1.2,.86);
       for(let i=-2;i<=2;i++){
         const stick=group(o,i*7,10,i%2*2);stick.rotation.z=i*.06;
-        piece(stick,tube,i%2?0xd64708:0xff7c16,0,0,0,4,136+i*5,4);
+        snackFinish(piece(stick,tube,0xf75c0a,0,0,0,4,136+i*5,4),0);
         for(let k=0;k<18;k++)piece(stick,sphere,k%2?0xffc36e:0x9f1a08,2*Math.sin(k*18+i),k*6-41,3.6,1,1.7,.7,k);
       }
     }else{
@@ -171,8 +250,7 @@ function winterGear(canvas) {
       const r=fruit?[42,29,40][k]:dry?[12,9,18][k]:44;
       const h=fruit?[43,26,53][k]:dry?[18,21,18][k]:34;
       const body=piece(o,geo,color,0,0,0,r,h,r);
-      body.material.shininess=fruit?38:7;
-      body.material.specular.setHex(fruit?0x905437:0x14100b);
+      snackFinish(body,id);
       if(geo!==sphere){
         const colors=[];
         for(const a of geo.userData.bakedShade)colors.push(a,a,a);
@@ -181,7 +259,11 @@ function winterGear(canvas) {
       if(fruit){
         const top=h*[.72,.88,1][k];
         rod(o,0,top-4,-5,top+15,2.3,0x593017);
-        ball(0x548323,10,top+9,2,17,5,7,.35);
+        ball(0x476b24,10,top+9,2,17,5,7,.35);
+        for(let j=0;j<4;j++){
+          const x=2+j*4;
+          rod(o,x,top+6+x*.35,x+3,top+10+x*.35,.39,0xa6b556,8);
+        }
         rod(o,-3,top+5,22,top+14,.65,0xb2c557,8);
       }
       o.rotation.x=dry?.12:.35;

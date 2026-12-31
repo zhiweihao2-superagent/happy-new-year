@@ -2,7 +2,7 @@
 // Stall stock is shared by the 3D displays, callouts, checkout and basket.
 const fairGoods=[
   ["新鲜水果","苹果脆，橘子甜，来挑一袋！",[["红苹果",3],["砂糖橘",2],["大鸭梨",2]],"#953314","npc-b1"],
-  ["干果炒货","红枣、花生、核桃，尝尝新货！",[["红枣",3],["花生",2],["核桃",4]],"#6b3c1b","npc-a0"],
+  ["干果炒货","红枣、花生、核桃，尝尝新货！",[["红枣",3],["花生",2],["核桃",4]],"#6b3c1b","npc-b0"],
   ["春联福字","带副春联，把福带回家！",[["红春联",3],["福字",1]],"#94170d","npc-b2"],
   ["包子馒头","刚出锅的豆包，趁热吃！",[["豆沙包",2],["玉米馒头",1]],"#78431d","npc-b0"],
   ["新鲜蔬菜","自家菜园的，水灵着呢！",[["大白菜",2],["白萝卜",1],["胡萝卜",1]],"#335737","npc-a1"],
@@ -143,7 +143,7 @@ function springFair({flushBatch,T,scene,box,cyl,ball,put,plane,canvas,cap,woodMa
     beam(side*2.83,.93,z,.86,.1,4.25);
     beam(side*2.47,.16,z,.1,.1,4.16);
     for(const dz of [-1.86,1.86,0])beam(side*2.46,.49,z+dz,.08,.81,.085);
-    const npc=MODELS.villager(1.72,["npc-b0","npc-b2","npc-a1","npc-a0"][id]);
+    const npc=MODELS.villager(1.72,["npc-b0","npc-b2","npc-a1","npc-b0"][id],id);
     npc.position.set(side*3.75,0,z);npc.rotation.y=yaw;crowd.add(npc);vendors.push(npc);
     flushBatch(crowd);
     for(let j=0;j<11;j++){
@@ -218,7 +218,7 @@ function springFair({flushBatch,T,scene,box,cyl,ball,put,plane,canvas,cap,woodMa
     stalls.push({id,name,call,stock,x:side*2.55,z});
     block(side*3.51,z,2.08,3.96);
     shade(x,z,3.38,5.04);lightPool(side*2.17,z,2.64,3.79);
-    const npc=MODELS.villager(1.67+.045*(id%3),skin);
+    const npc=MODELS.villager(1.67+.045*(id%3),skin,id);
     npc.position.set(side*4.2,0,z);npc.rotation.y=yaw;crowd.add(npc);vendors.push(npc);
     const low=id===5||id===8,rolling=id===4||id===7;
     const deck=low?.067:.875;
@@ -429,7 +429,7 @@ function springFair({flushBatch,T,scene,box,cyl,ball,put,plane,canvas,cap,woodMa
   for(const [i,z] of [[4,26.2],[5,25.4],[6,14.3],[7,13.5],[8,2.1],[9,1.4]])cart(i,i%2?1:-1,z);
   stalls.sort((a,b)=>a.id-b.id);
   const walkers=["npc-a2","npc-b1","npc-b0","npc-b2"].map((skin,j)=>{
-    const g=new T.Group(),model=MODELS.villager(j?1.69:1.25,skin);
+    const g=new T.Group(),model=MODELS.villager(j?1.69:1.25,skin,10+j);
     g.add(model);crowd.add(g);return {g,model};
   });
   // A marked spot beyond the last carts. The bonus only follows a real impact.
