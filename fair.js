@@ -587,7 +587,12 @@ function springFair({flushBatch,T,scene,box,cyl,ball,put,plane,canvas,cap,woodMa
       const item=b.drops[j],unit=item.userData;
       if(unit.broken)continue;
       const at=m.start===time?unit.slot:item.position;
-      if(Math.hypot(at.x-p.x,at.y-y,at.z-p.z)>radius)continue;
+      // The counter front sits ahead of the product centres. Include the
+      // exposed face of a crate on direct hits, never inflate a fallen item's radius.
+      const direct=m.start===time&&Math.abs(p.x-b.x)<.65&&Math.abs(p.z-b.z)<1.95&&
+        (b.id===5||b.id===8?y<.72:y>=.72&&y<1.65);
+      const dx=Math.max(0,Math.abs(at.x-p.x)-(direct?.24:0));
+      if(Math.hypot(dx,at.y-y,at.z-p.z)>radius)continue;
       unit.broken=true;
       const k=unit.slot.sku;
       m.lost[k]=(m.lost[k]||0)+1;
