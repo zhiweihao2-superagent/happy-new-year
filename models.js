@@ -1821,7 +1821,7 @@ scarfTailMat());
         part.scale.y=a.distanceTo(b);
         part.quaternion.setFromUnitVectors(up,dir.subVectors(a,b).normalize());
       }
-      return function(p,wave,shield=0){
+      return function(p,wave,shield=0,strike=null){
         raised.visible=p>0;
         rest.visible=!raised.visible;
         if(!raised.visible)return;
@@ -1841,6 +1841,7 @@ scarfTailMat());
           target.set(side*.144,-.068,.009).applyMatrix4(head.matrix);
         }else target.set(side*.154,1.425,-.008);
         if(rig.bucket&&index===0)target.copy(rig.bucket);
+        if(strike)target.copy(strike);
         wrist.lerp(target,p);
         const arc=Math.sin(p*Math.PI);
         wrist.z+=(granny?.39:.21)*arc;
@@ -1857,8 +1858,26 @@ scarfTailMat());
         segment(lower,elbow,wrist);
         glove.position.copy(wrist);
         glove.rotation.set(-.25-p*2.74,0,-side*.28*p);
+        if(strike)glove.rotation.set(-1.95,-.46,-.65);
       };
     });
+    if(style&&sleeves[1]){
+      const target=new V();
+      rig.swat=(age,contact,height)=>{
+        const ease=n=>{n=Math.max(0,Math.min(1,n));return n*n*(3-2*n);};
+        const raise=ease(age/.29),drive=ease((age-.29)/.15);
+        const follow=ease((contact-.045)/.18),recover=ease((contact-.23)/.37);
+        const reach=raise*(1-recover);
+        target.set(.183-.168*drive-.245*follow,1.59+(height-1.59)*drive-.17*follow,
+          .115+.415*drive-.26*follow);
+        sleeves[1](reach,0,0,target);
+        rig.torso.rotation.y=reach*(.23-.54*drive);
+        head.position.z+=reach*(.07*drive-.025);
+        head.rotation.x=.09*drive;
+        head.rotation.y=0;
+        rig.arms[0].rotation.z=-.34*reach;
+      };
+    }
     var greeting=0, attention=0, last=0, phase=0;
     rig.sweep=function(t,look,talk,startled,rest){
       var dt=Math.min(.1,t-last);last=t;
