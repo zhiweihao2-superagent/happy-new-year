@@ -3,7 +3,7 @@
 const outingSpots=[
   ["雪人",-1.63,-.4,"逗逗雪人"],["铁锅",-2.2,2.6,"玩铁锅"],["易拉罐",1.55,-9,"踢罐子"],
   ["积雪树",-2.6,-11,"摇树枝"],["鸡群",2,-16,"追小鸡"],["冰面",8,-44,"敲冰面"],
-  ["雪堆",2.7,-23.6,"翻雪堆"],["大钟",-4.15,-32.05,"敲新年钟"]
+  ["雪堆",2.7,-23.6,"翻雪堆"],["大钟",-4.12,-34.14,"敲新年钟"]
 ];
 // Cartoon flight profiles shared by the menu, camera and scene animation.
 const potChoices=[
@@ -630,6 +630,10 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
     if(task===1)return ["贴上联","贴下联","贴横批"][progress];
     return "抱回小鸡";
   }
+  function facingFair(){
+    return w?.fair&&Math.abs(w.pos.z-w.fair.gateZ)<1.85&&w.pos.x<2&&
+      w.pos.x>=w.fair.gateX&&Math.sin(w.pos.yaw)>.88;
+  }
   function guideFrame(hidden){
     if(task<0)delete guide.dataset.track;
     guide.hidden=true;pin.hidden=true;
@@ -654,18 +658,23 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
     }
     if(!ui)return;
     const p=w.pos;
-    if(p.z>10&&w.fair){
+    if(w.fair?.inside(p.x,p.z)){
       delete guide.dataset.track;
-      const stall=w.fair.stalls.find(b=>Math.abs(p.z-b.z)<2.45&&(Math.abs(p.x-b.x)<2.04||Math.abs(p.x)<.5&&-Math.sign(b.x)*Math.sin(p.yaw)>.46));
+      const local=w.fair.local(p);
+      const stall=w.fair.stalls.find(b=>Math.abs(local.z-b.z)<2.45&&
+        (Math.abs(local.x-b.x)<2.04||Math.abs(local.x)<.5&&-Math.sign(b.x)*Math.sin(local.yaw)>.46));
       if(stall){
         tell(stall.name+" · 点这里挑一挑\n"+["糖葫芦、汽水、辣条和泡泡糖","竹蜻蜓和手电筒","十二种鞭炮烟花","买个福袋，拆出小惊喜"][stall.id],"booth:"+stall.id);
         if(stall.id===2)guide.dataset.cmd="shop";
-      }else if(p.z<16.5||p.z>30.25){
-        tell("逛完了？点这里回村街 ›","back");guide.dataset.cmd="street";
+      }else if(local.z<16.5||Math.cos(local.yaw)<-.45){
+        tell("穿过东侧牌楼就回到村口\n点这里直接回村街 ›","back");guide.dataset.cmd="street";
       }else{
-        tell(p.z>23?"太平大集 · 靠近摊位买年货\n左边糖葫芦，右边玩具":"太平大集 · 左边花炮，右边福袋\n走到街尾可回村");
+        tell(local.z>23?"太平大集 · 靠近摊位买年货\n左边糖葫芦，右边玩具":"太平大集 · 左边花炮，右边福袋");
       }
       return;
+    }
+    if(task<0&&facingFair()){
+      return tell("太平大集 · 从牌楼下走进去\n沿街有糖葫芦、玩具、花炮和福袋");
     }
     if(canAt!==null||match){tell("光点进入金色区域时，点下方按钮");return;}
     // Keep the task action on nyTouch and its progress intact while visiting.
@@ -1049,13 +1058,13 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
         }
         if(near>=0)return interact(near);
         return;
-      case "booth":if(w?.pos.z>10&&[0,1,3].includes(i))return shop(i);return;
+      case "booth":if(w?.fair?.inside(w.pos.x,w.pos.z)&&[0,1,3].includes(i))return shop(i);return;
       case "goods":return shop();
       case "buy":
         if(s.money<prices[i])return toast("压岁钱不够，先去帮忙领红包吧");
         if((i===4||i===5)&&v.loot[i])return toast("已经买过了，可以反复使用");
         pay(-prices[i]);s.spent=round(s.spent+prices[i]);v.spent=round(v.spent+prices[i]);v.loot[i]++;
-        commit();return shop(w?.pos.z>10?booth:-1);
+        commit();return shop(w?.fair?.inside(w.pos.x,w.pos.z)?booth:-1);
       case "use":return useGood(i);
       case "jobs":return jobs();
       case "job":
@@ -1207,6 +1216,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
     if(focus!==near)focus=-1;
     context=ui&&!busy()&&!pot&&!match&&task<0&&!riding&&item<0&&canAt===null?ui.choose(near,focus):null;
     if(context)near=context.kind==="spot"?context.id:-1;
+    if(facingFair()||w?.fair?.inside(w.pos.x,w.pos.z)){context=null;near=-1;}
     if(context&&context.kind==="person"){
       const n=w.village.people[context.id];
       n.faceUntil=t+.4;n.talkUntil=t+.45;

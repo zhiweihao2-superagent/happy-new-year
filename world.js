@@ -1185,9 +1185,10 @@ function buildVillage(host) {
       x = (rand() < 0.5 ? -1 : 1) * (9.5 + rand() * 6);
     treeSpots.push([x, z, 5.2 + rand() * 3.2, i % 3]);
   }
-  treeSpots.push([-6.4, -35.5, 6.4, 0], [6.6, -35.8, 7.1, 1],
+  treeSpots.push([-25.7, -35.5, 6.4, 0], [6.6, -35.8, 7.1, 1],
     [-7.2, 6.5, 5.8, 2], [7.4, 5.5, 6.2, 0]);
   for(const side of [-1,1]){
+    if(side<0)continue;
     for(const z of [-28.94,-31.18,-33.42,-35.66])prop("fence",side*5.94,z,1.16,Math.PI/2);
     driftLine(side*5.83,-32.4,10.34,2.45,.68,true);
     treeSpots.push([side*7.7,-31.28,6.2,1],[side*9.25,-28.7,5.67,2]);
@@ -1215,9 +1216,10 @@ function buildVillage(host) {
     const plank=(X,y,Z,d,h,b,color=white,tilt=0)=>
       box(X,y,Z,d,h,b,color,tilt,0,0,woodMat);
     treeSpots.push([side*11.9,z+.32,5.9,1],[side*14.4,z-1.34,7.34,2]);
-    box(side*13.6,.54,z,.35,1.08,6.2,white,0,0,0,wallMat);
-    cap(side*13.6,1.09,z,6.34,.15,.48,0,yaw);
-    driftLine(side*12.9,z,6,2.6,.58,true);
+    const extent=z<-25?2.1:3.1;
+    box(side*13.6,.54,z+3.1-extent,.35,1.08,2*extent,white,0,0,0,wallMat);
+    cap(side*13.6,1.09,z+3.1-extent,2*extent+.14,.15,.48,0,yaw);
+    driftLine(side*12.9,z+3.1-extent,2*extent-.2,2.6,.58,true);
     shade(x,z,3,w+1);
     for(const k of [-1,1]){
       const p=z+k*(w/2-.15);
@@ -1382,6 +1384,7 @@ function buildVillage(host) {
       // Leave a shallow, swept approach to each side yard.
       const alley=Math.min(Math.abs(z+8),side<0?Math.abs(z+26):10);
       h*=.18+.82*smoothAlley(alley);
+      if(side<0)h*=Math.max(0,Math.min(1,Math.abs(z+31.95)-1.86));
       // Let snow gather at the feet, keeping seats and jar shoulders exposed.
       for(const [bx,bz] of benches){
         const r=Math.hypot(x-bx,Math.max(0,Math.abs(z-bz)-.88));
@@ -2040,13 +2043,27 @@ function buildVillage(host) {
     groups.clear();
   }
   flushBatch(scene);
-  // Build the separate market only on its first visit.
-  const fair={stalls:[]};
+  // The west lane shares the village world. Rotate its local -Z axis to west.
+  const gateX=-5.94,gateZ=-31.95,offsetX=gateX-31.7;
+  const fair={
+    stalls:[],gateX,gateZ,
+    inside:(x,z)=>x<gateX&&Math.abs(z-gateZ)<5.1,
+    local:p=>({x:gateZ-p.z,z:p.x-offsetX,yaw:p.yaw-Math.PI/2}),
+    point:(x,z)=>({x:offsetX+z,z:gateZ-x}),
+    walkable:(x,z)=>x>offsetX+14.4&&x< -5.36&&
+      Math.abs(z-gateZ)<(x>gateX-.51?1.58:4.55)
+  };
   function enterFair(){
     const firstLamp=halos.length;
-    Object.assign(fair,springFair({T,scene,box,cyl,ball,put,plane,canvas,cap,woodMat,brick,lit,shade,lantern,lightPool,block}));
+    const barrier=(x,z,w,d)=>block(offsetX+z,gateZ-x,d,w);
+    Object.assign(fair,springFair({T,scene,box,cyl,ball,put,plane,canvas,cap,woodMat,brick,lit,shade,lantern,lightPool,block:barrier}));
     flushBatch(fair.crowd);
-    for(const lamp of halos.slice(firstLamp))fair.crowd.add(lamp);
+    for(const lamp of halos.slice(firstLamp)){
+      lamp.userData.fair=true;
+      fair.crowd.add(lamp);
+    }
+    fair.crowd.rotation.y=Math.PI/2;
+    fair.crowd.position.set(offsetX,0,gateZ);
   }
   // ---- NPC：守摊、扫雪、玩仙女棒的孩子、村口邻居 ----
   const people = [];
@@ -2095,6 +2112,7 @@ function buildVillage(host) {
   const treeBillboards = [];
   const treeTex = {};
   for (const [tx, tz, th, kind] of treeSpots) {
+    if(tx< -5&&tz< -25.1&&tz> -39)continue;
     const name = "tree-" + kind;
     if (!treeTex[name])
       treeTex[name] = new T.TextureLoader().load(window.REAL_ASSETS[name], () => {
@@ -2441,7 +2459,7 @@ function buildVillage(host) {
   }
   function can(x, z) {
     const zone =
-      (Math.abs(x)<4.85&&z>14.45&&z<31.2) ||
+      fair.walkable(x,z) ||
       (Math.abs(x) < 5.45 && z < 7 && z > -36.9) || // 村街
       (Math.abs(x) < 2.15 && z <= -36.9 && z > -41.2) || // 上坡
       (x > -6.3 && x <= river.west && z <= river.south && z > -52.2) || onIce(x,z); // 坡顶路+空地+冰面
@@ -3129,11 +3147,12 @@ function buildVillage(host) {
   let mealTime=false;
   function render(time, bounce, seconds) {
     worldTime = time;
-    if(pos.z>10&&!fair.crowd)enterFair();
-    if(fair.crowd)fair.crowd.visible=pos.z>10;
+    const byFair=pos.z< -14&&pos.z> -48&&pos.x<12;
+    if(byFair&&!fair.crowd)enterFair();
+    if(fair.crowd)fair.crowd.visible=byFair;
     debrisTick();
     if (!shouldRender(time, bounce)) return false;
-    if(fair.crowd?.visible)fair.step(time,pos);
+    if(fair.crowd?.visible)fair.step(time,fair.local(pos));
     let nightFactor = nightOverride; // 第九轮昼夜轮动由 game.js 驱动
     winterNight.value=nightFactor;
     dark = nightFactor > 0.5;
@@ -3155,7 +3174,8 @@ function buildVillage(host) {
     radiance.value.copy(flash.color).multiplyScalar(Math.min(1.6,flash.intensity*.42));
     for(const halo of halos){
       const {x,z}=halo.position;
-      halo.visible=(x-pos.x)**2+(z-pos.z)**2<(low?240:840);
+      const eye=halo.userData.fair?fair.local(pos):pos;
+      halo.visible=(x-eye.x)**2+(z-eye.z)**2<(low?240:840);
       if(halo.visible&&halo.userData.sway){
         const [x0,z0,length]=halo.userData.sway;
         halo.position.x=x0+length*(.084*Math.sin(time*1.36+x0*.38+z0*.24)+.025*Math.sin(time*3.7));
@@ -3189,8 +3209,8 @@ function buildVillage(host) {
     kick *= 0.72;
     // Keep the distant painted horizon beyond the whole skating area.
     for(const seg of panorama){
-      seg.position.x=Math.max(0,pos.x-10);
-      seg.position.z=pos.z>10?20:-16+Math.min(0,pos.z+47);
+      seg.position.x=pos.x< -8?pos.x+8:Math.max(0,pos.x-10);
+      seg.position.z=-16+Math.min(0,pos.z+47);
     }
     sky.position.copy(cam.position);
     const flight=hat.userData.flight||0;
