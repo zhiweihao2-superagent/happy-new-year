@@ -959,6 +959,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
     }
     if(!v.basket[key])return;
     if(j===2||j>=4)v.pantry[key]=(v.pantry[key]||0)+1;
+    if(j===0||j===1||j===3){item=10+key;itemAt=t;}
     v.basket[key]--;commit();close();
     toast([name+"又甜又脆！",name+"越嚼越香！",name+"贴好啦，过年喽！",
       name+"还冒着热气呢！","把"+name+"送到家里做年夜饭","把"+name+"送到家里做年夜饭"][j]);
@@ -1332,13 +1333,17 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
   }
   function gripPoint(){
     const age=Math.min(3,t-itemAt);
-    const x=innerWidth*.56,y=innerHeight*.68-Math.sin(age*1.03)*68;
+    const u=Math.min(innerWidth/390,innerHeight/720);
+    const x=innerWidth*.56,y=innerHeight*.68-(Math.sin(age*1.03)*68+(item===2?51:0))*u;
     return [x,y];
   }
   function drawGrip(gear){
-    if(pot||![0,2,3].includes(item))return;
+    if(pot||item<10&&![0,2,3].includes(item))return;
     const [x,y]=gripPoint(),u=Math.min(innerWidth/390,innerHeight/720);
-    gear.hand(x+15*u,y+(item===2?148:68)*u,false,u,0,item===2?7:1);
+    const dry=item>=20&&item<23;
+    const offset=item===2?193:item<10?68:dry?48:item===11?44:item===12?66:54;
+    gear.snack(item,x,y,u,v.bites,t);
+    gear.hand(x+(dry?20:15)*u,y+offset*u,false,u,0,item===2||item>=10&&!dry?7:1);
   }
   function paint(){
     const W=innerWidth,H=innerHeight;
@@ -1406,13 +1411,9 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
       }
     }
     if(item<0)return;
-    const [x,y]=gripPoint();
+    const [x,y]=gripPoint(),u=Math.min(W/390,H/720);
     if(item===0){
-      for(let j=-2;j<=2;j++){
-        line(x+j*6,y,x+j*6+7,y+51,6,j%2?"#ff9736":"#b83313");
-        for(let k=0;k<6;k++)oval(x+j*6+k,y+6+k*7,1,2,"#ffe594");
-      }
-      for(let j=0;j<6;j++)oval(x-20+j*13,y-22-(age*54+j*6)%62,7,11,"#fff6");
+      for(let j=0;j<6;j++)oval(x+(-20+j*9)*u,y-(85+(age*54+j*6)%53)*u,4*u,7*u,"#fff3");
     }
     if(item===1){
       const r=8+Math.min(1,age*.5)*88;
@@ -1420,14 +1421,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
       else for(let j=0;j<16;j++)oval(x+Math.cos(j*7)*age*47,y+Math.sin(j*7)*age*47,5,6,"#ff86ae");
     }
     if(item===2){
-      line(x,y,x,y+54,24,"#b2ffe6ca");line(x,y+51,x,y+154,54,"#cefff3dd");line(x,y+62,x,y+132,43,"#f69318");
-      line(x,y+74,x,y+112,51,"#b52812");line(x-18,y+60,x-18,y+125,3,"#fff7");
-      c.font="bold 14px serif";c.fillStyle="#fff5bd";c.textAlign="center";c.fillText("汽水",x,y+98);
-      for(let j=0;j<18;j++)oval(x+Math.sin(j*9)*16,y+60-(age*85+j*17)%139,3,3,"#fff");
-    }
-    if(item===3){
-      line(x,y+44,x,y-132,4,"#e2ad65");
-      for(let j=0;j<v.bites;j++){oval(x,y-j*27,14,15,"#c41d15");oval(x-4,y-j*27-5,6,4,"#fff2af");}
+      for(let j=0;j<18;j++)oval(x+Math.sin(j*9)*9*u,y+(37-(age*85+j*17)%97)*u,1.6*u,1.6*u,"#fff9");
     }
     if(item===4){
       c.save();c.translate(x+Math.sin(age*3)*51,H*.8-age*H*.27);c.scale(1-age*.16,1-age*.16);
@@ -1453,7 +1447,7 @@ function winterOuting({s,w,open,close,make,save,refresh,toast,fx,fmt,cmd,busy,ad
         toast("开市大吉！收到仙女棒一盒、糖葫芦一串");
       }
     },
-    inPot:()=>!!pot,potPitch,handle,tick,drawGrip,purchase,record,fire,trouble,hideHands:()=>riding||!!pot||canAt!==null||item>=0&&item<5||!!match||task>=0||duet===1&&t<showUntil,
+    inPot:()=>!!pot,potPitch,handle,tick,drawGrip,purchase,record,fire,trouble,hideHands:()=>riding||!!pot||canAt!==null||item>=0&&item<5||item>=10||!!match||task>=0||duet===1&&t<showUntil,
     dawn(){v.sculpt=0;if(w)w.newSnow();task=-1;v.steps=[0,0,0];v.upset={};v.scattered=false;v.morning=true;v.pending=null;v.greeting=null;},snow(){interact(0,true);},
     shot(index){
       v.lit++;

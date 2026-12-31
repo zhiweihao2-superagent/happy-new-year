@@ -9,7 +9,7 @@ const fairGoods=[
   ["腊肉香肠","自家灌的香肠，肥瘦正好！",[["腊肠",5],["腊肉",6]],"#7d2919","npc-b1"]
 ];
 // Local metres, facing west down the lane from the village gate.
-function springFair({T,scene,box,cyl,ball,put,plane,canvas,cap,woodMat,brick,lit,shade,lantern,lightPool,block}){
+function springFair({flushBatch,T,scene,box,cyl,ball,put,plane,canvas,cap,woodMat,brick,lit,shade,lantern,lightPool,block}){
   const vendors=[],stalls=[],crowd=new T.Group(),gold=0xffcb64,oak=0x9a6340;
   scene.add(crowd);
   function beam(x,y,z,w,h,d,roll=0){
@@ -99,6 +99,14 @@ function springFair({T,scene,box,cyl,ball,put,plane,canvas,cap,woodMat,brick,lit
   }
   const names=["冰糖葫芦","童年玩具","老周花炮","新春福袋"];
   const inks=["#99281a","#185958","#8a1e16","#814120"];
+  // Keep a separate pivot for each display, with fixed stalls and collision footprints.
+  function display(){
+    const b=stalls[stalls.length-1],rack=new T.Group();
+    rack.position.set(b.x,0,b.z);
+    flushBatch(rack);
+    for(const m of rack.children)m.position.set(-b.x,0,-b.z);
+    crowd.add(rack);b.rack=rack;
+  }
   for(let id=0;id<4;id++){
     const side=id%2?1:-1,z=(id<2?20.2:8.1)-(id%2)*.65,x=side*3.5,yaw=-side*Math.PI/2;
     const front=side*2.48;
@@ -137,6 +145,7 @@ function springFair({T,scene,box,cyl,ball,put,plane,canvas,cap,woodMat,brick,lit
     for(const dz of [-1.86,1.86,0])beam(side*2.46,.49,z+dz,.08,.81,.085);
     const npc=MODELS.villager(1.72,["npc-b0","npc-b2","npc-a1","npc-a0"][id]);
     npc.position.set(side*3.75,0,z);npc.rotation.y=yaw;crowd.add(npc);vendors.push(npc);
+    flushBatch(crowd);
     for(let j=0;j<11;j++){
       const v=z+(j-5)*.34,u=side*2.83;
       if(!id){
@@ -188,10 +197,12 @@ function springFair({T,scene,box,cyl,ball,put,plane,canvas,cap,woodMat,brick,lit
         box(u-side*.19,1.16,v,.02,.115,.115,gold,.785);
       }
     }
+    display();
   }
   // Small lots have open backs, unlike the four permanent canvas booths.
   const produce=new T.SphereGeometry(1,8,5),rim=new T.TorusGeometry(1,.048,5,20);
   const speck=(x,y,z,w,h,d,c,rx=0,ry=0,rz=0)=>put(produce,x,y,z,w,h,d,c,rx,ry,rz);
+  const {fruit,nuts,bun,root}=marketShapes(T);
   const steam=[];
   function basket(x,y,z,r,h){
     cyl(x,y+h*.48,z,r*.92,h,r*.92,0xb87537);
@@ -301,6 +312,7 @@ function springFair({T,scene,box,cyl,ball,put,plane,canvas,cap,woodMat,brick,lit
         if(k%3===0)box(side*2.59,.652,v,.015,.113,.113,gold,.785);
       }
     }
+    flushBatch(crowd);
     function tag(k,v,y){
       const [goods,price]=stock[k];
       const u=side*(low?2.42:2.49);
@@ -325,16 +337,17 @@ function springFair({T,scene,box,cyl,ball,put,plane,canvas,cap,woodMat,brick,lit
           const u=x+rho*Math.cos(a),w=v+rho*Math.sin(a);
           const size=(dry?.052:veg?.116:.09)*(1+.12*Math.sin(j*13+k));
           const y=deck+(dry?.242:.205)+.24*(1-t*t)+.025*Math.cos(j*21);
-          const color=palette[k]-(j%3)*0x050400;
+          const color=palette[k]-(j%5)*0x080601;
           if(veg){
-            speck(u,y,w,size*.77,size*1.66,size*.77,color,.31*Math.cos(a),a,.41);
+            put(k?root:produce,u,y,w,size*.77,size*1.66,size*.77,color,.31*Math.cos(a),a,.41);
             for(const d of [-1,1])speck(u+d*.042,y+.13,w,.043,.118,.059,d>0?0x74a83e:0x548137,.24,a,d*.51);
           }else if(dry){
-            speck(u,y,w,size*.77,size*.74,size*(k===2?1.01:1.22),color,.14,a,.3);
+            put(nuts[k],u,y,w,size*.81,size*(k===2?1:1.39),size*.77,color,1.33+.25*Math.sin(j),a,.3);
           }else{
-            speck(u,y,w,size,size*(k===2?1.11:.91),size,color);
-            if(j%2===0)speck(u+.021,y+size*.91,w,.044,.009,.02,0x477b2c,.23,a);
-            if(j%3===0)speck(u-side*size*.73,y+size*.5,w+.012,.011,.014,.012,0xffdf98);
+            put(fruit[k],u,y,w,size,size*(k===2?1.21:.94),size,color,0,a);
+            cyl(u,y+size*(k===2?1.27:.85),w,.006,.049,.006,0x59321b,.21);
+            if(j%2===0)speck(u+.021,y+size*(k===2?1.32:.87),w,.044,.009,.02,0x477b2c,.23,a);
+
           }
         }
         tag(k,v,low?.325:1.056);
@@ -361,6 +374,9 @@ function springFair({T,scene,box,cyl,ball,put,plane,canvas,cap,woodMat,brick,lit
           const y=.943+k*.124;
           cyl(x,y,v,.065,.95,.065,k%2?0xa61912:0xd2391c,0,0,Math.PI/2);
           cyl(x,y,v,.068,.058,.068,gold,0,0,Math.PI/2);
+          for(const d of [-1,1])cyl(x+d*.39,y,v,.066,.014,.066,brass,0,0,Math.PI/2);
+          cyl(x-side*.477,y,v,.047,.006,.047,0xf4bf78,0,0,Math.PI/2);
+          cyl(x-side*.482,y,v,.031,.006,.031,0x591918,0,0,Math.PI/2);
         }
       }
       for(const d of [-1,1])plaque("福",side*2.86,1.458,z+d*.94,.46,.48,yaw,"#c3190c");
@@ -373,8 +389,7 @@ function springFair({T,scene,box,cyl,ball,put,plane,canvas,cap,woodMat,brick,lit
         for(let k=0;k<10;k++){
           const a=k*2.4,r=.13*Math.sqrt(k);
           const u=x+r*Math.sin(a),w=v+r*Math.cos(a);
-          speck(u,top,w,.122,.106,.122,j===0?0xffd678:0xffedcc);
-          speck(u,top+.088,w,.046,.035,.046,0xf9ddb0);
+          put(j?bun:produce,u,top,w,.122,.112,.122,j?0xffedcc:0xffce68,0,a);
         }
         for(let k=0;k<4;k++){
           const puff=new T.Sprite(mist);
@@ -389,7 +404,8 @@ function springFair({T,scene,box,cyl,ball,put,plane,canvas,cap,woodMat,brick,lit
         cyl(side*3.72,2.47,v,.011,.27,.011,0xf1be6b);
         for(let j=0;j<4;j++){
           const y=2.25-j*.288;
-          speck(side*3.72,y,v,.076,.148,.076,0x9b2e16,.13*Math.sin(k+j));
+          put(nuts[0],side*3.72,y,v,.076,.148,.076,j%2?0x9b2e16:0x7e2014,.13*Math.sin(k+j));
+          for(let l=0;l<5;l++)speck(side*3.654,y+.084*Math.sin(l*9+j),v+.026*Math.cos(l*5+k),.009,.014,.008,0xe59964);
           cyl(side*3.72,y-.14,v,.026,.05,.026,0xe3a454);
         }
       }
@@ -397,10 +413,13 @@ function springFair({T,scene,box,cyl,ball,put,plane,canvas,cap,woodMat,brick,lit
         const v=z+j*.236;
         for(let k=0;k<2;k++){
           box(x,.948+k*.134,v,.83,.126,.184,0x9a321e);
-          box(x,.954+k*.134,v,.84,.041,.185,0xf4c99c);
+          box(x,.954+k*.134,v,.84,.035,.185,0xf4c99c);
+          box(x,.901+k*.134,v,.834,.017,.185,0xd38854);
+          box(x,1.007+k*.134,v,.834,.011,.185,0x612411);
         }
       }
     }
+    display();
   }
   const mist=new T.SpriteMaterial({transparent:true,depthWrite:false,opacity:.32,
     map:canvas(64,c=>{
@@ -446,32 +465,38 @@ function springFair({T,scene,box,cyl,ball,put,plane,canvas,cap,woodMat,brick,lit
         Math.max(0,Math.abs(p.z-b.z)-1.84),Math.max(0,y-1.38));
       if(d<best){best=d;nearest=b;}
     }
-    if(!nearest||best>.36+force*.79||nearest.mess)return;
-    const b=nearest;
+    if(!nearest||best>.68+force*.97)return;
+    const b=nearest,repeat=!!b.mess;
+    if(repeat&&time-b.mess.at<.32)return;
     const low=b.id===5||b.id===8,paper=[1,2,3,6].includes(b.id);
     if(!b.drops){
-      b.drops=Array.from({length:9},(_,j)=>{
-        const m=new T.Mesh(paper?packet:produce,spillMats[b.id]);
+      b.drops=Array.from({length:14},(_,j)=>{
+        const g=b.id===4?fruit[0]:b.id===5?nuts[2]:b.id===7?bun:b.id===8?root:paper?packet:produce;
+        const m=new T.Mesh(g,spillMats[b.id]);
         const size=b.id===5?.046:.083;
         m.scale.set(paper?.127:size,paper?.025:size,paper?.176:size*1.12);
         crowd.add(m);return m;
       });
     }
-    b.mess={at:time,z:Math.max(b.z-1.4,Math.min(b.z+1.4,p.z)),low};
-    return b;
+    b.mess={at:time,force:Math.min(1.45,force+.22),z:Math.max(b.z-1.4,Math.min(b.z+1.4,p.z)),low};
+    if(!repeat)return b;
   }
   function tidy(b){
     if(!b?.mess)return;
-    b.drops.forEach(m=>m.visible=false);b.mess=null;
+    b.drops.forEach(m=>m.visible=false);b.mess=null;b.rack.rotation.set(0,0,0);b.rack.position.y=0;
   }
   function spillFrame(time){
     for(const b of stalls){
       if(!b.mess)continue;
       const age=time-b.mess.at;
       if(age>=24){tidy(b);continue;}
+      const shock=b.mess.force*Math.exp(-age*4),side=Math.sign(b.x);
+      const tilt=(b.mess.low?.045:.155)*Math.min(1,age*5);
+      b.rack.rotation.z=side*(tilt+shock*.29*Math.sin(age*17));
+      b.rack.position.y=shock*.41*Math.abs(Math.sin(age*10));
       b.drops.forEach((m,j)=>{
         const t=Math.min(1,age/(.72+.047*j)),f=t*(2-t);
-        const lift=(b.mess.low?.31:1.04)*(1-t)+t*(1-t)*(2.1+j*.26);
+        const lift=(b.mess.low?.31:1.04)*(1-t)+t*(1-t)*(3+j*.22)*b.mess.force+Math.abs(Math.sin(Math.PI*3*Math.max(0,age-.72-.047*j)))*.27*Math.exp(-6*Math.max(0,age-.72-.047*j));
         m.visible=true;
         m.position.set(b.x-Math.sign(b.x)*f*(.43+(j*7%11)*.133),m.scale.y+lift,b.mess.z+Math.sin(j*15)*f*1.2);
         m.rotation.set((1-t)*j,j+t*3,Math.sin(t*Math.PI)*3);
@@ -502,4 +527,35 @@ function springFair({T,scene,box,cyl,ball,put,plane,canvas,cap,woodMat,brick,lit
     });
   }
   return {crowd,stalls,step,bang,tidy,padZ};
+}
+
+function marketShapes(T,detail=1){
+  // Sculpt local profiles once and bake them into each display batch.
+  function shape(n,m,profile){
+    const g=new T.SphereGeometry(1,n*detail,m*detail),p=g.attributes.position;
+    const shade=g.userData.bakedShade=new Float32Array(p.count);
+    for(let i=0;i<p.count;i++){
+      const x=p.getX(i),y=p.getY(i),z=p.getZ(i),a=Math.atan2(z,x);
+      const [r,h]=profile(y,a,x,z);
+      shade[i]=(.75+.25*y)*(.94+.06*Math.cos(7*a+11*y))*Math.min(1,.6+.48*r);
+      p.setXYZ(i,r*x,h,r*z);
+    }
+    g.computeVertexNormals();return g;
+  }
+  const fruit=[
+    shape(15,10,(y,a)=>[1+.13*y+.035*Math.cos(5*a),y-.28*y**9]),
+    shape(12,8,(y,a)=>[1+.019*Math.cos(10*a),y-.12*y**7]),
+    shape(12,9,(y,a)=>[.89-.38*y+.08*Math.cos(5*y),y])
+  ];
+  const nuts=[
+    shape(9,6,(y,a)=>[1+.06*Math.cos(7*a),y]),
+    shape(9,8,y=>[.69+.41*Math.sin(y*3)**2,y]),
+    shape(12,6,(y,a)=>[1+.073*Math.cos(6*a+2*y)+.07*Math.cos(2*a),y])
+  ];
+  const bun=shape(36,13,(y,a)=>{
+    const fold=Math.max(0,y)*Math.cos(12*a+2*y);
+    return [1+.126*fold-.14*y,y-.19*y**15+.047*fold*(1-y*y)];
+  });
+  const root=shape(10,8,y=>[.87+.49*y,y]);
+  return {fruit,nuts,bun,root};
 }

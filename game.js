@@ -1325,6 +1325,19 @@
     const f = forwardVec();
     const range = 2 + power * 8;
     const land=landing(eye.x+f[0]*range,eye.z+f[1]*range);
+    // Stop an aimed throw at the first counter instead of landing behind the vendor.
+    const fair=world.fair;
+    if(fair.crowd?.visible&&fair.inside(eye.x,eye.z)){
+      const hit=world.shotHit(.5,.5);
+      if(hit.kind==="stall"){
+        const point=world.rayPoint(.5,.5,hit.distance);
+        const d=Math.hypot(point[0]-eye.x,point[2]-eye.z);
+        if(d<=range){
+          land.x=point[0];land.z=point[2];
+          land.y=[5,8].includes(hit.index)?.38:1.04;
+        }
+      }
+    }
     const from = [eye.x + f[0] * 0.35, eye.y - 0.22, eye.z + f[1] * 0.35];
     const dist = Math.hypot(land.x - from[0], land.z - from[2]);
     const T = 0.8 + power * 0.5;

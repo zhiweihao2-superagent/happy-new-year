@@ -122,6 +122,73 @@ function winterGear(canvas) {
       specular:foil?0xffd37c:0x34221a,bumpMap:relief,bumpScale:foil?.12:.42});
     finishes.set(m,f);return f;
   }
+  let fresh;
+  function snack(id){
+    const g=group(scene),o=group(g,0,0,-13);
+    const ball=(c,x,y,z,r,h=r,d=r,a=0)=>piece(o,sphere,c,x,y,z,r,h,d,a);
+    const ring=(y,r,h,c)=>piece(o,tube,c,0,y,0,r,h,r);
+    if(id===3){
+      rod(o,0,-78,0,121,2.1,0xeac282);
+      for(let j=0;j<5;j++){
+        const berry=group(o,Math.sin(j*4),j*27);
+        const red=piece(berry,sphere,j%2?0xd91c0c:0xb50906,0,0,0,14,14.6,14);
+        red.material.shininess=64;red.material.specular.setHex(0xffce90);
+        piece(berry,sphere,0x631607,0,13,0,4,2,4);
+        for(let k=0;k<8;k++){
+          const x=10*Math.sin(k*41+j),y=9*Math.cos(k*13+j);
+          piece(berry,sphere,0xffda89,x,y,Math.sqrt(196-x*x-y*y),.7,1.6,.6,k);
+        }
+      }
+    }else if(id===2){
+      o.scale.set(1.23,1.32,1.23);
+      const profile=[[0,-169],[22,-169],[26,-163],[26,-145],[24,-133],[25,-81],[24,-68],[13,-48],[10,-22],[10,-6],[12,-5],[12,0],[8,0],[8,-5]];
+      const glass=piece(o,new T.LatheGeometry(profile.map(p=>new T.Vector2(...p)),40),0x96dbb5,0,0,0,1,1,1);
+      glass.material.transparent=true;glass.material.opacity=.32;glass.material.shininess=80;
+      glass.material.specular.setHex(0xffffff);glass.material.depthWrite=false;
+      piece(o,new T.CylinderGeometry(10,23,24,32),0xf58a09,0,-57,0,1,1,1);
+      ring(-116,23,95,0xea7107);
+      ring(-104,25.6,43,0xb9140b);
+      for(const y of [-125,-83])ring(y,26,3,gold);
+      for(const y of [-156,-148,-76,-7])ring(y,y===-7?11:25.7,2,0x91b99b);
+      const label=document.createElement("canvas");label.width=256;label.height=160;
+      const c=label.getContext("2d");c.fillStyle="#ffe9a4";c.font="bold 98px serif";c.textAlign="center";c.fillText("汽水",128,119);
+      const face=new T.Mesh(new T.CylinderGeometry(26,26,33,24,1,true,-.98,1.96),
+        new T.MeshBasicMaterial({map:new T.CanvasTexture(label),transparent:true}));
+      face.position.y=-104;o.add(face);
+    }else if(id===0){
+      o.scale.set(.86,1.2,.86);
+      for(let i=-2;i<=2;i++){
+        const stick=group(o,i*7,10,i%2*2);stick.rotation.z=i*.06;
+        piece(stick,tube,i%2?0xd64708:0xff7c16,0,0,0,4,136+i*5,4);
+        for(let k=0;k<18;k++)piece(stick,sphere,k%2?0xffc36e:0x9f1a08,2*Math.sin(k*18+i),k*6-41,3.6,1,1.7,.7,k);
+      }
+    }else{
+      fresh??=marketShapes(T,3);
+      const key=id-10,k=key%10,fruit=key<3,dry=key>=10&&key<13;
+      const color=fruit?[0xd92212,0xff8710,0xe9c745][k]:dry?[0x981c13,0xe3ab69,0x99562b][k]:k?0xffcd66:0xffe5c0;
+      const geo=fruit?fresh.fruit[k]:dry?fresh.nuts[k]:k?sphere:fresh.bun;
+      // At u=1 the mitten spans about 110 CSS pixels (roughly 10 cm).
+      const r=fruit?[42,29,40][k]:dry?[12,9,18][k]:44;
+      const h=fruit?[43,26,53][k]:dry?[18,21,18][k]:34;
+      const body=piece(o,geo,color,0,0,0,r,h,r);
+      body.material.shininess=fruit?38:7;
+      body.material.specular.setHex(fruit?0x905437:0x14100b);
+      if(geo!==sphere){
+        const colors=[];
+        for(const a of geo.userData.bakedShade)colors.push(a,a,a);
+        geo.setAttribute("color",new T.Float32BufferAttribute(colors,3));body.material.vertexColors=true;
+      }
+      if(fruit){
+        const top=h*[.72,.88,1][k];
+        rod(o,0,top-4,-5,top+15,2.3,0x593017);
+        ball(0x548323,10,top+9,2,17,5,7,.35);
+        rod(o,-3,top+5,22,top+14,.65,0xb2c557,8);
+      }
+      o.rotation.x=dry?.12:.35;
+      if(dry)o.rotation.z=.44;
+    }
+    return g;
+  }
   function prop(i) {
     const g=group(scene);
     if(i===0){
@@ -250,6 +317,13 @@ function winterGear(canvas) {
       nightK = Math.max(0, Math.min(1, k));
       sun.intensity = .95-.35*nightK+lum;
       sun.color.setHex(nightK > 0.5 ? 0xffc9a0 : 0xffe3c2);
+    },
+    snack(id,x,y,u,bites,time){
+      const key=100+id,g=props[key]??=snack(id);
+      g.visible=true;g.position.set(x,-y,0);g.scale.setScalar(u);
+      g.rotation.z=.055+.036*Math.sin(time*2);
+      g.rotation.y=.13*Math.sin(time*1.5);
+      if(id===3)g.children[0].children.forEach((m,j)=>m.visible=j<=bites);
     },
     item(i, x, y, u, spin) {
       const o = props[i] || (props[i] = prop(i));
