@@ -340,6 +340,11 @@ function winterGear(canvas) {
     }
     return g;
   }
+  // Separate mittens so the left hand carries no match during recovery.
+  const braces=[-1,1].map(side=>{
+    const glove=right.root.clone();
+    glove.visible=false;scene.add(glove);return {glove,side};
+  });
   let nightK = 0.25,lum=0,burn=0,density=1.5;
   const bounceTint=new T.Color();
   let w,
@@ -360,10 +365,24 @@ function winterGear(canvas) {
         eye.bottom = -h;
         eye.updateProjectionMatrix();
       }
+      for(const {glove} of braces)glove.visible=false;
       right.root.visible = left.root.visible = false;
       this.tip=this.muzzle=null;
       fire.intensity = 0;
       props.forEach((o) => (o.visible = false));
+    },
+    brace({age,push,side:fallSide}){
+      const u=Math.min(w/390,h/720);
+      for(const {glove,side} of braces){
+        const t=age-(side===fallSide?0:.12);
+        const lift=Math.min(1,Math.max(0,(t-.21)/.34));
+        const release=Math.min(1,Math.max(0,(t-1.78)/.62));
+        const plant=lift*(1-release);
+        glove.visible=plant>0;
+        glove.position.set(w*.5+side*(w*.275+55*u*(1-plant)), -h+(h*.32-32*u*push)*plant-54*u*(1-plant),0);
+        glove.scale.set(side*u*1.03,u*1.03,u*1.03);
+        glove.rotation.set(-.77*plant,side*.46,side*(.5+.21*push));
+      }
     },
     hand(x, y, l, u, open, id) {
       const { root } = l ? left : right;
@@ -436,7 +455,7 @@ function winterGear(canvas) {
     },
     draw() {
       const visible =
-        right.root.visible || left.root.visible || props.some((o) => o.visible);
+        braces.some(b=>b.glove.visible) || right.root.visible || left.root.visible || props.some((o) => o.visible);
       if (visible || was) renderer.render(scene, eye);
       was = visible;
     },

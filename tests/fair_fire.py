@@ -84,9 +84,10 @@ with sync_playwright() as p:
         const q=f.point(stall.x,stall.z);
         fx.blast([q.x,2.3,q.z],.45,0);
         if(!stall.mess||stall.mess.destroyed||s.money!==20)throw Error("recoverable "+stall.id);
-        const at=stall.drops[0].userData.slot,r=f.point(at.x,at.z);
+        const at=stall.drops[0].userData.slot,r=f.point(at.x,at.z),prior=s.fine;
         fx.blast([r.x,at.y,r.z],.1,0);
         const bill=s.outing.lastDamage;
+        if(s.fine-prior!==bill.paid||!lossNote.textContent.includes(stall.name))throw Error("receipt "+stall.id);
         if(!stall.mess.destroyed||bill.name!==stall.name||s.money!==20-bill.total)throw Error("price "+stall.id);
         fx.blast([r.x,at.y,r.z],.1,0);
         if(s.money!==20-bill.total)throw Error("double bill "+stall.id);
@@ -104,5 +105,8 @@ with sync_playwright() as p:
     assert ev("!s.outing.marketDebt&&!document.querySelector('[data-cmd=\"ny:repay\"]')")
     a.wait_for_function('()=>!veil.hidden&&veil.innerText.includes("459元")')
     assert ev('veil.innerText.includes("439元")&&!veil.innerText.includes("还款")')
+    ev("""()=>{w.swat(200,-1);
+      if(w.fall(200.8).depth<.99||w.fall(202.5).depth>.63||w.fall(203.9))throw Error("fall timing");
+      w.swat(-10,1)}""")
     assert not errors,errors
     print("PASS ten owners, recoverable goods, itemized damage, 33 launches, full family settlement, daily gifts")

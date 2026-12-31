@@ -3150,6 +3150,19 @@ function buildVillage(host) {
     return true;
   }
   let mealTime=false,swatTime=-10,swatSide=1;
+  function fall(time){
+    const age=time-swatTime;
+    if(age<0||age>=3.85)return null;
+    const ease=(start,span)=>{
+      const x=Math.min(1,Math.max(0,(age-start)/span));
+      return x*x*(3-2*x);
+    };
+    // Drop onto the snow, brace, push to one knee, then straighten up.
+    const drop=ease(.08,.52),push=ease(1.27,.99),stand=ease(2.37,1.48);
+    const depth=drop-.39*push-.61*stand;
+    const impact=age<.6?0:Math.sin((age-.6)*20)*Math.exp(-10*(age-.6));
+    return {age,depth,drop,push,stand,impact,side:swatSide};
+  }
   function render(time, bounce, seconds) {
     worldTime = time;
     const byFair=pos.z< -14&&pos.z> -48&&pos.x<12;
@@ -3220,6 +3233,19 @@ function buildVillage(host) {
       cam.position.y-=.052*pulse;
       cam.position.x+=Math.sin(pos.yaw)*.094*pulse;
       cam.position.z+=Math.cos(pos.yaw)*.094*pulse;
+    }
+    const down=fall(time);
+    if(down){
+      const {depth,drop,push,stand,impact,side}=down;
+      cam.position.y-=1.26*depth-(steady?0:.092*impact);
+      const back=.19*depth;
+      cam.position.x+=Math.sin(pos.yaw)*back;
+      cam.position.z+=Math.cos(pos.yaw)*back;
+      cam.rotation.x+=((steady?-.38:-.65)-pos.pitch)*depth;
+      if(!steady){
+        cam.rotation.z+=side*(.65*drop-.52*push-.13*stand-.09*impact);
+        cam.rotation.y+=side*.12*depth;
+      }
     }
     kick *= 0.72;
     // Keep the distant painted horizon beyond the whole skating area.
@@ -3487,6 +3513,7 @@ function buildVillage(host) {
       flash.distance=at&&at[1]>4?26:13;flash.intensity=power;
       prev = null;
     },
+    fall,
     swat(time,side){
       swatTime=time;swatSide=side;prev=null;
       return !steady;

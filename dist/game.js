@@ -288,6 +288,26 @@
       hosts[h].bg,
     );
   }
+  let fallen=false,landed=false;
+  function recovery(){
+    const down=world?.fall(now);
+    if(down&&!fallen){
+      endCharge(true);pressPending=null;resetMove();world.brake();
+      landed=false;
+    }
+    if(down&&!landed&&down.age>=.6){
+      landed=true;fx.play("snow",.36,.29);fx.play("thump",.24,.25,105,35);
+    }
+    if(fallen!==!!down){
+      fallen=!!down;
+      $("game").classList.toggle("fallen",fallen);
+    }
+  }
+  for(const type of ["pointerdown","click","keydown"])window.addEventListener(type,e=>{
+    if(fallen&&$("veil").hidden&&e.target!==$("pause")){
+      e.stopImmediatePropagation();e.preventDefault();
+    }
+  },true);
   function resetMove() {
     buttons = {};
     gunTouch=gunButton=null;
@@ -1057,6 +1077,7 @@
       earningLink()+note("今日收入　＋" + fmt(s.earned)) +
         note("今日花销　−" + fmt(s.spent)) +
         note("闯祸扣款　−" + fmt(s.fine)) +
+        (s.outing?.lastDamage?make("ny:receipt","查看最近一笔摊位赔偿","mini"):"")+
         note("燃放 " + s.fired + " 次　·　还剩 " + fmt(s.money)) +
         make("tomorrow", "吃饺子，过一天", "red") +
         make("visit", "继续拜年", "mini") +
@@ -2757,6 +2778,7 @@
       if(quiet!==!!fade){quiet=!!fade;$("game").classList.toggle("quietView",quiet);}
       advanceClock(dt);
       outing.tick(now,dt);
+      recovery();
       if(midnightWish&&s.clockT%600>=420&&!blocked&&!motion&&!charge&&$("veil").hidden){
         const points=midnightWish;midnightWish=null;
         if(quantity(11)&&!locked(11)){gun=false;placed="";floorItem=null;burn(11,points);}
@@ -2772,7 +2794,8 @@
           low = true;
         }
       }
-      if (outing.inPot()){
+      if(fallen)world.brake();
+      else if (outing.inPot()){
         const p=world.pos;
         p.z=Math.min(5.79,p.z+dt*.34);p.pitch+=(outing.potPitch()-p.pitch)*(1-Math.exp(-dt*10));
       }else if (!blocked || burning || (motion && !motion.fixed && handThrow(motion.i))) {
@@ -2828,6 +2851,13 @@
       if(gear&&!warning)outing.drawGrip(gear);
     }
     else drawHands();
+    if(fallen&&$("veil").hidden){
+      pen.clearRect(0,0,hands.width,hands.height);
+      if(gear){
+        gear.reset(innerWidth,innerHeight);
+        gear.brace(world.fall(now));
+      }
+    }
     if (gear) gear.draw();
     bounce = Math.max(0, bounce - dt);
     if(gun&&gunTouch&&performance.now()-gunTouch.at>=180){
