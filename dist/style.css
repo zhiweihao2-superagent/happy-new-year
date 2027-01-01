@@ -1048,3 +1048,9 @@ nav button{min-height:44px}
 #potSight.on{color:#62ffad}
 #potSight.impact{color:#ffdb66;transform:translate(-50%,-50%) scale(1.24)}
 #game.potActive #hud{visibility:hidden!important}
+#potChoices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#game #sheet #potChoices button{position:relative;padding:5px 0;font-size:14px}
+#game #sheet #potChoices button[aria-pressed=true]:before{position:absolute;right:5px;top:3px;color:#ffe497}
+#potChoices .item{height:42px;width:42px}
+#potChoices small{font-size:12px;margin:1px 0}
+#game #sheet #potEstimate{font-size:13px;line-height:1.6}

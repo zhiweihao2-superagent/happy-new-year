@@ -62,12 +62,19 @@ function dent(n){
 
  return dent;
 }
-const potPowers=[{name:"金龙炮",power:12},{name:"春雷炮",power:20},{name:"福星炮",power:28}];
-function potPower(combo){return combo.reduce((sum,i)=>sum+potPowers[i].power,0)}
-function potRun(combo){
- const power=potPower(combo);
- return {id:3,name:"组合炮",challenge:true,height:0,time:0,turns:0,
-  speed:Math.sqrt(6*power),spin:3+power*.032,drift:.3,damage:.16+power*.005,
+// IDs match game.js and MODELS.buildItem. Powers are arcade points.
+const potPowers=[
+ {id:0,power:6,tag:"轻弹"},{id:2,power:10,tag:"旋转"},{id:3,power:12,tag:"左右摆"},
+ {id:5,power:20,tag:"二段跳"},{id:6,power:24,tag:"连击"}
+];
+function potPower(combo){return potPowers.reduce((sum,p)=>sum+(combo.includes(p.id)?p.power:0),0)}
+function potRun(combo,ammo){
+ const power=potPower(combo),double=combo.includes(5),chain=combo.includes(6);
+ const pulses=double?[[.62,4]]:[];
+ if(chain)for(let i=0;i<5;i++)pulses.push([.21+i*.16,.8]);
+ pulses.sort((a,b)=>a[0]-b[0]);
+ return {id:combo[0],boosts:0,relay:ammo>0,name:"组合炮",challenge:true,height:0,time:0,turns:0,
+  speed:Math.sqrt(6*power),spin:3+power*.032+(combo.includes(2)?4:0),drift:combo.includes(3)?1.1:.24,damage:.16+power*.005,
   hitAt:-1,hop:0,
   bounce(){
     this.hits++;this.hitAt=this.time;
@@ -75,17 +82,20 @@ function potRun(combo){
     this.speed=Math.min(20,Math.max(3.5,this.speed+1.45));
     this.spin+=.17;
   },
-  x:0,y:0,peak:0,angle:0,ammo:50,hits:0,next:0,steps:0,
+  x:0,y:0,peak:0,angle:0,ammo,hits:0,next:0,steps:0,
   step(elapsed){
    const dt=1/120;
    while(!this.landed&&this.steps+1<=elapsed*120){
     this.time=++this.steps*dt;
+    while(pulses.length&&this.time>=pulses[0][0]){
+      this.speed+=pulses.shift()[1];this.boosts++;
+    }
     this.y+=this.speed*dt-5*dt*dt;this.speed-=10*dt;
     this.peak=Math.max(this.peak,this.y);
     this.angle+=this.spin*dt;
     const age=this.time-this.hitAt;
     this.hop=age<.24?Math.sin(Math.PI*age/.24)*.62:0;
-    this.x=Math.min(1,Math.max(0,this.y)/4)*(.72*Math.sin(this.time*2.4+this.drift)+this.drift*.24);
+    this.x=Math.min(1,Math.max(0,this.y)/4)*this.drift*Math.sin(this.time*2.4);
     if(this.y<=0){this.y=0;this.landed=true;this.damage=Math.min(.98,this.damage+.24+this.hits*.009)}
    }
   }
