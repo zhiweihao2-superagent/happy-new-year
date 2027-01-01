@@ -13,13 +13,17 @@ with sync_playwright() as p:
           async getWindowInfo(){return {windowHeight:800,safeArea:{top:24,bottom:781},menuButtons:{capsule:{width:80,height:34,bottom:68}}}},
           async getStorage(){calls.push("read");return {errMsg:"getStorage:ok",data:""}},
           async setStorage({data}){calls.push("save");window.stored=JSON.parse(data);return {errMsg:"setStorage:ok"}},
-          async interactionOpenApi(opts){calls.push(opts.payload.action);return {routed:true}},
+          async interactionOpenApi(opts){window.draftSent=opts.payload.content;calls.push(opts.payload.action);return {routed:true}},
           async share(opts){calls.push(opts.type);return {errMsg:"share:ok"}},
           async rewardAuthor(){throw Error("Unexpected payment")}
         }}"""%version)
         page.goto(url)
         ev=page.evaluate
         page.wait_for_function("()=>!!window.__ny",timeout=15000)
+        page.wait_for_selector("#foldLetter")
+        if version==9550004: page.screenshot(path="/tmp/welcome94.png")
+        page.tap("#foldLetter")
+        assert "新春寄语" in page.inner_text("#welcomeLetter")
         if version!=9550004:
             assert ev('!NewYearHost.supports("comment")&&!NewYearHost.supports("share")')
             if not version:assert ev('!calls.length')
@@ -35,9 +39,11 @@ with sync_playwright() as p:
         assert not page.locator('[data-cmd="community:reward"]').count()
         page.screenshot(path="/tmp/club92.png")
         page.tap('[data-cmd="community:share"]')
+        page.tap('[data-cmd="draft"]')
         page.tap('[data-cmd="community:comment"]')
         page.wait_for_function('()=>calls.includes("post_comment")')
         assert ev('calls.includes("card")&&calls[calls.indexOf("post_comment")-1]==="save"')
+        assert ev('draftSent.includes("我在太平村")')
         assert ev('!stored.commentUnlocked.some(Boolean)&&!stored.followUnlocked')
         ev('()=>{xhs.miniTool.setStorage=async()=>{throw Error("quota")}}')
         page.tap('[data-cmd="community:comment"]')

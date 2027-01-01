@@ -1017,3 +1017,11 @@ nav button{min-height:44px}
 #hud header #where{overflow:hidden;text-overflow:ellipsis;min-width:0}
 #hud header #money{flex:none}
 @media(max-width:410px){#hud header button{font-size:12px;padding:0 5px}#hud header svg{display:none}#hud header #earn,#hud header #dailyVisit{padding:0 7px}}
+#welcomeLetter{position:relative;margin:0 auto 14px;padding:12px;width:min(85%,340px);box-sizing:border-box;border:1px solid #edc487;border-radius:16px;background:linear-gradient(120deg,#862416f5,#511719f5);box-shadow:0 5px 24px #2d090953,inset 0 0 0 4px #ffcf7412;color:#ffecc7;line-height:1.6;font-size:14px}
+#welcomeLetter b{color:#ffdc8e;letter-spacing:3px}
+#welcomeLetter strong{color:#ffdf83;font-size:17px}
+#foldLetter{padding:4px 10px;color:#ffebbb;background:transparent;border:0;box-shadow:none}
+#foldLetter:not(:only-child){position:absolute;right:0;top:0;font-size:23px}
+#game #sheet .greetings{display:flex;gap:6px;margin:10px 0}
+#game #sheet .greetings button{flex:auto;margin:0;padding:10px 4px;width:auto;min-width:0;font-size:14px;color:#8e2418;background:#ffe6b7;border:1px solid #daab6f;border-radius:13px;font-weight:bold}
+@media(max-height:680px){#welcomeLetter div{display:none}#welcomeLetter strong{display:block;font-size:14px}#welcomeLetter{padding:6px}}
