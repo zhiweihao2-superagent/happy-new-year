@@ -39,3 +39,4 @@ for name in ('dist/three.min.js', 'dist/liu.js', 'dist/liu-body.js', 'dist/neigh
     viewer = viewer.replace(f'<script src="{name}"></script>', f'<script>{source}</script>')
 (site/'villagers.html').write_text(viewer)
 shutil.copyfile(base/'scripts/fireworks.html',site/'fireworks.html')
+shutil.copyfile(base/'scripts/phone.html',site/'phone.html')

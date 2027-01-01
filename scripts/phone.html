@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>太平村 · 小红书手机模拟试玩</title>
+<style>
+body{margin:0;background:radial-gradient(ellipse at center,#49222b,#170f17 75%);color:#ffeac9;font:14px system-ui;overflow:hidden}
+nav{display:flex;gap:10px;align-items:center;justify-content:center;height:54px;padding-top:env(safe-area-inset-top)}
+button,select{font:inherit;color:inherit;background:#39232b;border:1px solid #805449;border-radius:16px;padding:6px 10px}
+button[aria-pressed=true]{background:#923924}
+main{position:absolute;left:50%;border:8px solid #100f12;box-shadow:0 0 0 2px #8e8180,0 14px 48px #0009;border-radius:48px;overflow:hidden;transform-origin:center;background:black}
+iframe{display:block;border:none;width:100%;height:100%}
+aside{position:absolute;inset:0;pointer-events:none;color:white;text-shadow:0 1px 3px #000;font:bold 15px Arial}
+header{display:flex;justify-content:space-between;padding:14px 30px}
+header:after{content:"";position:absolute;left:50%;transform:translateX(-50%);width:110px;height:29px;top:8px;border-radius:20px;background:#050505}
+.android header:after{width:16px;height:16px;top:12px}
+section{position:absolute;top:calc(var(--t) - 36px);right:12px;border:1px solid #fff6;background:#17131990;width:90px;height:34px;border-radius:20px;display:flex;align-items:center;justify-content:space-evenly;font-size:21px}
+section span{width:1px;height:18px;background:#fff6}
+footer{position:absolute;bottom:9px;left:33%;width:34%;height:5px;border-radius:4px;background:white;box-shadow:0 0 4px #0007}
+.show:before,.show:after{content:"";position:absolute;left:0;right:0;background:#ffac432b}
+.show:before{top:0;height:var(--t);border-bottom:1px dashed #ffba70}
+.show:after{bottom:0;height:var(--b);border-top:1px dashed #ffba70}
+</style>
+<nav>小红书模拟<select aria-label="屏幕尺寸"><option>390 × 844</option><option>360 × 800</option><option>430 × 932</option></select><button aria-pressed="false">安全区</button></nav>
+<main>
+<iframe title="重返童年过大年" src="./index.html?v=92"></iframe>
+<aside><header>9:41 <small>▂▄▆ 5G ▰</small></header><section>•••<span></span>×</section><footer></footer></aside>
+</main>
+<script>
+const q=s=>document.querySelector(s),phone=q('main'),frame=q('iframe'),overlay=q('aside');
+function fit(){
+ const i=q('select').selectedIndex,[w,h,t,b]=[[390,844,88,34],[360,800,78,24],[430,932,96,34]][i];
+ const y=q('nav').offsetHeight,space=innerHeight-y-12;
+ Object.assign(phone.style,{width:w+'px',height:h+'px',top:(y+space/2)+'px',
+ transform:'translate(-50%,-50%) scale('+Math.min((innerWidth-12)/(w+16),(space-8)/(h+16))+')'});
+ overlay.classList.toggle('android',i===1);
+ const game=frame.contentDocument.getElementById('game');
+ for(const [key,value] of [['t',t],['b',b]]){
+   phone.style.setProperty('--'+key,value+'px');
+   if(game)game.style.setProperty('--safe'+key.toUpperCase(),value+'px');
+ }
+}
+q('button').onclick=e=>e.currentTarget.setAttribute('aria-pressed',overlay.classList.toggle('show'));
+q('select').onchange=frame.onload=window.onresize=fit;
+fit();
+</script>
+</html>
