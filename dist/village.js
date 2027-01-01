@@ -721,7 +721,7 @@ function winterOuting({s,w,fireNames,firePrices,open,close,make,save,refresh,toa
       const dest=["雪人脚下","爷爷奶奶家门口","红领巾小鸡"][task];
       tell(title+"　"+progress+"/"+total+"\n"+(r.far?
         r.text+"　"+dest+" · 点此带路 ›":
-        "点「"+next+"」"+(progress===total-1?"，再拜年领 "+prizes[task]+" 元":task===0?"，从左往右扫":"，按标记贴到门框上")),
+        "点「"+next+"」"+(progress===total-1?"，再领取任务报酬 "+prizes[task]+" 元":task===0?"，从左往右扫":"，按标记贴到门框上")),
         r.far?"route":"touch");
       guide.dataset.track="yes";
       guide.style.setProperty("--done",progress/total*100+"%");
@@ -804,7 +804,7 @@ function winterOuting({s,w,fireNames,firePrices,open,close,make,save,refresh,toa
     }
     if(id<0){
       const left=remaining();
-      if(left&&item<0)return tell("赚钱任务　今天还可赚 "+left+" 元 ›","jobs");
+      if(left&&item<0)return tell("任务报酬还剩 "+left+" 元 ›","jobs");
       return;
     }
     const [label,x,z]=outingSpots[id],d=Math.hypot(x-p.x,z-p.z);
@@ -1004,7 +1004,7 @@ function winterOuting({s,w,fireNames,firePrices,open,close,make,save,refresh,toa
     return [
       ...["刘奶奶 · 扫雪","孙爷爷 · 贴春联","二婶 · 找小鸡"].map((title,j)=>({
         title,amount:prizes[j],done:v.jobs[j]===s.day,key:"ny:job:"+j,
-        detail:v.pending===j?(v.greeting==null?"已完成，去拜年拆红包":"红包待拆"):
+        detail:v.pending===j?(v.greeting==null?"已完成，去领任务报酬":"红包待拆"):
           (v.steps[j]?"继续 "+v.steps[j]+"/3 · ":"")+["雪人脚下扫完三处","贴上联、下联和横批","抱回戴红领巾的小鸡"][j]
       })),
       {title:"翻雪堆",amount:2,done:v.dug===s.day,key:"ny:spot:6",detail:"到村口，点「翻雪堆」捡零钱"},
@@ -1026,14 +1026,14 @@ function winterOuting({s,w,fireNames,firePrices,open,close,make,save,refresh,toa
       return wait?'<div class="cashRow wait">'+body+'</div>':make(r.key,body,"cashRow");
     }).join("");
     open("今日赚钱任务",
-      '<div class="cashSummary">固定奖励 · 已领 '+done.length+'/5　'+(left?"还可赚 "+left+" 元":"今天已领完")+'</div>'+
-      rows+make("visit","串门拜年 ›<small>另有压岁钱，金额随好感和拜年次数变化</small>","cashRow")+
+      '<div class="cashSummary">固定奖励 · 已领 '+done.length+'/5　'+(left?"任务剩余 "+left+" 元":"任务已领完")+'</div>'+
+      hint("这里只统计任务报酬。每天点顶部「拜年」还能另领压岁钱。")+rows+
       (done.length?'<div class="paidList">已领 · 明天可再做<br>'+done.map(r=>"✓ "+r.title+"　"+r.amount+" 元").join("<br>")+'</div>':"")+
       make("bill","今日收支","mini")+make("pause","村里菜单","mini"));
   }
   function envelope(i){
-    open("新春红包",hint(["奶奶：扫得真干净！","爷爷：这春联贴得正！","二婶：小鸡终于回来啦！"][i])+
-      button("claim:"+i,"拆","envelope")+hint("点开红包，收下长辈的心意"));
+    open("任务红包",hint(["奶奶：扫得真干净！","爷爷：这春联贴得正！","二婶：小鸡终于回来啦！"][i])+
+      button("claim:"+i,"拆","envelope")+hint("任务报酬单独领，不占拜年次数"));
   }
   function bank(){
     menu("妈妈和私房钱盒",hint("妈妈：「压岁钱给我保管好不好？」")+
@@ -1186,7 +1186,7 @@ function winterOuting({s,w,fireNames,firePrices,open,close,make,save,refresh,toa
         const amount=prizes[i];
         pay(amount);record(amount);s.earned=round(s.earned+amount);v.jobs[i]=s.day;
         v.pending=null;v.greeting=null;commit();fx.play("",.36,.08,550,1150);
-        return menu("收到 "+amount+" 元红包",hint(["好孩子，过年好！","福气来啦，祝你快快长大！"][v.hello||0])+
+        return menu("任务报酬 +"+amount+" 元",hint(["好孩子，过年好！","福气来啦，祝你快快长大！"][v.hello||0])+
           make("chatHost:"+["刘奶奶","孙爷爷","二婶"][i],"留下聊聊 · 涨好感")+hint("小虎：走，去老周那儿买炮！")+make("stall","去鞭炮摊","red")+make("close","我再逛逛","mini")+hint("妈妈：「压岁钱先给妈妈保管？」")+button("bank","看看怎么保管")+button("jobs","再看赚钱任务"));
       }
       case "bank":return bank();
@@ -1235,7 +1235,7 @@ function winterOuting({s,w,fireNames,firePrices,open,close,make,save,refresh,toa
     }
   }
   function reward(i){
-    menu("给长辈拜个年",hint(errands[i]+" · 已完成，选一句吉祥话，再点红包上的「拆」")+button("bless:0","祝您身体健康，万事如意！")+button("bless:1","福星高照，岁岁平安！"));
+    menu("领取任务报酬",hint(errands[i]+" · 已完成，选一句吉祥话，再点红包上的「拆」")+button("bless:0","祝您身体健康，万事如意！")+button("bless:1","福星高照，岁岁平安！"));
   }
   function work(){
     if(w){

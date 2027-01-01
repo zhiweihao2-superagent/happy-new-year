@@ -1010,3 +1010,10 @@ nav button{min-height:44px}
 #game:not(.southpaw) #pad{margin-left:var(--gesture,0px)}
 #game.southpaw #action,#game.southpaw #setDown{margin-left:var(--gesture,0px)}
 #game #sheet{max-height:calc(94% - var(--safeT) - var(--safeB));margin-top:var(--safeT);margin-bottom:var(--safeB)}
+#hud header button{padding:0 7px}
+#hud header #earn,#hud header #dailyVisit{flex:none;padding:0 8px;font-weight:bold;color:#ffdb83}
+#hud header #dailyVisit{position:relative;background:#912f24;color:#fff1ce;border-radius:0 24px 24px 0}
+#dailyVisit.fresh:after{content:"";position:absolute;right:4px;top:6px;background:#ffdb79;width:6px;height:6px;border-radius:50%}
+#hud header #where{overflow:hidden;text-overflow:ellipsis;min-width:0}
+#hud header #money{flex:none}
+@media(max-width:410px){#hud header button{font-size:12px;padding:0 5px}#hud header svg{display:none}#hud header #earn,#hud header #dailyVisit{padding:0 7px}}

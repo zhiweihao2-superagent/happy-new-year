@@ -12,9 +12,9 @@ function villageInteractions(w,s,v){
   function job(i){
     const who=["刘奶奶","孙爷爷","二婶"][i];
     if(v.pending!=null)return [["刘奶奶","孙爷爷","二婶"][v.pending]+"的活儿已完成\n"+(v.greeting==null?"点这里选吉祥话，再拆红包 ›":"点这里拆红包 ›"),"job:"+v.pending];
-    if(v.jobs[i]===s.day)return [who+"：今天辛苦啦！红包已领\n点这里看看还有谁需要帮忙 ›","jobs"];
+    if(v.jobs[i]===s.day)return [who+"：今天辛苦啦！报酬已领\n点这里看看还有谁需要帮忙 ›","jobs"];
     return [who+" · "+["扫三处积雪","贴上联、下联和横批",v.scattered?"把吓跑的鸡找回来":"找戴红领巾的小鸡"][i]+
-      "\n"+(v.steps[i]?"继续帮忙 "+v.steps[i]+"/3":"点这里接任务")+" · 拜年领 "+[8,12,16][i]+" 元 ›","job:"+i];
+      "\n"+(v.steps[i]?"继续帮忙 "+v.steps[i]+"/3":"点这里接任务")+" · 报酬 "+[8,12,16][i]+" 元 ›","job:"+i];
   }
   function choose(near,focus){
     const p=w.pos;
