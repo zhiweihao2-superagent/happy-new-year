@@ -427,6 +427,11 @@ function festivalFX(canvas) {
       }
       if (ready) { if(api.light)api.light(i===7?gold:ice,.72,o); cue("spray",.21,api.pan(o[0],o[2]),0,i===7?.95:1.26); hazeW(o, 1); once(.41); }
     }
+    if(i===9&&ready&&s.beat<s.rounds){
+      const angle=s.yaw+.55*Math.sin(s.beat*2.4),r=2.2+R()*2;
+      api.shot(.5,.5,at(0,.21,0),at(-Math.sin(angle)*r,.55+R()*2.1,-Math.cos(angle)*r));
+      once(.18);
+    }
     if (i === 10 && ready && s.beat < 6) {
       const side=s.beat%2?2.2:-2.2,yaw=s.yaw||0;
       launchW(o,at(side*Math.cos(yaw),6.5+s.beat%3,-side*Math.sin(yaw)),
@@ -1105,7 +1110,7 @@ function festivalFX(canvas) {
       max=[160,260,360][q];ceiling=[.45,.84,1][q];budget=ceiling;
     },
     project: null,
-    fire(id, x, y, targets, done, station, anchor, yaw) {
+    fire(id, x, y, targets, done, station, anchor, yaw, rounds=0) {
       if(id===6)cue("chain",.84,anchor?api.pan(anchor[0],anchor[2]):0);
       active = {
         id,
@@ -1117,7 +1122,8 @@ function festivalFX(canvas) {
         start: time,
         beat: 0,
         next: 0,
-        duration: [0.85, 5, 3.45, 3.4, 2.5, 2.5, 3.6, 5.5, 5.5, 0, 8, 10][id],
+        rounds,
+        duration: id===9?rounds*.24+.5:[0.85, 5, 3.45, 3.4, 2.5, 2.5, 3.6, 5.5, 5.5, 0, 8, 10][id],
         targets,
         done,
       };

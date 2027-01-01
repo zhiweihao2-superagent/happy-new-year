@@ -47,8 +47,7 @@
     "红菊、紫环和垂柳接连绽放",
     "把你的亲笔祝福写上夜空",
   ];
-  // 评论解锁款：孔雀开屏、加特林烟花、鸿运满天（已拥有者自动解锁，见 restore）
-  const commentLocked = [8, 9, 11];
+  const milestones={8:1,9:3,11:5};
   const stampDefs = [
     ["小院第一响", "在自家院子里放一回鞭炮"],
     ["雪人星星帽", "在雪人旁边燃放"],
@@ -105,7 +104,7 @@
     sound: true,
     stamps: [false,false,false,false,false,false,false,false,false,false,false,false,false,false],
     commentUnlocked: [false,false,false,false,false,false,false,false,false,false,false,false],
-    followUnlocked: false,
+
     favor: {}, visitCount: {}, chatCount: {}, kicked: {},
     favorGainToday: {}, greetedAt: {}, warned: {},
     clockT: 30, clockAbs: 0, cafeSpent: 0,
@@ -136,6 +135,7 @@
     mode = "draw",
     drawing = false,
     targets = null;
+  const host=NewYearHost;
   const platform = window.xhs && window.xhs.miniTool,
     key = "winter-festival-3";
   let saves = Promise.resolve(),
@@ -147,26 +147,27 @@
     clearTimeout(toast.timer);
     toast.timer = setTimeout(() => { $("toast").className = ""; $("game").classList.remove("notice"); }, 2400);
   }
+  let storageReady=false;
   function save() {
-    const data = JSON.stringify(s);
-    if (platform && platform.setStorage)
-      saves = saves
-        .then(() => platform.setStorage({ key, data }))
-        .then((r) => {
-          if (!r || (r.errMsg && r.errMsg !== "setStorage:ok")) throw Error();
-        })
-        .catch(() => {
-          if (!saveWarn) toast("本次进度可能无法保存");
-          saveWarn = true;
-        });
-    else if (window.previewStore) window.previewStore.write(data);
+    const data=JSON.stringify(s);
+    if(!host.native)return !!(window.previewStore&&window.previewStore.write(data));
+    if(!storageReady||!host.has("setStorage",9460))return false;
+    saves=saves.then(()=>platform.setStorage({key,data})).then(r=>{
+      if(!r||r.errMsg!=="setStorage:ok")throw Error("save");
+      saveWarn=false;return true;
+    }).catch(()=>{
+      if(!saveWarn)toast("本次进度可能无法保存");
+      saveWarn=true;return false;
+    });
+    return saves;
   }
-  function read() {
-    if (platform && platform.getStorage)
-      return Promise.resolve()
-        .then(() => platform.getStorage({ key }))
-        .then((r) => r.data);
-    return Promise.resolve(window.previewStore && window.previewStore.read());
+  async function read() {
+    await host.ready;
+    if(!host.native)return window.previewStore&&window.previewStore.read();
+    if(!host.has("getStorage",9460)||!host.has("setStorage",9460))throw Error("storage");
+    const r=await platform.getStorage({key});
+    if(!r||r.errMsg!=="getStorage:ok"||r.data===undefined)throw Error("read");
+    return r.data;
   }
   function quantity(i) {
     return (
@@ -178,7 +179,7 @@
     return quantity(i) + (i === 0 ? " 响" : i === 9 ? " 发" : " 盒");
   }
   function locked(i) {
-    return commentLocked.indexOf(i) >= 0 && !s.commentUnlocked[i];
+    return !!milestones[i]&&!s.commentUnlocked[i]&&stampCount()<milestones[i];
   }
   function stampCount() {
     return s.stamps.filter(Boolean).length;
@@ -190,13 +191,6 @@
       toast("盖个章 · " + stampDefs[n][0] + "（" + stampCount() + "/" + stampDefs.length + "）");
       if (started) refresh();
     }
-  }
-  // 平台评论/关注回调接口待创服平台确认：此处仅做可用性检测，
-  // 检测不到时走本地解锁标记占位，不假装已与平台接通。
-  function platformHook(kind) {
-    return platform && typeof platform[kind] === "function"
-      ? platform[kind]
-      : null;
   }
   function day() {
     return s.day < 11
@@ -383,14 +377,15 @@
         : "挑鞭炮";
     const sheetOpen = !$("veil").hidden;
     const busy = blocked && !burning; // 燃放中仍可走动/摆下一排/点火
-    $("setDown").hidden = busy || sheetOpen ||
-      !(throwable(s.sel) || (large(s.sel) && s.sel !== 11)) || !quantity(s.sel);
+    $("setDown").hidden = busy || sheetOpen || (dual(s.sel) && (motion || charge || sparkler)) ||
+      !(dual(s.sel)||throwable(s.sel) || (large(s.sel) && s.sel !== 11)) || !quantity(s.sel);
     const single = large(s.sel) && !$("setDown").hidden;
     $("setDown").classList.toggle("primaryPlace",single);
-    $("setDown").textContent = "摆地上";
+    $("setDown").textContent = dual(s.sel)?(tossMode?"切回手持":"切换投掷"):"摆地上";
     // Keep the pressed button mounted through ignition and zone changes.
     $("action").hidden = (busy && !charge) || sheetOpen || single;
     if (charge) $("action").textContent = "松手投掷";
+    else if(dual(s.sel)&&tossMode&&quantity(s.sel))$("action").textContent="按住投掷";
     else if(s.sel===1&&quantity(1))$("action").textContent="点火";
     $("pad").hidden = !world || sheetOpen;
     $("nav").hidden = true;
@@ -413,7 +408,7 @@
           " × " +
           quantity(s.sel) +
           "  ·  " +
-          (s.sel === 1
+          (s.sel === 1&&!tossMode
             ? "点燃后滑动画火花"
             : s.sel === 0 || throwable(s.sel)
               ? "按住屏幕点火蓄力，松手投掷 · 拖动看四周"
@@ -442,23 +437,28 @@
     tags();
   }
   function unlockSheet(i) {
-    open(
-      "评论解锁 · " + names[i],
-      '<div class="big">' + sprite(i) + "</div>" +
-        note("去评论区留一句小时候过年的事，回来就能解锁" + names[i] + "。") +
-        make("unlockDone:" + i, "我已评论，解锁", "red") +
-        make("close", "先玩别的", "mini") +
-        small("平台评论回调待接入，当前为本地解锁标记"),
-    );
+    open("年味簿 · "+names[i],
+      '<div class="big">'+sprite(i)+'</div>'+
+      note("集齐 "+milestones[i]+" 枚不同印章后，老周就会出售这款烟花。")+
+      small("还差 "+Math.max(0,milestones[i]-stampCount())+" 枚 · 拜年、买炮、滑冰都能盖章")+
+      make("stamps","看看怎么盖章","red")+make("close","回村继续玩","mini"));
   }
-  function followSheet() {
-    open(
-      "关注解锁烟花",
-      note("关注作者，解锁专属烟花秀。") +
-        make("followDone", "我已关注，解锁", "red") +
-        make("close", "先放鞭炮", "mini") +
-        small("平台关注回调待接入，当前为本地解锁标记"),
-    );
+  function springClub(){
+    const n=stampCount();
+    const rows=Object.keys(milestones).map(key=>{
+      const i=Number(key);
+      return '<div class="nyRow"><b>'+names[i]+'</b><span>'+
+        (locked(i)?"还差 "+(milestones[i]-n)+" 枚印章":"可购买")+'</span></div>';
+    }).join("");
+    const actions=(host.supports("comment")?make("community:comment","去评论区聊聊童年","choice")+
+      small("会先保存进度，再离开游戏打开评论区。内容由你填写并发送。"):"")+
+      (host.supports("share")?make("community:share","分享给小伙伴","choice"):"")+
+      (host.supports("reward")?make("community:reward","赞赏作者","mini"):"");
+    open("太平村 · 新春礼遇",
+      note("年味簿已盖 "+n+" 枚章")+rows+make("stamps","查看年味簿","red")+
+      (host.native?actions+small("喜欢太平村？可在右上角「更多」关注作者。互动完全自愿，不影响奖励。"):
+        small("这里是网页试玩版。互动入口仅在支持的小红书客户端中显示。"))+
+      make("close","继续玩","mini"));
   }
   function stampsPanel() {
     open(
@@ -659,7 +659,7 @@
       "</div>"+
       (world?make("lesson","重温新手引导","choice"):"")+
       make("preferences","操作与画面设置","choice")+
-      (s.followUnlocked ? small("烟花秀已解锁") : make("follow","关注解锁烟花","mini"))+
+      make("club","新春礼遇 · 年味簿奖励","choice")+
       make("close","继续玩","red"),
     );
   }
@@ -1091,7 +1091,7 @@
       if (shop || quantity(i))
         list += make(
           (shop ? "item:" : "pick:") + i,
-          sprite(i) + n + (locked(i) ? small("评论解锁") : small(shop ? prices[i] + " 元" : count(i))),
+          sprite(i) + n + (locked(i) ? small("集 "+milestones[i]+" 枚章") : small(shop ? prices[i] + " 元" : count(i))),
           !shop && i === s.sel ? "selected" : "tile",
         );
     });
@@ -1119,7 +1119,7 @@
       needNight =
         [2, 4, 5, 7, 8, 10, 11].indexOf(i) >= 0;
     let action = locked(i)
-      ? make("unlock:" + i, "评论解锁", "red")
+      ? make("unlock:" + i, "查看盖章奖励", "red")
       : buy
       ? rest < 0
         ? make("visit", "还差 " + fmt(-rest)+"，去拜年", "red")
@@ -1146,7 +1146,7 @@
     if (locked(i)) return unlockSheet(i);
     if (!quantity(i)) return grid(false);
     placed = "";
-    s.sel = i;equipAt=now;
+    s.sel = i;tossMode=false;equipAt=now;
     if(i===1&&lesson&&["shop","supply"].includes(lesson.step))lesson.step="light";
     gun = false;
     save();
@@ -1300,14 +1300,23 @@
     motion = null,
     floorItem = null,
     reach = null;
-  const large = (i) => [5, 6, 7, 8, 10, 11].includes(i);
+  const large = i => [8,10,11].includes(i);
+  const dual = i => i===1||i===9;
+  let tossMode=false;
   let gear = null;
-  const throwable = (i) => [2, 3, 4].includes(i);
+  const throwable = i => (i>=2&&i<=7)||(dual(i)&&tossMode);
   const handThrow = (i) => i === 0 || throwable(i);
   $("setDown").onclick = () => {
     if ((blocked && !burning) ||
-      !(throwable(s.sel) || (large(s.sel) && s.sel !== 11)) ||
+      !(dual(s.sel)||throwable(s.sel) || (large(s.sel) && s.sel !== 11)) ||
       !quantity(s.sel)) return;
+    if(dual(s.sel)){
+      if(motion||charge||sparkler)return;
+      tossMode=!tossMode;gun=false;resetMove();refresh();
+      if(!tossMode&&s.sel===9)prepare();
+      else if(tossMode)toast(s.sel===9?"松手扔出整筒，落地连发剩余弹药":"松手扔出，落地继续呲花");
+      return;
+    }
     beginMotion(s.sel, null, true); // 摆地上不点火，可摆一排
   };
   $("igniteBtn").onclick = () => igniteTarget();
@@ -1354,7 +1363,7 @@
         const point=world.rayPoint(.5,.5,hit.distance);
         const d=Math.hypot(point[0]-eye.x,point[2]-eye.z);
         if(d<=range){
-          land.x=point[0];land.z=point[2];
+          land.x=point[0];land.z=point[2];land.target=fair.stalls[hit.index].name;
           land.y=[5,8].includes(hit.index)?.38:1.04;
         }
       }
@@ -1368,7 +1377,7 @@
       (land.y + 0.5 * GRAV * T * T - from[1]) / T,
       ((land.z - from[2]) / (dist || 1)) * vh,
     ];
-    return { from, vel, T, land, range };
+    return { from, vel, T, land, range:Math.hypot(land.x-eye.x,land.z-eye.z) };
   }
   function anchorForStation() {
     if (!world) return null;
@@ -1453,7 +1462,7 @@
     if (motion && motion.stage === "ready") {
       motion.stage = "cast";
       motion.power = power == null ? 0.35 : power;
-      motion.flight = flightParams(motion.power);
+      motion.flight = motion.flight||flightParams(motion.power);
       motion.start = now;
       if (world) world.clearAim();
       $("action").hidden = true;
@@ -1884,12 +1893,14 @@
     return false;
   }
   function burn(i, points, free = false, floorObj = null) {
+    const tube=i===9&&floorItem?.anchor?(s.rounds||12):0;
     if (blocked || (!free && !use(i))) return;
+    if(tube){s.rounds=0;save();}
     let origin = placed ? locate(placed) : null,
       station = placed || (floorObj && floorObj.anchor.surface) || "";
     placed = "";
     litAt = now;
-    sparkler = i === 1 && !station;
+    sparkler = i === 1 && !station && !floorItem?.anchor;
     $("handItem").hidden = sparkler;
     if (station === "snow") bounce = i === 6 ? 5 : 1;
     if (station && origin) {
@@ -2003,7 +2014,7 @@
       },
       station,
       anchor,
-      world ? world.pos.yaw : 0,
+      world ? world.pos.yaw : 0, tube,
     );
   }
   function prepare() {
@@ -2011,8 +2022,8 @@
     if (locked(i)) return unlockSheet(i);
     if (!quantity(i)) return grid(false);
     if (
-      (scene === "street" && i!==0 && i!==1 && i!==9) ||
-      (scene === "home" && [2, 4, 5, 7, 8, 10, 11].includes(i))
+      (scene === "street" && large(i)) ||
+      (scene === "home" && large(i))
     )
       go("night");
     placed = "";
@@ -2292,24 +2303,9 @@
       save();
       return pauseMenu();
     }
-    if (name === "follow") return followSheet();
-    if (name === "followDone") {
-      const hook = platformHook("onFollowUnlock");
-      if (hook) try { hook({}); } catch (e) {}
-      s.followUnlocked = true;
-      save();
-      toast("烟花秀已解锁");
-      return pauseMenu();
-    }
-    if (name === "unlock") return unlockSheet(i);
-    if (name === "unlockDone") {
-      const hook = platformHook("onCommentUnlock");
-      if (hook) try { hook({ item: i }); } catch (e) {}
-      s.commentUnlocked[i] = true;
-      save();
-      toast(names[i] + " 已解锁");
-      return item(i, !quantity(i));
-    }
+    if(name==="club")return springClub();
+    if(name==="community")return host.invoke(arg,save,toast);
+    if(name==="unlock"&&milestones[i])return unlockSheet(i);
     if (name === "enter") return enterHouse(currentDoor);
     if (name === "chat") return cmd("chatHost:" + arg);
     if (name === "visit") return visits();
@@ -2503,12 +2499,15 @@
     showCharge();
     if (cancel && item === 0) return;
     if (held < 0.18) p = 0.35;
+    const release=flightParams(p);
+    if(motion)motion.flight=release;
     chargeDoneAt = now;
     lastPower = p;
     if (p >= 0.8) awardStamp(10);
     if (item === 0) {
       if (!blocked && !gun) {
         beginMotion(0, null, false, p);
+        if(motion)motion.flight=release;
       }
     } else if (motion && motion.stage === "ready") strike(p);
     else if (motion) motion.pendingPower = p; // 引线还没烧到，松手力度先记下
@@ -2522,8 +2521,7 @@
       holding=true;shoot();
       return;
     }
-    if (startCharge(e.pointerId))
-      e.currentTarget.setPointerCapture(e.pointerId);
+    if (startCharge(e.pointerId)){actionLook=[e.clientX,e.clientY];e.currentTarget.setPointerCapture(e.pointerId);}
   };
   $("action").onclick = () => {
     if (now - chargeDoneAt < 0.35) return;
@@ -2867,7 +2865,8 @@
     if (holding) shoot();
     if (gun && world) {
       const kind=hit();
-      let danger = kind==="wood"||kind==="person";
+      const danger=kind==="wood"||kind==="person"||kind==="stall";
+      $("aim").dataset.warning=kind==="wood"?"小心柴垛":kind==="stall"?"小心摊位":"小心村民";
       $("aim").classList.toggle("danger", danger);
     }
 
@@ -2905,8 +2904,8 @@
       speechUntil = 0;
       $("speech").hidden = true;
     }
-    const aiming=world&&started&&$("veil").hidden&&!motion&&!charge&&!outing.hideHands();
-    const preview=aiming&&!$("setDown").hidden;
+    const aiming=world&&started&&$("veil").hidden&&!motion&&!charge&&!gun&&!outing.hideHands();
+    const preview=aiming&&!dual(s.sel)&&!$("setDown").hidden;
     const top=aiming&&(preview||floorItems.length)?world.placementTop():null;
     const occupied=top&&floorItems.find(o=>o.state==="placed"&&
       Math.hypot(o.anchor.x-top.x,o.anchor.y-top.y,o.anchor.z-top.z)<.32);
@@ -2918,7 +2917,7 @@
       if($("setDown").textContent!==label)$("setDown").textContent=label;
     }
     // 第十轮自由视角点火：中心准星拾取地上鞭炮
-    if (world && started && $("veil").hidden &&
+    if (aiming &&
         floorItems.some((o) => o.state === "placed")) {
       const pick = occupied ? occupied.id : world.pickPlaced();
       const obj = floorItems.find((o) => o.id === pick &&
@@ -2933,7 +2932,7 @@
       targetedId = null;
       if (world) world.highlightPlaced(null);
       $("crosshair").classList.remove("on");
-      $("crosshair").hidden = !preview;
+      $("crosshair").hidden = !(preview||charge||aiming&&handThrow(s.sel)&&quantity(s.sel)&&!blocked);
       $("igniteBtn").hidden = true;
     }
     if(!blocked&&!burnActive&&burnQueue.length&&$("veil").hidden)burnFloor(burnQueue.shift());
@@ -2967,17 +2966,24 @@
     $("charge").dataset.pos = world
       ? world.pos.x.toFixed(2) + "," + world.pos.z.toFixed(2) : "";
     // 蓄力瞄准：世界坐标抛物线虚线 + 落点圈，力度/方向实时更新
-    if (charge && world && (charge.item === 0 || throwable(charge.item))) {
+    $("crosshair").classList.toggle("charging",!!charge);
+    if(!charge)$("crosshair").classList.remove("risk");
+    if (charge && world && handThrow(charge.item)) {
       const fp = flightParams(chargePower());
       if (fp) {
-        world.aimTrajectory(fp.from, fp.vel, GRAV, fp.T);
+        const danger=!!fp.land.target;
+        world.aimTrajectory(fp.from,fp.vel,GRAV,fp.T,danger);
+        $("crosshair").classList.toggle("risk",danger);
+        $("charge").classList.toggle("risk",danger);
+        $("charge").lastChild.textContent=(fp.land.target||"预估落点")+" · "+fp.range.toFixed(1)+" 米 · 松手投掷";
         $("charge").dataset.land =
           fp.land.x.toFixed(2) + "," + fp.land.z.toFixed(2);
       }
     } else if (world && !(motion && motion.stage === "cast"))
       world.clearAim();
     const fuse = $("fuse");
-    if (motion && motion.stage === "ready") {
+    if(charge)fuse.hidden=true;
+    else if (motion && motion.stage === "ready") {
       const left = Math.max(0, 4.2 - (now - motion.start));
       fuse.hidden = false;
       fuse.textContent = charge
@@ -2997,7 +3003,9 @@
   document.addEventListener("visibilitychange", () => {
     resetMove();
     cancelAnimationFrame(frameId);
+    if(document.hidden&&started)save();
     if (!document.hidden) {
+      host.layout();
       last = performance.now();
       frameId = requestAnimationFrame(frame);
     }
@@ -3043,7 +3051,7 @@
   };
   const restore = Promise.race([
     read(),
-    new Promise((resolve) => setTimeout(resolve, 1800)),
+    new Promise((_,reject)=>setTimeout(()=>reject(Error("timeout")),2800)),
   ])
     .then((raw) => {
       if (raw) {
@@ -3058,6 +3066,7 @@
           old.sel < 12
         )
           s = Object.assign(s, old);
+        else throw Error("invalid save");
         if (!Array.isArray(s.stamps))
           s.stamps = stampDefs.map(() => false);
         while (s.stamps.length < stampDefs.length) s.stamps.push(false);
@@ -3066,23 +3075,24 @@
           s.commentUnlocked.length !== 12
         )
           s.commentUnlocked = names.map(() => false);
-        s.followUnlocked = !!s.followUnlocked;
+        delete s.followUnlocked;
         for (const k of ["favor", "visitCount", "chatCount", "kicked",
           "favorGainToday", "greetedAt", "warned"])
           if (!s[k] || typeof s[k] !== "object") s[k] = {};
         // 老玩家已拥有的评论款不回锁
-        commentLocked.forEach((i) => {
+        [8,9,11].forEach((i) => {
           if (quantity(i) > 0) s.commentUnlocked[i] = true;
         });
         if (locked(s.sel)) s.sel = 1;
       }
       if (typeof s.clockT !== "number") s.clockT = 30;
       if (typeof s.clockAbs !== "number") s.clockAbs = 0;
+      storageReady=true;
       dawnCycle = Math.floor(s.clockT / 600);
       fx.sound(s.sound);
       refresh();
     })
-    .catch(() => toast("旧进度无法读取"));
+    .catch(() => {saveWarn=true;toast("无法读取存档，本次仅试玩，不覆盖旧进度");});
   window.__ny = { state: () => s, cmd, advanceClock, dayNightState,
     favorGain, greetCooldown,
     floor: () => floorItems.map((o) => ({ id: o.id, i: o.i, state: o.state,

@@ -2357,7 +2357,7 @@ function buildVillage(host) {
   }
   // ---- 瞄准抛物线 + 落点圈 + 飞行中的鞭炮（全世界坐标） ----
   let aimDots = null, aimRing = null, flying = null;
-  function aimTrajectory(from, vel, gravity, flightT) {
+  function aimTrajectory(from, vel, gravity, flightT, danger=false) {
     const N = 26;
     const pts = new Float32Array(N * 3);
     for (let k = 0; k < N; k++) {
@@ -2381,22 +2381,24 @@ function buildVillage(host) {
         opacity: 0.95, depthWrite: false, sizeAttenuation: true }));
       scene.add(aimDots);
       aimRing = new T.Mesh(
-        new T.RingGeometry(0.42, 0.6, 36),
+        new T.RingGeometry(.275,.32,48),
         new T.MeshBasicMaterial({ color: 0xffb52e, transparent: true,
           opacity: 0.9, depthWrite: false, side: T.DoubleSide }));
       aimRing.rotation.x = -Math.PI / 2;
       scene.add(aimRing);
       const dot = new T.Mesh(new T.CircleGeometry(0.09, 20),
         aimRing.material);
-      dot.rotation.x = -Math.PI / 2;
-      dot.position.y = 0.005;
+      dot.position.z = .005;
       aimRing.add(dot);
     }
     aimDots.geometry.setAttribute("position",
       new T.BufferAttribute(pts, 3));
     aimDots.visible = aimRing.visible = true;
     const lx = pts[(N - 1) * 3], lz = pts[(N - 1) * 3 + 2];
-    aimRing.position.set(lx, groundY(lx, lz) + 0.03, lz);
+    aimRing.position.set(lx,pts[pts.length-2]+.015,lz);
+    aimRing.material.color.setHex(danger?0xff5839:0xffbb33);
+    aimDots.material.color.copy(aimRing.material.color);
+    aimDots.geometry.computeBoundingSphere();
     prev = null;
     return [lx, lz];
   }

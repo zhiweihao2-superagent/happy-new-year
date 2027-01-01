@@ -987,3 +987,26 @@ nav button{min-height:44px}
 #game.fallen #hud header{pointer-events:none}
 #game.quietView #hud:has(#lossNote:not([hidden])){opacity:1}
 @media(max-height:520px){#hud #lossNote{top:auto;bottom:14px}}
+/* Same sight for aiming and throwing, with a clear centre on snow or brick. */
+#game #crosshair,#game #aim{
+  color:#fff9dc;width:26px;height:26px;border:0;box-shadow:none;pointer-events:none;
+  background:radial-gradient(circle,currentColor 0,currentColor 2px,transparent 2.5px);
+  filter:drop-shadow(0 1px 1px #291b0e) drop-shadow(0 0 1px #291b0e)
+}
+#game #aim:before,#game #crosshair:before{
+  content:"";display:block;position:absolute;top:0;left:0;transform:none;width:100%;height:100%;
+  background:linear-gradient(currentColor,currentColor) top center/2px 6px,
+    linear-gradient(currentColor,currentColor) bottom center/2px 6px,
+    linear-gradient(currentColor,currentColor) left center/6px 2px,
+    linear-gradient(currentColor,currentColor) right center/6px 2px;
+  background-repeat:no-repeat
+}
+#game #crosshair:after{display:none}
+#game #crosshair.on,#game #crosshair.support,#game #crosshair.charging{color:#ffce52}
+#game #crosshair.risk,#game #aim.danger{color:#ff7250}
+#game #aim.danger:after{content:attr(data-warning);white-space:nowrap}
+#game #charge{bottom:calc(170px + var(--safeB));width:218px;pointer-events:none}
+#game #charge.risk i{background:#b02e18}
+#game:not(.southpaw) #pad{margin-left:var(--gesture,0px)}
+#game.southpaw #action,#game.southpaw #setDown{margin-left:var(--gesture,0px)}
+#game #sheet{max-height:calc(94% - var(--safeT) - var(--safeB));margin-top:var(--safeT);margin-bottom:var(--safeB)}
