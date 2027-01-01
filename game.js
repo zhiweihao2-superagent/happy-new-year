@@ -739,7 +739,7 @@
     open(
       "村里菜单",
       make("club","新春礼遇 · 年味簿奖励","red")+socialRow()+
-      make("ny:potSetup","小院飞锅挑战 · 免费布阵","choice")+fairLink()+earningLink()+'<div class="quickMenu">'+
+      make("ny:potSetup","小院飞锅挑战 · 自选组合","choice")+fairLink()+earningLink()+'<div class="quickMenu">'+
         make("ny:home",icon("book")+"年味手册")+
         make("stamps",icon("sky")+"年味簿 "+stampCount()+"/"+stampDefs.length)+
         make("bag",icon("bag")+"我的背包")+
