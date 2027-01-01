@@ -3445,7 +3445,7 @@ function buildVillage(host) {
       const ray = new T.Raycaster();
       ray.setFromCamera({ x: 2 * nx - 1, y: 1 - 2 * ny }, cam);
       const p = ray.ray.at(dist, new T.Vector3());
-      return [p.x, Math.max(0.15, p.y), p.z];
+      return [p.x, p.y, p.z];
     },
     placementTop,previewTop,
     placeItem,

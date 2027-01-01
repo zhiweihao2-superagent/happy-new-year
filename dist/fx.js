@@ -902,8 +902,9 @@ function festivalFX(canvas) {
       let r = wrockets[i];
       r.age += dt;
       let a = Math.min(1, r.age / r.span);
+      const heightAt=k=>r.shape==="tracer"?k:1-(1-k)**1.55;
       let x = r.x + (r.ex - r.x) * a,
-        y = r.y + (r.ey - r.y) * (1 - Math.pow(1 - a, 1.55)),
+        y = r.y + (r.ey - r.y) * heightAt(a),
         z = r.z + (r.ez - r.z) * a;
       let q = proj(x, y, z);
       if(q&&q.visible){
@@ -913,7 +914,7 @@ function festivalFX(canvas) {
         for(let j=5;j>0;j--){
           const f=Math.max(0,a-span*j/5),g=Math.max(0,a-span*(j-1)/5);
           if(g===f)continue;
-          const point=k=>proj(r.x+(r.ex-r.x)*k,r.y+(r.ey-r.y)*(1-(1-k)**1.55),r.z+(r.ez-r.z)*k);
+          const point=k=>proj(r.x+(r.ex-r.x)*k,r.y+(r.ey-r.y)*heightAt(k),r.z+(r.ez-r.z)*k);
           const tail=point(f),head=point(g);
           if(!tail?.visible||!head?.visible)continue;
           c.beginPath();c.moveTo(tail.x,tail.y);c.lineTo(head.x,head.y);

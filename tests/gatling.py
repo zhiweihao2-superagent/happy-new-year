@@ -23,11 +23,11 @@ with sync_playwright() as p:
     a.touchscreen.tap(195,422)
     a.wait_for_timeout(400)
     print(ev('[s.rounds,s.outing.upset,speech.textContent]'),flush=True)
-    assert ev('s.rounds===11&&s.outing.upset[4]===1&&w.village.people[4].backAt!=null')
+    assert ev('s.rounds===49&&s.outing.upset[4]===1&&w.village.people[4].backAt!=null')
     r=a.locator('#action').bounding_box()
     x,y=r['x']+r['width']/2,r['y']+r['height']/2
     a.mouse.move(x,y);a.mouse.down();a.wait_for_timeout(470);a.mouse.move(x-80,y-60);a.mouse.up()
-    assert ev('s.rounds<11&&s.outing.upset[4]===1&&w.pos.yaw>.15')
+    assert ev('s.rounds<49&&s.outing.upset[4]===1&&w.pos.yaw>.15')
     ev('Object.assign(w.pos,{x:1,z:3,yaw:-.46,pitch:-.19})')
     a.wait_for_function('()=>w.hit(.5,.5)==="wood"',timeout=5000)
     a.wait_for_timeout(400);a.touchscreen.tap(195,422)

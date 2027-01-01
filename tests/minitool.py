@@ -10,7 +10,7 @@ with sync_playwright() as p:
         page.on("pageerror",lambda e:(errors.append(str(e)),print(e,flush=True)))
         page.add_init_script("""window.calls=[];window.xhs={miniTool:{
           async getLaunchOptions(){return {miniToolEnv:{buildVersion:%s}}},
-          async getWindowInfo(){return {windowHeight:800,safeArea:{top:24,bottom:781},menuButtons:{capsule:{width:80,height:34,bottom:68}}}},
+          async getWindowInfo(){return {windowHeight:800,safeArea:{top:24,bottom:781},menuButtons:{capsule:{left:300,width:80,height:34,bottom:68}}}},
           async getStorage(){calls.push("read");return {errMsg:"getStorage:ok",data:""}},
           async setStorage({data}){calls.push("save");window.stored=JSON.parse(data);return {errMsg:"setStorage:ok"}},
           async interactionOpenApi(opts){window.draftSent=opts.payload.content;calls.push(opts.payload.action);return {routed:true}},
@@ -37,6 +37,7 @@ with sync_playwright() as p:
         assert '关注作者' in page.inner_text('#letterAction')
         page.tap('#letterAction')
         assert '作者主页' in page.inner_text('#sheet')
+        assert ev('!followArrow.hidden && game.style.getPropertyValue("--followX")==="320px"')
         ev('__ny.cmd("close")')
         page.tap('#pause')
         page.tap('[data-cmd="club"]')

@@ -312,9 +312,10 @@ function winterGear(canvas) {
       m.position.y=-9;
     }else if(i===9){
       pivot.rotation.z=.35;
-      g.userData.muzzle=new T.Vector3(0,123,0).applyEuler(pivot.rotation).add(pivot.position);
       m.rotation.x=-.44;
       m.position.y=2;
+      m.updateMatrix();pivot.updateMatrix();
+      g.userData.muzzle=new T.Vector3(0,.845,0).applyMatrix4(m.matrix).applyMatrix4(pivot.matrix);
       rod(pivot,0,-35,0,11,11,ink,-24);
       rod(pivot,0,4,0,9,14,gold);
     }else{
@@ -448,7 +449,7 @@ function winterGear(canvas) {
       o.scale.setScalar(u);
       o.rotation.z=spin;
       if(o.userData.muzzle){
-        const end=o.userData.muzzle;
+        const end=tip.copy(o.userData.muzzle).applyEuler(o.rotation);
         this.muzzle=[(x+end.x*u)/w,(y-end.y*u)/h];
       }
       if(o.userData.tip) {

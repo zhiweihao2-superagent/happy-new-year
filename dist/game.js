@@ -43,7 +43,7 @@
     "一串挂满红纸的热闹",
     "金银两色交替喷发",
     "七束青蓝色火花铺成扇面",
-    "每筒十二发，按住连放",
+    "每筒 50 发，按住连放",
     "红菊、紫环和垂柳接连绽放",
     "把你的亲笔祝福写上夜空",
   ];
@@ -169,9 +169,10 @@
     if(!r||r.errMsg!=="getStorage:ok"||r.data===undefined)throw Error("read");
     return r.data;
   }
+  const tubeCapacity=50;
   function quantity(i) {
     return (
-      s.bag[i] * (i === 0 ? 3 : i === 9 ? 12 : 1) +
+      s.bag[i] * (i === 0 ? 3 : i === 9 ? tubeCapacity : 1) +
       (i === 0 ? s.left : i === 9 ? s.rounds : 0)
     );
   }
@@ -314,6 +315,7 @@
   }
   function open(title, body, artwork, bg) {
     if(!$("villageLetter").hidden)hideInvite();
+    $("followArrow").hidden=true;
     resetMove();
     // Room 3 belongs exclusively to explicit café screens.
     if(artwork===3&&!bg)artwork=undefined;
@@ -341,6 +343,7 @@
     $("sheet").scrollTop = 0;
   }
   function close() {
+    $("followArrow").hidden=true;
     frost=null;arcade=null;
     pairs=null;
     greetedThisVisit = false; currentHost = null;
@@ -495,11 +498,12 @@
     const d=new Date(),today=[d.getFullYear(),d.getMonth()+1,d.getDate()].join("-");
     const box=$("welcomeLetter");
     function show(expanded){
+      $("followArrow").hidden=!expanded;
       box.hidden=false;
       box.innerHTML=expanded?
         '<button id="foldLetter" aria-label="收起寄语">×</button><b>福 · 给回村的你</b>'+
         '<div>还记得小时候，攥着压岁钱去买炮吗？</div>'+
-        '<strong>点右上角「···」关注作者</strong><div>下回一起赶大集，看新烟花。</div>':
+        '<strong><span class="moreLabel">点右上角「···」</span><span class="meLabel">点顶部作者头像</span>关注作者</strong><div>下回一起赶大集，看新烟花。</div>':
         '<button id="foldLetter">♥ 关注作者 · 看新春寄语</button>';
       $("foldLetter").onclick=()=>show(!expanded);
     }
@@ -518,11 +522,12 @@
   }
   function followGuide(){
     open("一起回村过年",
-      note("点小红书右上角「···」，找到作者主页，点「关注」。")+
+      note("<span class=moreLabel>① 点右上角「···」更多</span><span class=meLabel>① 点顶部的作者头像</span><br>② 在菜单或作者主页点「关注」")+
       small("下次太平村有新烟花，来看看吧！")+
       (host.supports("reward")?make("community:reward","🧧 赞赏作者","red"):small("赞赏暂未开放。谢谢你来太平村过年！"))+
       (host.supports("comment")?make("draft","聊聊小时候的年味"):"")+
       make("close","继续玩","mini"));
+    $("followArrow").hidden=false;
   }
   function springClub(){
     const n=stampCount();
@@ -1248,7 +1253,7 @@
       let k = i === 0 ? "left" : "rounds";
       if (!s[k]) {
         s.bag[i]--;
-        s[k] = i === 0 ? 3 : 12;
+        s[k] = i === 0 ? 3 : tubeCapacity;
       }
       s[k]--;
     } else s.bag[i]--;
@@ -1977,7 +1982,7 @@
     return false;
   }
   function burn(i, points, free = false, floorObj = null) {
-    const tube=i===9&&floorItem?.anchor?(s.rounds||12):0;
+    const tube=i===9&&floorItem?.anchor?(s.rounds||tubeCapacity):0;
     if (blocked || (!free && !use(i))) return;
     if(tube){s.rounds=0;save();}
     let origin = placed ? locate(placed) : null,
@@ -2156,10 +2161,10 @@
     nextShot = now + 0.25;
     awardStamp(8);
     const target = impact?impact.kind:hit();
-    if (world) world.recoil();
+
     if (world && world.rayPoint) {
       const [mx,my]=gear?.muzzle || [.72,.69];
-      fx.shot(aim.x, aim.y, world.rayPoint(mx,my,1.3),
+      fx.shot(aim.x, aim.y, world.rayPoint(mx,my,Math.min(1.3,impact.distance*.65)),
         world.rayPoint(aim.x, aim.y, impact.distance));
     } else fx.shot(aim.x, aim.y);
     if(target==="wood")startIncident(world?world.woodpiles[impact.index]:{id:0},aim);
@@ -2737,7 +2742,7 @@
     if(gunTouch&&gunTouch.id===e.pointerId){
       gunTouch=null;
       if(gun&&e.type==="pointerup"){
-        setAim(e.clientX/innerWidth,e.clientY/innerHeight);shoot();
+        setAim(.5,.5);shoot();
       }
     }
     const wasPending =
@@ -2831,6 +2836,7 @@
     s.options=options;configure();
     started = true;
     queueInvite("followGuide");
+    $("followArrow").hidden=true;
     $("cover").hidden = true;
     $("sound").hidden=true;
     $("hud").hidden = false;
@@ -2952,7 +2958,7 @@
     if (gear) gear.draw();
     bounce = Math.max(0, bounce - dt);
     if(gun&&gunTouch&&performance.now()-gunTouch.at>=180){
-      setAim(gunTouch.x/innerWidth,gunTouch.y/innerHeight);
+      setAim(.5,.5);
       gunTouch=null;holding=true;
     }
     if (holding) shoot();
