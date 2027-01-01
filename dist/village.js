@@ -473,8 +473,8 @@ function outingScene(w,fx){
         pellet.visible=true;
       }else if(profile.challenge){
         const q=profile,b=q.landed?Math.max(0,age-q.time):0;
-        pan.position.set(-2.2+q.x,.18+q.y+.26*Math.abs(Math.sin(12*b))*Math.exp(-4*b),2.6);
-        pan.rotation.set(Math.PI+q.angle*(1-Math.min(1,b*3)),q.time*2,0);
+        pan.position.set(-2.2+q.x,.18+q.y+q.hop+.26*Math.abs(Math.sin(12*b))*Math.exp(-4*b),2.6);
+        pan.rotation.set(Math.PI+q.angle*(1-Math.min(1,b*3)),q.time*2,q.hop*.55);
       }else pan.position.x=-2.2;
       if(!profile.challenge||coverAt!==null)pan.position.y+=.086;
       const a=Math.min(1,(t-started[2])/1.85);
@@ -607,59 +607,80 @@ function winterOuting({s,w,fireNames,firePrices,open,close,make,save,refresh,toa
     "每天首次翻雪堆，捡到 2 元","敲钟点亮整条街的灯笼"
   ];
   const pad=$("potRelay"),reticle=$("potSight");
-  const starter=()=>[[0,-.6,0,0],[.6,.18,1,1],[-.6,.18,-1,2]];
-  let aimX=.5,aimY=.5,touch=null,tap=false,muzzle=null;
+  if(!Array.isArray(v.potCombo))v.potCombo=[0,1];
   function potSetup(){
     if(!village||busy()||task>=0||match||riding)return toast("先结束当前互动，再去小院吧");
     visit(1);item=-1;
-    open("小院飞锅挑战",hint("免费试玩 · 不扣背包 · 最高 "+(v.potBest||0).toFixed(2)+" 米")+
-      button("launchPot","点火 · 挑战高度","red")+button("board","自由布阵 · 换位和转向")+
-      hint("起飞后按住锅连发接力，或只看布阵成绩。游戏虚构，请勿模仿。")+
+    open("小院飞锅挑战",hint("点选炮仗组合 · 可多选 · 不扣背包")+
+      '<div id="potChoices">'+potPowers.map((p,i)=>'<button type="button">'+p.name+'<small>威力 +'+p.power+'</small></button>').join("")+'</div>'+
+      '<p id="potEstimate"></p>'+button("launchPot","点火","red")+
+      hint("起飞后拖动瞄准，按住发射让锅再弹起。")+
       make("close","留在小院","mini"));
-  }
-  function editBoard(){
-    open("小院 · 福砖布阵",hint("拖动福砖换位，点选后旋转或换炮种")+
-      '<canvas width="320" height="320" id="potBoard"></canvas>'+
-      '<div class="greetings"><button id="potLeft">↶ 左转</button><button id="potRune"></button><button id="potRight">右转 ↷</button></div>'+
-      button("launchPot","保存并点火","red")+button("defaultPot","恢复默认阵","mini")+button("potSetup","返回","mini"));
-    const turn=potBoard($("potBoard"),v.potLayout||starter(),(layout,name)=>{
-      v.potLayout=layout;$("potRune").textContent=name+"炮 ⇄";
+    const picks=Array.from($("potChoices").children);
+    function update(){
+      const power=potPower(v.potCombo);
+      picks.forEach((b,i)=>b.setAttribute("aria-pressed",String(v.potCombo.includes(i))));
+      $("potEstimate").textContent=power?"总威力 "+power+" · 不接力约 "+(power*.3).toFixed(1)+" 米":"请至少选一种炮仗";
+      $("sheet").querySelector('[data-cmd="ny:launchPot"]').disabled=!power;
+    }
+    picks.forEach((b,i)=>b.onclick=()=>{
+      if(v.potCombo.includes(i))v.potCombo=v.potCombo.filter(n=>n!==i);
+      else v.potCombo.push(i);
+      update();save();
     });
-    $("potLeft").onclick=()=>turn(-1);$("potRight").onclick=()=>turn(1);$("potRune").onclick=()=>turn(0);
+    update();
   }
-  function moveSight(e){aimX=e.clientX/innerWidth;aimY=e.clientY/innerHeight}
+  let aimX=.5,aimY=.5,touch=null,tap=false,muzzle=null,dragAim=null;
+  const fireKey=$("potFire");
   pad.onpointerdown=e=>{
-    if(!pot?.fired||pot.choice.landed||touch!==null)return;
-    touch=e.pointerId;tap=true;pad.setPointerCapture(touch);moveSight(e);
+    if(!pot?.choice.challenge||pot.choice.landed)return;
+    if(fireKey.contains(e.target)){
+      if(touch!==null||!pot.fired)return;
+      touch=e.pointerId;tap=true;
+    }else{
+      if(dragAim)return;
+      dragAim={id:e.pointerId,x:e.clientX,y:e.clientY};
+    }
+    pad.setPointerCapture(e.pointerId);
   };
-  pad.onpointermove=e=>{if(e.pointerId===touch)moveSight(e)};
-  pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{if(e.pointerId===touch)touch=null};
+  pad.onpointermove=e=>{
+    if(!dragAim||dragAim.id!==e.pointerId)return;
+    aimX=Math.max(.04,Math.min(.96,aimX+(e.clientX-dragAim.x)/innerWidth));
+    aimY=Math.max(.12,Math.min(.89,aimY+(e.clientY-dragAim.y)/innerHeight));
+    dragAim.x=e.clientX;dragAim.y=e.clientY;
+  };
+  pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{
+    if(e.pointerId===touch)touch=null;
+    if(dragAim&&e.pointerId===dragAim.id)dragAim=null;
+  };
   function relay(q){
-    const point=w.projectPoint(-2.2+q.x,.19+q.y,2.6);
+    const point=w.projectPoint(-2.2+q.x,.18+q.y+q.hop,2.6);
     const radius=Math.max(24,innerHeight*.26/Math.hypot(3.1,q.y-1.36));
     const hit=point.visible&&Math.hypot((point.x-aimX)*innerWidth,(point.y-aimY)*innerHeight)<radius;
     reticle.hidden=false;reticle.classList.toggle("on",hit);
     reticle.style.left=aimX*100+"%";reticle.style.top=aimY*100+"%";
     if((touch!==null||tap)&&q.time>=q.next&&q.ammo){
       tap=false;q.next=q.time+.12;q.ammo--;
-      if(hit){q.hits++;q.speed+=.95;q.spin+=.13;}
+      if(hit){q.bounce();fx.cue("clash",.26,0,0,1.2);}
       const [x,y]=muzzle||[.7,.62];
-      fx.shot(aimX,aimY,w.rayPoint(x,y,1.1),hit?[-2.2+q.x,.19+q.y,2.6]:w.rayPoint(aimX,aimY,15));
+      fx.shot(aimX,aimY,w.rayPoint(x,y,1.1),hit?[-2.2+q.x,.18+q.y+q.hop,2.6]:w.rayPoint(aimX,aimY,15));
     }
+    reticle.classList.toggle("impact",q.time-q.hitAt<.105);
+    fireKey.disabled=!q.ammo;fireKey.textContent=q.ammo?"发射 "+q.ammo:"已打完";
     $("potReadout").textContent=q.y.toFixed(1)+" 米 · 加特林 "+q.ammo+" 发 · 命中 "+q.hits;
   }
   function finishPot(q){
     const prev=v.lastPot;
     v.lastPot=q.peak;v.potBest=Math.max(v.potBest||0,q.peak);
-    pad.hidden=true;pot=null;touch=null;tap=false;
+    pad.hidden=true;$("game").classList.remove("potActive");pot=null;touch=null;tap=false;
     w.pos.pitch=-.39;w.pos.yaw=0;commit();
     open("飞锅 · "+q.peak.toFixed(2)+" 米",hint("滞空 "+q.time.toFixed(2)+" 秒 · 翻滚 "+Math.floor(Math.abs(q.angle)/(2*Math.PI))+" 圈")+
       hint("命中 "+q.hits+" 次 · 锅具损坏 "+Math.round(q.damage*100)+"%")+
       hint("最佳 "+v.potBest.toFixed(2)+" 米"+(prev==null?"":" · 比上局 "+(q.peak>=prev?"+":"")+(q.peak-prev).toFixed(2)+" 米"))+
-      button("launchPot","再来一炮","red")+button("board","修改布阵")+make("close","继续逛村","choice"));
+      button("launchPot","再来一炮","red")+button("potSetup","换组合")+make("close","继续逛村","choice"));
   }
   function potMenu(){
-    menu("小院铁锅",button("potSetup","飞锅挑战 · 免费布阵","red")+hint("越大飞得越高！每次用 1 响或 1 盒。烟花和整串炮盖不住。")+
+    menu("小院铁锅",button("potSetup","飞锅挑战 · 自选组合","red")+hint("越大飞得越高！每次用 1 响或 1 盒。烟花和整串炮盖不住。")+
       potChoices.map(c=>{
         const count=c.id===0?s.bag[0]*3+s.left:s.bag[c.id];
         const label=c.name+" · "+c.label;
@@ -670,7 +691,7 @@ function winterOuting({s,w,fireNames,firePrices,open,close,make,save,refresh,toa
       "<small>仅限游戏里的夸张特效，请勿在现实中模仿。</small>");
   }
   function potPitch(){
-    if(pot.choice.challenge)return Math.atan2(pot.choice.y-1.37,w.pos.z-2.6);
+    if(pot.choice.challenge)return Math.atan2(pot.choice.y-1.37,w.pos.z-2.6)-pot.choice.hop*.085;
     const u=Math.max(0,Math.min(1,(t-pot.start-2.35)/pot.choice.time));
     const height=4*pot.choice.height*u*(1-u);
     return -.24+Math.atan2(height,3.2)*.99;
@@ -691,7 +712,7 @@ function winterOuting({s,w,fireNames,firePrices,open,close,make,save,refresh,toa
       q.step(t-pot.launch);
       if(!q.landed){relay(q);return}
       if(!pot.clang){
-        pot.clang=true;village.dent(q.damage);fx.cue("clash",.4);reticle.hidden=true;
+        pot.clang=true;village.dent(q.damage);fx.cue("clash",.4);reticle.hidden=true;fireKey.hidden=true;
         $("potReadout").textContent="落地！最高 "+q.peak.toFixed(2)+" 米";
       }
       if(t-pot.launch>q.time+.74)finishPot(q);
@@ -1174,14 +1195,15 @@ function winterOuting({s,w,fireNames,firePrices,open,close,make,save,refresh,toa
       case "skip":firstStep=false;v.tutorial=true;commit();return close();
       case "knock":if(near===1){close();interact(1);}return;
       case "potSetup":return potSetup();
-      case "board":return editBoard();
-      case "defaultPot":v.potLayout=starter();return editBoard();
+
       case "launchPot":{
         if(!village||busy())return;
-        visit(1);item=-1;const choice=potRun(v.potLayout||starter());
+        visit(1);item=-1;if(!v.potCombo.length)return potSetup();const choice=potRun(v.potCombo);
         pot={start:t,choice};village.cover(t,choice);v.tutorial=true;
-        touch=null;tap=false;aimX=aimY=.5;muzzle=null;pad.hidden=false;reticle.hidden=true;
-        $("potReadout").textContent="准备起飞 · 按住空中的锅连发";commit();return;
+        touch=dragAim=null;tap=false;aimX=aimY=.5;muzzle=null;pad.hidden=false;$("game").classList.add("potActive");
+        reticle.hidden=false;reticle.style.left=reticle.style.top="50%";reticle.className="";
+        fireKey.hidden=false;fireKey.disabled=true;fireKey.textContent="待发";
+        $("potReadout").textContent="拖动瞄准 · 按住右下角发射";commit();return;
       }
       case "cover":{
         const choice=potChoices.find(c=>c.id===(arg==null?0:i));

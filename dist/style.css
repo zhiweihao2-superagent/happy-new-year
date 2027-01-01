@@ -1035,8 +1035,16 @@ nav button{min-height:44px}
 #followArrow{position:absolute;z-index:78;top:calc(var(--safeT) + 15px);left:clamp(82px,var(--followX,calc(100% - 78px)),100% - 82px);width:152px;margin-left:-76px;pointer-events:none;text-align:center;padding:8px 0;border-radius:24px;background:#ae2418;color:#ffe59c;box-shadow:0 0 0 1px #ffda81,0 3px 10px #3910057a;font:bold 15px sans-serif}
 #followArrow:before{content:"";position:absolute;bottom:100%;left:calc(50% - 9px + var(--followX,calc(100vw - 78px)) - clamp(82px,var(--followX,calc(100vw - 78px)),100vw - 82px));border:9px solid transparent;border-bottom:13px solid #ffda81}
 #game #sound{left:12px;right:auto}
-#potBoard{display:block;margin:auto;position:relative;width:min(100%,32vh);height:auto;touch-action:none}
 #potRelay{position:absolute;inset:0;z-index:55;touch-action:none;text-align:center}
 #potReadout{position:absolute;left:50%;transform:translateX(-50%);top:calc(var(--safeT) + 74px);padding:10px 16px;background:#571e19ed;color:#ffe1a6;border:1px solid #ebbc77;border-radius:24px;font-size:14px;white-space:nowrap}
-#potSight{position:absolute;width:42px;height:42px;border:2px dashed #ffda73;border-radius:50%;background:radial-gradient(white 2px,transparent 3px);transform:translate(-50%,-50%);box-shadow:0 0 5px #491608}
-#potSight.on{border-color:#7bffb0}
+#potChoices{display:flex;gap:7px;margin:14px 0}
+#game #sheet #potChoices button{flex:1;padding:13px 0;margin:0;font-size:15px;border-radius:12px;border:2px solid #ddbb8d;color:#762e1a;background:#fff9eb}
+#game #sheet #potChoices button[aria-pressed=true]{background:#ab2919;border-color:#e6ab47;color:#ffedbc}
+#potChoices button[aria-pressed=true]:before{content:"✓ "}
+#potChoices small{display:block;margin-top:6px;color:inherit}
+#potFire{position:absolute;right:22px;bottom:calc(65px + var(--safeB));width:90px;height:90px;border-radius:50%;border:3px solid #ffe19e;box-shadow:0 0 0 5px #491b1680;background:#ae281bde;font:bold 17px sans-serif;color:white;touch-action:none}
+#potSight{position:absolute;pointer-events:none;width:54px;height:54px;border:2px solid currentColor;border-radius:50%;color:white;transform:translate(-50%,-50%);filter:drop-shadow(0 1px 2px #170f0a) drop-shadow(0 0 1px #170f0a);background:radial-gradient(currentColor 2px,transparent 3px)}
+#potSight:before{content:"";position:absolute;inset:-8px;background:linear-gradient(currentColor,currentColor) top/3px 15px,linear-gradient(currentColor,currentColor) bottom/3px 15px,linear-gradient(currentColor,currentColor) left/15px 3px,linear-gradient(currentColor,currentColor) right/15px 3px;background-repeat:no-repeat}
+#potSight.on{color:#62ffad}
+#potSight.impact{color:#ffdb66;transform:translate(-50%,-50%) scale(1.24)}
+#game.potActive #hud{visibility:hidden!important}
