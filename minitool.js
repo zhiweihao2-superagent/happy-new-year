@@ -27,6 +27,12 @@ const NewYearHost=(()=>{
       const buttons=info.menuButtons||{},valid=r=>r&&r.width>0&&r.height>0&&Number.isFinite(r.bottom);
       const rects=valid(buttons.capsule)?[buttons.capsule]:[buttons.back,buttons.me,buttons.share].filter(valid);
       const top=rects.reduce((v,r)=>Math.max(v,r.bottom),info.safeArea.top||0);
+      const capsule=valid(buttons.capsule);
+      const target=capsule?buttons.capsule:buttons.me;
+      const game=document.getElementById("game");
+      game.classList.toggle("authorButton",!capsule&&!!valid(target));
+      const x=valid(target)&&Number.isFinite(target.left)?target.left+target.width*(capsule ? .25 : .5):innerWidth-78;
+      game.style.setProperty("--followX",Math.max(12,Math.min(innerWidth-12,x))+"px");
       const bottom=info.windowHeight-info.safeArea.bottom;
       const style=document.getElementById("game").style;
       if(top>=0&&top<innerHeight/2)style.setProperty("--safeT",top+"px");
