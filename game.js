@@ -352,6 +352,7 @@
   }
   function refresh() {
     $("sound").innerHTML = icon(s.sound ? "sound" : "mute");
+    $("dailyVisit").classList.toggle("fresh",unvisited()===Object.keys(hosts).length||s.visits.some(n=>n<0));
     $("money").innerHTML = icon("visit") + fmt(s.money);
     $("where").innerHTML =
       icon("map") +
@@ -556,7 +557,7 @@
     s.walkthrough=done?"done":"skipped";
     s.outing.tutorial=true;
     save();
-    if(done)toast("学会啦！拖动画面挥动仙女棒，点「赚钱」找更多任务");
+    if(done)toast("学会啦！拖动画面挥动仙女棒，点「任务」找更多任务");
   }
   $("skipLesson").onclick=()=>finishLesson(false);
   $("lessonGo").onclick=()=>{
@@ -603,7 +604,7 @@
     }else if(l.step==="walk"){
       num=1;el=$("pad");hint="按住摇杆往前推，走两步试试";
     }else if(l.step==="earn"){
-      num=2;el=$("earn");hint="点「赚钱」，看看哪里能拿到压岁钱";
+      num=2;el=$("earn");hint="点「任务」赚报酬，点「拜年」每天领红包";
     }else if(l.step==="dig"){
       num=2;el=$("nyTouch");hint="点「翻雪堆」捡 2 元，别的物件也能这样玩";
       if(el.hidden||el.textContent!=="翻雪堆")shortcut="回到雪堆旁";
@@ -618,7 +619,7 @@
       }
     }else if(l.step==="shop"||l.step==="supply"){
       if(s.money>=prices[1]){l.step="find";return;}
-      if(!quantity(1)){finishLesson(false);toast("先点「赚钱」领压岁钱，再从菜单练习");return;}
+      if(!quantity(1)){finishLesson(false);toast("先点「任务」赚零钱，再从菜单练习");return;}
       l.step="supply";num=4;el=$("bagBtn");hint="余额不够，点背包用已有的仙女棒";
     }else if(l.step==="light"&&s.sel===1&&quantity(1)){
       num=5;el=$("action");hint="点一下「点火」，等左手点亮仙女棒";
@@ -641,9 +642,12 @@
       r.top>box.offsetHeight+30?r.top-box.offsetHeight-18:r.bottom+18))+"px";
     return true;
   }
+  function unvisited(){
+    return Object.keys(hosts).filter(h=>!visitsOf(h)).length;
+  }
   function earningLink(){
-    const left=outing.remaining();
-    return make("ny:jobs","赚钱任务　"+(left?"还可赚 "+left+" 元":"固定奖励已领完")+" ›","red");
+    return make("ny:jobs","赚钱任务 · 固定报酬 ›","red")+
+      make("visit","每日拜年 · "+(s.visits.some(n=>n<0)?"有红包待拆":unvisited()?"还有 "+unvisited()+" 家没拜":"已拜遍，明天再来")+" ›");
   }
   function fairLink(){
     return scene==="fair"?make("street","离开大集 · 回村街"):make("fair","赶大集 · 年货街");
@@ -977,7 +981,6 @@
         "村街尽头上坡就是河边，冻河上能滑冰。") +
         (door ? make("enter", "推门进屋", "red") : "") +
         make("ny:home","年味手册 · 一起过年") +
-        make("visit", "串门拜年") +
         fairLink()+make("stallGo", "去鞭炮摊挑炮") +
         make("bag", "翻翻背包") +
         make("home", "回自家院子") +
@@ -995,7 +998,6 @@
       make("home", "自家院子") +
         make("street", "老街 · 出门逛逛") +
         make("ny:home","年味手册 · 一起过年") +
-        make("visit", "串门拜年") +
         make("shop", "鞭炮摊") +
         make("sky", "村口放烟花") +
         make("bill", "今日收获") +
@@ -1006,6 +1008,9 @@
         ),
     );
   }
+  function visitOrder(h){
+    return s.visits[hosts[h].fam]<0?-1:visitsOf(h);
+  }
   function visitHint(h){
     const i=hosts[h].fam;
     if(i!=null&&s.visits[i]<0)return "有红包待拆";
@@ -1013,14 +1018,15 @@
     if(visitReward(h)<.5||s.kicked[h]===s.day)return "今天先去别家";
     const cd=greetCooldown(h);
     if(cd>0)return cd+" 秒后再拜";
-    return "今天已拜 "+visitsOf(h)+" 次 · "+(i!=null&&!s.visits[i]?"至少 ":"预计 ")+fmt(visitReward(h));
+    return (visitsOf(h)?"今天已拜 "+visitsOf(h)+" 次":"今天还没拜")+" · "+(i!=null&&!s.visits[i]?"至少 ":"预计 ")+fmt(visitReward(h));
   }
   function visits() {
     greetedThisVisit = false; currentHost = null;
     open(
-      "串门拜年",
-      small("先聊天涨好感，压岁钱给得更多；一家拜太多回，钱越给越少，还会被赶出来") +
-        Object.keys(hosts)
+      "每日拜年 · 已拜 "+(Object.keys(hosts).length-unvisited())+"/"+Object.keys(hosts).length+" 家",
+      note("每天都能拜年！游戏里天亮后，所有人家重新发红包。")+
+      small("压岁钱另算。先聊天涨好感，红包更大。同一天反复拜，红包会变小。") +
+        Object.keys(hosts).sort((a,b)=>visitOrder(a)-visitOrder(b))
           .map((h) =>
             make("host:" + h,
               h + "家　♥" + favorOf(h) + small(visitHint(h))))
@@ -1080,7 +1086,6 @@
         (s.outing?.lastDamage?make("ny:receipt","查看最近一笔摊位赔偿","mini"):"")+
         note("燃放 " + s.fired + " 次　·　还剩 " + fmt(s.money)) +
         make("tomorrow", "吃饺子，过一天", "red") +
-        make("visit", "继续拜年", "mini") +
         make("close", "继续玩", "mini"),
     );
   }
@@ -2115,7 +2120,7 @@
     // 天亮自动过一天（红包冷却/好感上限随之刷新）
     if (st.cycle > dawnCycle) {
       dawnCycle = st.cycle;
-      if (started) { nextDay(); refresh(); toast(day() + "天亮啦，又能去拜年"); }
+      if (started) { nextDay(); refresh(); toast(day() + "天亮啦，点「拜年」再领红包！"); }
     }
   }
   function cmd(key) {
@@ -2276,7 +2281,7 @@
         dawnCycle = Math.floor(s.clockT / 600);
         save(); refresh();
         return cafeSheet("「包宿啦！打了一宿游戏，天亮了，眼睛都花了。」</p><p>" +
-          day() + "清晨 · 扣了 " + price + " 元");
+          day() + "清晨 · 扣了 " + price + " 元，今天又能拜年领红包了！");
       }
       advanceClock(arg === "3" ? 150 : 50);
       if(s.cafeHours>=3){
@@ -2349,7 +2354,7 @@
       dawnCycle = Math.floor(s.clockT / 600);
       save();
       go("home");
-      toast("新的一天，又能去拜年啦");
+      toast("新的一天，点「拜年」再领红包！");
     }
     if (name === "shop" || name === "store") grid(true);
     if (name === "stall") grid(true);
