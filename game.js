@@ -313,6 +313,7 @@
     if (!sparkler) reach = null;
   }
   function open(title, body, artwork, bg) {
+    if(!$("villageLetter").hidden)hideInvite();
     resetMove();
     // Room 3 belongs exclusively to explicit café screens.
     if(artwork===3&&!bg)artwork=undefined;
@@ -443,6 +444,51 @@
       note("集齐 "+milestones[i]+" 枚不同印章后，老周就会出售这款烟花。")+
       small("还差 "+Math.max(0,milestones[i]-stampCount())+" 枚 · 拜年、买炮、滑冰都能盖章")+
       make("stamps","看看怎么盖章","red")+make("close","回村继续玩","mini"));
+  }
+  // Keep social invitations outside the movement and ignition controls.
+  const invites=new Set(),shownInvites=new Set();
+  let inviteAfter=0,inviteEnd=0,showCycle=-1;
+  function queueInvite(kind){
+    if(host.native&&!shownInvites.has(kind)&&
+      (kind!=="draft"||host.supports("comment")))invites.add(kind);
+  }
+  function hideInvite(){
+    $("villageLetter").hidden=true;
+    inviteAfter=now+24;
+  }
+  $("letterDismiss").onclick=hideInvite;
+  $("letterAction").onclick=()=>{
+    const key=$("letterAction").dataset.action;
+    hideInvite();
+    cmd(key);
+  };
+  function tickInvite(idle){
+    if(!host.native)return;
+    const clock=s.clockT%600,cycle=Math.floor(s.clockT/600);
+    if(clock>=420&&clock<465)showCycle=cycle;
+    if(showCycle===cycle&&clock>=465){showCycle=-1;queueInvite("support");}
+    const box=$("villageLetter");
+    if(box.hidden&&(!invites.size||idle<1800||now<inviteAfter))return;
+    const safe=$("veil").hidden&&!lesson&&!blocked&&!motion&&!charge&&!burning&&!gun&&
+      !holding&&!stick&&!look&&!warning&&!outing.hideHands()&&!$("toast").className&&
+      $("nyClock").hidden&&$("lossNote").hidden&&!$("nyGuide").hasAttribute("data-track")&&
+      !document.hidden&&!$("game").classList.contains("fallen")&&
+      !Object.keys(buttons).some(k=>buttons[k])&&!(clock>=408&&clock<465);
+    if(!box.hidden){
+      if(!safe||now>=inviteEnd)hideInvite();
+      return;
+    }
+    if(!safe||innerHeight<=610)return;
+    const kind=invites.has("support")?"support":invites.has("draft")?"draft":"followGuide";
+    const enabled=host.supports("reward");
+    const label=kind==="support"?(enabled?"赞赏作者 · 请我吃串糖葫芦":"谢谢陪我看烟花 · 赞赏暂未开放"):
+      kind==="draft"?"小时候最爱哪种炮？去评论 ›":"喜欢太平村？关注作者 ›";
+    const action=$("letterAction");
+    action.textContent=label;
+    action.disabled=kind==="support"&&!enabled;
+    action.dataset.action=kind==="support"?"club":kind;
+    invites.delete(kind);shownInvites.add(kind);
+    box.hidden=false;inviteEnd=now+5;
   }
   function dailyLetter(){
     if(!host.native)return;
@@ -1207,6 +1253,7 @@
       s[k]--;
     } else s.bag[i]--;
     s.fired++;
+    queueInvite(large(i)?"support":"draft");
     save();
     return true;
   }
@@ -2783,6 +2830,7 @@
     });
     s.options=options;configure();
     started = true;
+    queueInvite("followGuide");
     $("cover").hidden = true;
     $("sound").hidden=true;
     $("hud").hidden = false;
@@ -2820,6 +2868,7 @@
       if(quiet!==!!fade){quiet=!!fade;$("game").classList.toggle("quietView",quiet);}
       advanceClock(dt);
       outing.tick(now,dt);
+      tickInvite(idle);
       recovery();
       if(midnightWish&&s.clockT%600>=420&&!blocked&&!motion&&!charge&&$("veil").hidden){
         const points=midnightWish;midnightWish=null;
