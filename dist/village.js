@@ -1271,14 +1271,14 @@ function winterOuting({s,w,fireNames,firePrices,open,close,make,save,refresh,toa
   const chores=["捡山楂","收竹蜻蜓","扫炮纸","捡福袋","捡水果","收干果","拾春联","收拾蒸笼","捡萝卜","收腊肠"];
   // The eleven three-pack display rows share prices with the village shop.
   const stockCounts=[6,5,4,4,3,3,2,2,1,1,1,1];
-  const fireStock=stockCounts.flatMap((qty,i)=>Array(qty).fill(i));
+  const fireStock=[].concat(...stockCounts.map((qty,i)=>Array(qty).fill(i)));
   const fullPrice=fireStock.reduce((sum,i)=>sum+firePrices[i],0);
   function billRows(b,counts){
-    return counts.flatMap((count,i)=>{
+    return [].concat(...counts.map((count,i)=>{
       if(!count)return [];
       const [name,unit]=b.id===2?[fireNames[i],firePrices[i]]:b.stock?.[i]||[goods[i],prices[i]];
       return [{name,count,unit}];
-    });
+    })).filter(Boolean);
   }
   function invoice(rows){
     return rows.reduce((sum,r)=>sum+r.unit*r.count,0);
@@ -1324,7 +1324,7 @@ function winterOuting({s,w,fireNames,firePrices,open,close,make,save,refresh,toa
         {transform:"translate("+side*18+"px,34px) rotate("+side*5+"deg)"},
         {transform:"translate("+(-side*6)+"px,-6px)",offset:.36},
         {transform:"none"}],350);
-      if(navigator.vibrate)navigator.vibrate([35,24,14]);
+      NewYearHost.vibrate();
       if(b.id===5){
         toast("哎哟！摊主拍了你一下：「下回别在摊边放炮！」");
 
