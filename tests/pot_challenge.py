@@ -1,21 +1,32 @@
+"""Run from the main village menu and return to the existing save."""
 from playwright.sync_api import sync_playwright
-import shutil
+import shutil,sys
 with sync_playwright() as p:
  b=p.chromium.launch(executable_path=shutil.which('chromium'),args=['--enable-unsafe-swiftshader'])
  a=b.new_page(viewport={'width':390,'height':844},has_touch=True)
- a.set_default_timeout(7000)
+ a.set_default_timeout(30000)
  errors=[]
  a.on('pageerror',lambda e:(errors.append(str(e)),print(e,flush=True)))
- a.goto('http://127.0.0.1:5996/')
- a.wait_for_timeout(800)
- a.screenshot(path='/tmp/pot.png')
- assert not errors
- a.tap('#edit');a.tap('#right');a.tap('#rune');a.tap('#done');a.tap('#launch')
- a.wait_for_timeout(1300)
- a.screenshot(path='/tmp/fly.png')
- a.mouse.move(196,350);a.mouse.down();a.wait_for_timeout(750);a.mouse.up()
- print(a.inner_text('#ammo'),flush=True)
- a.wait_for_selector('#results',timeout=45000)
- print(a.inner_text('#stats'),flush=True)
- a.tap('#retry');a.wait_for_selector('#flight')
+ a.goto(sys.argv[1] if len(sys.argv)>1 else 'http://127.0.0.1:5997/')
+ ev=a.evaluate
+ ev("""()=>{const GL=THREE.WebGLRenderer;THREE.WebGLRenderer=class extends GL{constructor(o){super(o);this.render=(s,c)=>c.updateMatrixWorld()}};begin.click()}""")
+ a.tap('#skipLesson')
+ a.tap('#pause')
+ def click(key):a.tap('[data-cmd="'+key+'"]')
+ click('ny:potSetup')
+ click('ny:board')
+ a.tap('#potRight');a.tap('#potRune')
+ a.screenshot(path='/tmp/editor97.png')
+ before=ev('JSON.stringify(__ny.state().bag)')
+ click('ny:launchPot')
+ a.wait_for_selector('#potSight',timeout=40000)
+ print('airborne',flush=True)
+ a.mouse.move(195,422);a.mouse.down();a.wait_for_timeout(900);a.mouse.up()
+ print(a.inner_text('#potReadout'),flush=True)
+ a.wait_for_selector('[data-cmd="ny:launchPot"]',timeout=55000)
+ print(a.inner_text('#sheet'),flush=True)
+ assert ev('JSON.stringify(__ny.state().bag)')==before
+ assert ev('__ny.state().outing.potBest>0')
+ a.tap('#sheet .close');a.wait_for_selector('#pause:visible')
+ assert ev('potRelay.hidden&&veil.hidden')
  assert not errors

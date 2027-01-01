@@ -312,3 +312,6 @@ world.woodpiles 从五处木柴模型生成，命中、落点与救火共用同�
 
 ## V92
 先运行 npm ci，再运行 python scripts/build.py。小红书入口、奖励规则及验收见 [小红书适配与新春奖励](小红书适配与新春奖励.md)。
+
+## V97 小院飞锅挑战
+飞锅属于原村庄铁锅互动，共用场景、相机、背包和存档。只用 scripts/build.py 打完整包，保留推开院门和新手教学。村里菜单和小院锅边都可以进入。普通单发照常扣库存，福砖挑战的 50 发接力独立计数。布局与最高纪录存在 outing.potLayout、outing.potBest。用 tests/pot_challenge.py 加完整包的服务地址检查结算后能继续逛村且背包不变。

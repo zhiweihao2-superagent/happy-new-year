@@ -739,7 +739,7 @@
     open(
       "村里菜单",
       make("club","新春礼遇 · 年味簿奖励","red")+socialRow()+
-      fairLink()+earningLink()+'<div class="quickMenu">'+
+      make("ny:potSetup","小院飞锅挑战 · 免费布阵","choice")+fairLink()+earningLink()+'<div class="quickMenu">'+
         make("ny:home",icon("book")+"年味手册")+
         make("stamps",icon("sky")+"年味簿 "+stampCount()+"/"+stampDefs.length)+
         make("bag",icon("bag")+"我的背包")+
@@ -2228,6 +2228,7 @@
     }
     if(name==="lesson")return startLesson();
     if (name==="ny"){
+      if(arg==="potSetup"&&scene!=="home"&&!motion&&!charge&&!outing.hideHands())go("home");
       if(motion||charge)return;
       if(lesson?.step==="earn"&&key==="ny:spot:6")lesson.step="dig";
       return outing.handle(arg,extra);

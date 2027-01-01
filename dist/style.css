@@ -1035,3 +1035,8 @@ nav button{min-height:44px}
 #followArrow{position:absolute;z-index:78;top:calc(var(--safeT) + 15px);left:clamp(82px,var(--followX,calc(100% - 78px)),100% - 82px);width:152px;margin-left:-76px;pointer-events:none;text-align:center;padding:8px 0;border-radius:24px;background:#ae2418;color:#ffe59c;box-shadow:0 0 0 1px #ffda81,0 3px 10px #3910057a;font:bold 15px sans-serif}
 #followArrow:before{content:"";position:absolute;bottom:100%;left:calc(50% - 9px + var(--followX,calc(100vw - 78px)) - clamp(82px,var(--followX,calc(100vw - 78px)),100vw - 82px));border:9px solid transparent;border-bottom:13px solid #ffda81}
 #game #sound{left:12px;right:auto}
+#potBoard{display:block;margin:auto;position:relative;width:min(100%,32vh);height:auto;touch-action:none}
+#potRelay{position:absolute;inset:0;z-index:55;touch-action:none;text-align:center}
+#potReadout{position:absolute;left:50%;transform:translateX(-50%);top:calc(var(--safeT) + 74px);padding:10px 16px;background:#571e19ed;color:#ffe1a6;border:1px solid #ebbc77;border-radius:24px;font-size:14px;white-space:nowrap}
+#potSight{position:absolute;width:42px;height:42px;border:2px dashed #ffda73;border-radius:50%;background:radial-gradient(white 2px,transparent 3px);transform:translate(-50%,-50%);box-shadow:0 0 5px #491608}
+#potSight.on{border-color:#7bffb0}
