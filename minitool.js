@@ -49,13 +49,13 @@ const NewYearHost=(()=>{
     if(kind==="reward")return rewardPublished&&has("rewardAuthor",9533);
     return false;
   }
-  async function invoke(kind,save,notify){
+  async function invoke(kind,save,notify,content){
     if(pending||!supports(kind))return;
     pending=true;
     try{
       if(kind==="comment"){
         if(!await limit(save(),4000))return notify("进度未保存，暂不离开游戏");
-        const r=await limit(api.interactionOpenApi({payload:{action:"post_comment"},saveToAlbum:false}),12000);
+        const r=await limit(api.interactionOpenApi({payload:{action:"post_comment",content},saveToAlbum:false}),12000);
         if(!r||!r.routed)notify("评论区未打开，请稍后再试");
       }else if(kind==="share"){
         await limit(api.share({type:"card"}),30000);

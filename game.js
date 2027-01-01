@@ -444,6 +444,40 @@
       small("还差 "+Math.max(0,milestones[i]-stampCount())+" 枚 · 拜年、买炮、滑冰都能盖章")+
       make("stamps","看看怎么盖章","red")+make("close","回村继续玩","mini"));
   }
+  function dailyLetter(){
+    if(!host.native)return;
+    const d=new Date(),today=[d.getFullYear(),d.getMonth()+1,d.getDate()].join("-");
+    const box=$("welcomeLetter");
+    function show(expanded){
+      box.hidden=false;
+      box.innerHTML=expanded?
+        '<button id="foldLetter" aria-label="收起寄语">×</button><b>福 · 给回村的你</b>'+
+        '<div>还记得小时候，攥着压岁钱去买炮吗？</div>'+
+        '<strong>点右上角「···」关注作者</strong><div>下回一起赶大集，看新烟花。</div>':
+        '<button id="foldLetter">♥ 关注作者 · 看新春寄语</button>';
+      $("foldLetter").onclick=()=>show(!expanded);
+    }
+    show(s.letterDay!==today);
+    if(s.letterDay!==today&&storageReady){s.letterDay=today;save();}
+  }
+  let commentDraft="";
+  function draft(){
+    return "我在太平村拜了"+(Object.keys(hosts).length-unvisited())+"家，放了"+s.fired+"次烟花爆竹。你小时候最爱放哪种炮？";
+  }
+  function socialRow(){
+    if(!host.native)return "";
+    return '<div class="greetings">'+make("followGuide","♥ 关注作者")+
+      (host.supports("comment")?make("draft","评论晒战绩"):"")+
+      (host.supports("reward")?make("community:reward","赞赏"):"")+"</div>";
+  }
+  function followGuide(){
+    open("一起回村过年",
+      note("点小红书右上角「···」，找到作者主页，点「关注」。")+
+      small("下次太平村有新烟花，来看看吧！")+
+      (host.supports("reward")?make("community:reward","🧧 赞赏作者","red"):small("赞赏暂未开放。谢谢你来太平村过年！"))+
+      (host.supports("comment")?make("draft","聊聊小时候的年味"):"")+
+      make("close","继续玩","mini"));
+  }
   function springClub(){
     const n=stampCount();
     const rows=Object.keys(milestones).map(key=>{
@@ -451,14 +485,12 @@
       return '<div class="nyRow"><b>'+names[i]+'</b><span>'+
         (locked(i)?"还差 "+(milestones[i]-n)+" 枚印章":"可购买")+'</span></div>';
     }).join("");
-    const actions=(host.supports("comment")?make("community:comment","去评论区聊聊童年","choice")+
-      small("会先保存进度，再离开游戏打开评论区。内容由你填写并发送。"):"")+
-      (host.supports("share")?make("community:share","分享给小伙伴","choice"):"")+
-      (host.supports("reward")?make("community:reward","赞赏作者","mini"):"");
     open("太平村 · 新春礼遇",
+      (host.native?note("喜欢太平村？关注作者，一起等新烟花！")+socialRow()+
+        (host.supports("reward")?"":small("赞赏暂未开放 · 互动自愿，不影响奖励"))+
+        (host.supports("share")?make("community:share","分享给小伙伴","choice"):""):
+        small("网页试玩版 · 关注和评论请前往小红书"))+
       note("年味簿已盖 "+n+" 枚章")+rows+make("stamps","查看年味簿","red")+
-      (host.native?actions+small("喜欢太平村？可在右上角「更多」关注作者。互动完全自愿，不影响奖励。"):
-        small("这里是网页试玩版。互动入口仅在支持的小红书客户端中显示。"))+
       make("close","继续玩","mini"));
   }
   function stampsPanel() {
@@ -655,6 +687,7 @@
   function pauseMenu() {
     open(
       "村里菜单",
+      make("club","新春礼遇 · 年味簿奖励","red")+socialRow()+
       fairLink()+earningLink()+'<div class="quickMenu">'+
         make("ny:home",icon("book")+"年味手册")+
         make("stamps",icon("sky")+"年味簿 "+stampCount()+"/"+stampDefs.length)+
@@ -663,7 +696,6 @@
       "</div>"+
       (world?make("lesson","重温新手引导","choice"):"")+
       make("preferences","操作与画面设置","choice")+
-      make("club","新春礼遇 · 年味簿奖励","choice")+
       make("close","继续玩","red"),
     );
   }
@@ -1080,7 +1112,7 @@
   function bill() {
     open(
       "今日收获",
-      earningLink()+note("今日收入　＋" + fmt(s.earned)) +
+      socialRow()+earningLink()+note("今日收入　＋" + fmt(s.earned)) +
         note("今日花销　−" + fmt(s.spent)) +
         note("闯祸扣款　−" + fmt(s.fine)) +
         (s.outing?.lastDamage?make("ny:receipt","查看最近一笔摊位赔偿","mini"):"")+
@@ -2309,7 +2341,14 @@
       return pauseMenu();
     }
     if(name==="club")return springClub();
-    if(name==="community")return host.invoke(arg,save,toast);
+    if(name==="followGuide")return followGuide();
+    if(name==="draft"){
+      commentDraft=draft();
+      return open("晒晒今天的年味",note(commentDraft)+
+      small("先保存进度，再离开游戏。你可以在评论区修改或取消发送。")+
+      make("community:comment","去评论区编辑","red")+make("close","先不发","mini"));
+    }
+    if(name==="community")return host.invoke(arg,save,toast,commentDraft);
     if(name==="unlock"&&milestones[i])return unlockSheet(i);
     if (name === "enter") return enterHouse(currentDoor);
     if (name === "chat") return cmd("chatHost:" + arg);
@@ -2340,7 +2379,7 @@
       fx.cue("coin",.18);fx.cue("coin",.14,.2,.085,1.24);
       open(
         "新年快乐",
-        note("收到 " + fmt(amount)+"压岁钱") +
+        note("收到 " + fmt(amount)+"压岁钱") + socialRow()+
           make("shop","去鞭炮摊买鞭炮","red") +
           chatButton(h) + make("visit","继续串门","mini") +
           make("bill", "看一眼账本", "mini") +
@@ -3098,6 +3137,7 @@
       refresh();
     })
     .catch(() => {saveWarn=true;toast("无法读取存档，本次仅试玩，不覆盖旧进度");});
+  restore.then(dailyLetter);
   window.__ny = { state: () => s, cmd, advanceClock, dayNightState,
     favorGain, greetCooldown,
     floor: () => floorItems.map((o) => ({ id: o.id, i: o.i, state: o.state,
