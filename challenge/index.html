@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>太平村 · 飞锅挑战</title>
+<link rel="stylesheet" href="pot.css">
+<script defer src="three.min.js"></script><script defer src="gun.js"></script><script defer src="models.js"></script><script defer src="minitool.js"></script><script defer src="pot.js"></script></head>
+<body><main id="game">
+<div id="sky"></div><div id="village"></div><div id="shadow"></div><div id="stage"></div><canvas id="fx"></canvas>
+<header><div id="brand">太平村 · 新春试炼</div><div id="title">一炮飞多高</div><div id="record">本场最佳　0.00 米</div></header>
+<div id="aim" hidden></div><div id="hint"></div>
+<section id="dock">
+<div id="setup"><div class="row"><button id="loadout"></button><button id="edit">自由布阵</button></div>
+<button id="launch" class="go">点火！</button><small>虚构福阵 · 请勿模仿</small></div>
+<div id="editor" hidden>
+<b>拖动福砖换位 · 点选后调方向</b>
+<div class="row"><button id="left">↶ 左转</button><button id="rune"></button><button id="right">右转 ↷</button></div>
+<div class="row"><button id="reset">重置</button><button id="done" class="go">保存布阵</button></div></div>
+<div id="flight" hidden><b id="ammo"></b><small>拖动准星，按住连发 · 不开火可测纯布阵</small></div>
+<div id="results" hidden><div id="stats"></div><div class="row"><button id="back">改布阵</button><button class="go" id="retry">再来一炮</button></div></div>
+</section></main></body></html>
