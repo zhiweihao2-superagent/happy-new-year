@@ -1,7 +1,7 @@
 """Assemble the two delivery targets without packaging preview storage into the mini tool."""
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
-import subprocess, shutil
+import subprocess, shutil, json
 base = Path(__file__).resolve().parents[1]
 src = base / 'dist'
 out = base / 'release'
@@ -11,6 +11,11 @@ subprocess.run(['node',str(base/'.codex/skills/minitool-zip-builder/scripts/audi
 mini=out/'minitool'
 if mini.exists(): shutil.rmtree(mini)
 shutil.copytree(src,mini)
+# Xiaohongshu rejects .txt even for third-party license notices.
+for name in ("THREE-LICENSE.txt", "assets/OFL.txt"):
+    notice = mini / name
+    notice.with_suffix(".json").write_text(json.dumps({"license": notice.read_text()}, ensure_ascii=False))
+    notice.unlink()
 esbuild=base/'node_modules/.bin/esbuild'
 if not esbuild.exists(): raise SystemExit('Run npm ci before building the mini tool')
 subprocess.run([str(esbuild),*[str(f) for f in src.glob('*.js') if f.name!='three.min.js'],
