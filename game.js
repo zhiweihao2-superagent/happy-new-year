@@ -1247,7 +1247,7 @@
     if (i === 9) prepare();
     else if (i === 11) write();
   }
-  function use(i) {
+  function use(i, batch=false) {
     if (locked(i) || !quantity(i)) return false;
     if (i === 0 || i === 9) {
       let k = i === 0 ? "left" : "rounds";
@@ -1258,6 +1258,7 @@
       s[k]--;
     } else s.bag[i]--;
     s.fired++;
+    if(batch)return true;
     queueInvite(large(i)?"support":"draft");
     save();
     return true;
@@ -2469,7 +2470,7 @@
           "</div>" +
           note(names[i] + " · 余款 " + fmt(s.money)) +
           make("use:" + i, "现在就玩", "red") +
-          make(shopKind, "接着挑", "mini"),
+          ([0,2,3,5,6,9].includes(i)&&!lesson?make("ny:potSetup","去小院飞锅","choice"):"")+make(shopKind, "接着挑", "mini"),
         2,
         "shop",
       );
@@ -2827,7 +2828,7 @@
     } catch (e) {
       fallbackWorld();
     }
-    outing=winterOuting({s,w:world,fireNames:names,firePrices:prices,open,close,make,save,refresh,toast,fx,fmt,cmd,
+    outing=winterOuting({s,w:world,quantity,locked,count,sprite,fireNames:names,firePrices:prices,open,close,make,save,refresh,toast,fx,fmt,cmd,
       use,busy:()=>blocked||!!motion||!!charge||gun,advance:advanceClock,
       wish:()=>quantity(11)&&!locked(11)?(s.sel=11,placed="",write()):item(11,true)});
     if(s.options)Object.keys(options).forEach(k=>{
